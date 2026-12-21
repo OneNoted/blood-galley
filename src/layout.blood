@@ -2,7 +2,7 @@ namespace galley
 
 struct Run { justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page { cover: bool = false, chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
-struct Book { passes: u64 = 1, sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
+struct Book { notes: Vec<NoteEntry> = [], passes: u64 = 1, sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
@@ -26,6 +26,8 @@ fn paginate(doc: Manuscript) -> Book {
     let sheet = paper(doc.meta.paper)
     let book = Book { sheet: sheet, meta: doc.meta.clone(), profile: doc.profile.clone() }
     if doc.problem != "" { book.problem = doc.problem.clone(); return book }
+    measure_notes(mut book, doc)
+    if book.problem != "" { return book }
     let y = sheet.top
     let skip: u64 = 0
     let ordinal: u64 = 0
@@ -120,6 +122,7 @@ fn paginate(doc: Manuscript) -> Book {
         }
     }
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
+    if book.problem == "" { endnotes(mut book) }
     if book.problem == "" { front_matter(mut book, doc.toc) }
     book
 }

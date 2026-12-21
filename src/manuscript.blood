@@ -1,8 +1,27 @@
 namespace galley
 
-copy enum Kind { Title, Chapter, Section, Label, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar, Contents }
-struct Block { continuations: Vec<u64> = [], refs: Vec<Reference> = [], label: str = "", kind: Kind, line: u64, text: str }
-struct Manuscript { referenced: bool = false, targets: Map<str,u64> = Map.new(), meta: Metadata = Metadata {}, profile: Profile = Profile {}, toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
+copy enum Kind {
+    Title, Chapter, Section, Label, Paragraph, Quote, Break,
+    Bullet, Ordered, Marker, Table, Bar, Contents, Note
+}
+
+struct Block {
+    kind: Kind, line: u64, text: str, label: str = "",
+    continuations: Vec<u64> = [],
+    refs: Vec<Reference> = [],
+    calls: Vec<Call> = []
+}
+
+struct Manuscript {
+    referenced: bool = false,
+    targets: Map<str,u64> = Map.new(),
+    notes: Vec<Note> = [],
+    meta: Metadata = Metadata {},
+    profile: Profile = Profile {},
+    toc: bool = false,
+    blocks: Vec<Block> = [],
+    problem: str = ""
+}
 
 fn normalize(text: str) -> str {
     let out: str = ""
@@ -45,6 +64,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         if text == "---" { kind = Kind.Break }
         else if text == "@contents" { kind = Kind.Contents }
         else if text.starts_with("|") { kind = Kind.Table }
+        else if text.starts_with("@note ") { kind = Kind.Note }
         else if text.starts_with("@label ") { kind = Kind.Label }
         else if text.starts_with("@chapter ") { kind = Kind.Chapter }
         else if text.starts_with("@bar ") { kind = Kind.Bar }
@@ -53,7 +73,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         else if text.starts_with("> ") { kind = Kind.Quote }
         else if text.starts_with("- ") { kind = Kind.Bullet }
         else if text.starts_with("+ ") { kind = Kind.Ordered }
-        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" || text == "@label" || text == "@chapter" || text == "@bar" {
+        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" || text == "@note" || text == "@label" || text == "@chapter" || text == "@bar" {
             doc.problem = "line $number: missing text after $text"
             return doc
         }
@@ -81,6 +101,11 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
             }
             if text != "" {
                 let body = if kind is Kind.Break { "" } else if kind is Kind.Table { text.clone() } else { (text.split_once(" ") ?? return doc).after }
+                if kind is Kind.Note {
+                    define_note(mut doc, body, number)
+                    if doc.problem != "" { return doc }
+                    continue
+                }
                 if kind is Kind.Label {
                     if !identifier(body) { doc.problem = "line $number: invalid label $body"; return doc }
                     if doc.targets.contains_key(body) { doc.problem = "line $number: duplicate label $body"; return doc }
@@ -101,6 +126,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     if pending != "" { doc.blocks.push(Block { kind: Kind.Paragraph, continuations: starts, line: first, text: pending.clone() }) }
     if label != "" { doc.problem = label_error(declared); return doc }
     if doc.blocks.len() == 0 { doc.problem = "empty manuscript" }
+    if doc.problem == "" { bind_notes(mut doc) }
     if doc.problem == "" { bind_references(mut doc) }
     doc
 }

@@ -1,0 +1,65 @@
+namespace galley
+
+struct NoteEntry { lines: Vec<str>, height: u64, marker: str }
+
+fn note_style() -> Style { Style { size: 10, leading: 14, face: Face.Roman } }
+fn note_marker() -> Style { Style { size: 9, leading: 14, face: Face.Bold } }
+
+fn measure_notes(mut book: Book, doc: Manuscript) {
+    let style = note_style()
+    for i: u64 in 0..doc.notes.len() {
+        let n = doc.notes[i]
+        let label = "[${i + 1}]"
+        if width_of(doc.profile, note_marker(), label) > 28000 {
+            book.problem = "line ${n.line}: note marker too wide"
+            return
+        }
+        let lines = break_lines(doc.profile, n.text, style, book.sheet.measure - 32)
+        if lines.problem != "" {
+            book.problem = "line ${n.line}: ${lines.problem}"
+            return
+        }
+        let height = lines.rows.len() * style.leading
+        if height + 54 > book.sheet.bottom - book.sheet.top {
+            book.problem = "line ${n.line}: note exceeds available page height"
+            return
+        }
+        book.notes.push(NoteEntry { lines: lines.rows, height: height, marker: label })
+    }
+}
+
+fn place_note(mut page: Page, entry: NoteEntry, sheet: Paper, top: u64) {
+    let style = note_style()
+    let y = top + style.size
+    page.runs.push(Run { kind: Kind.Marker, x: sheet.margin, y: y, style: note_marker(), text: entry.marker.clone() })
+    for row in entry.lines {
+        page.runs.push(Run { kind: Kind.Note, x: sheet.margin + 32, y: y, style: style, text: row.clone() })
+        y += style.leading
+    }
+}
+
+fn endnotes(mut book: Book) {
+    if book.notes.len() == 0 { return }
+    if book.meta.style == "book" && book.pages.len() % 2 == 1 { book.pages.push(Page { blank: true }) }
+    let sheet = book.sheet
+    let y = sheet.bottom
+    for i: u64 in 0..book.notes.len() {
+        let entry = book.notes[i]
+        if y + 10 + entry.height > sheet.bottom {
+            if i == 0 {
+                book.anchors.push(Anchor { chapter: true, page: book.pages.len(), top: sheet.top, title: "Notes" })
+            }
+            let p = Page { chapter: "Notes" }
+            p.runs.push(Run {
+                kind: Kind.Chapter, x: sheet.margin, y: sheet.top + 26,
+                style: typography(Kind.Chapter), text: "Notes"
+            })
+            book.pages.push(p)
+            y = sheet.top + 44
+        }
+        y += 10
+        let last = book.pages.len() - 1
+        place_note(mut book.pages[last], entry, sheet, y)
+        y += entry.height
+    }
+}
