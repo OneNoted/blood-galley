@@ -76,3 +76,11 @@ mise run run -- impose examples/pressroom.gal 8 press-sheets.pdf
 ```
 
 [The folding guide](examples/pressroom.gal) explains its own sheet arrangement. The spread version includes crop marks and requires oversize stock. [Named destinations and cross-references](docs/releases/v0.7.0.md) describes the source syntax and final page checks.
+
+## Annotate a story
+
+```sh
+mise run run -- build examples/lantern.gal lantern.pdf
+```
+
+[The Lantern Room](examples/lantern.gal) uses six footnotes and a pair of page references. The [notes guide](docs/releases/v0.8.0.md) covers authoring, layout limits, endnotes and custom headings.
