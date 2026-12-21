@@ -24,3 +24,29 @@ test "reject a composite that refers back to itself" {
     let s = Selection {}
     assert !include_glyph(raw.view_of(), f, mut s, 0, 0)
 }
+
+test "validate compressed flags and coordinate stream lengths" {
+    let raw = std.bytes.Bytes.new()
+    raw.push_u16_be(1u16)
+    raw.push_zeros(8)
+    raw.push_u16_be(2u16)
+    raw.push_u16_be(0u16)
+    raw.push_byte(15u8)
+    raw.push_byte(2u8)
+    raw.push_zeros(5)
+    assert !components(raw.view_of()).ok
+    raw.push_byte(0u8)
+    assert components(raw.view_of()).ok
+    raw.set(15, 3u8)
+    assert !components(raw.view_of()).ok
+}
+
+test "reject descending contour indices" {
+    let raw = std.bytes.Bytes.new()
+    raw.push_u16_be(2u16)
+    raw.push_zeros(8)
+    raw.push_u16_be(2u16)
+    raw.push_u16_be(1u16)
+    raw.push_zeros(32)
+    assert !components(raw.view_of()).ok
+}
