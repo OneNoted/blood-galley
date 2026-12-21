@@ -35,13 +35,17 @@ fn font_document(path: str, source: str, output: str) -> u8 needs { std.sys.Fs, 
     let f = inspect_font(data)
     if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
     let text = std.sys.Fs.read_text(source)?
-    let repertoire = normalize(text)
+    let doc = parse_with(text, Profile { embedded: true })
+    if doc.problem != "" { std.sys.Stdio.eprintln(doc.problem); return 2u8 }
+    let repertoire: str = ""
+    for block in doc.blocks { repertoire.push(block.text) }
     repertoire.push(" 0123456789/.-")
-    if text.contains("@contents") { repertoire.push("Contents (continued)") }
+    if doc.toc { repertoire.push("Contents (continued)") }
     let s = select_glyphs(data, f, repertoire)
     if s.problem != "" { std.sys.Stdio.eprintln(s.problem); return 2u8 }
     let p = profile(data, f, s)
-    let book = layout(parse_with(text, p))
+    doc.profile = p.clone()
+    let book = layout(doc)
     if book.problem != "" { std.sys.Stdio.eprintln(book.problem); return 2u8 }
     let bytes = subset(data, f, s)
     if !consistent(bytes.view_of(), s) {

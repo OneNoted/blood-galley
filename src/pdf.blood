@@ -29,7 +29,7 @@ fn serialize(objects: Vec<str>) -> str {
     let at = out.len
     let size = objects.len() + 1
     out.push("xref\n0 $size\n$refs")
-    out.push("trailer\n<< /Size $size /Root 1 0 R >>\nstartxref\n$at\n%%EOF\n")
+    out.push("trailer\n<< /Size $size /Root 1 0 R /Info ${objects.len()} 0 R >>\nstartxref\n$at\n%%EOF\n")
     out
 }
 
@@ -37,8 +37,9 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded) -> str {
     let kids: str = ""
     for i: u64 in 0..pages.len() { kids.push("${page_id(i)} 0 R ") }
     let outline = if book.anchors.len() > 0 { " /Outlines ${page_id(pages.len())} 0 R" } else { "" }
+    let lang = if book.meta.language != "" { " /Lang ${literal(book.meta.language)}" } else { "" }
     let objects: Vec<str> = [
-        "<< /Type /Catalog /Pages 2 0 R$outline >>",
+        "<< /Type /Catalog /Pages 2 0 R$outline$lang >>",
         "<< /Type /Pages /Count ${pages.len()} /Kids [$kids] >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"
@@ -52,5 +53,6 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded) -> str {
     }
     add_outline(mut objects, book.anchors)
     if book.profile.embedded { add_font(mut objects, font) }
+    objects.push(info_dictionary(book.meta))
     serialize(objects)
 }

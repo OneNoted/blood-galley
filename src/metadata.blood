@@ -1,0 +1,45 @@
+namespace galley
+
+struct Metadata { title: str = "", author: str = "", subject: str = "", language: str = "" }
+
+fn language_tag(text: str) -> bool {
+    let parts = text.split("-")
+    if parts.len() == 0 || parts[0].len < 2 { return false }
+    for i: u64 in 0..parts.len() {
+        let part = parts[i]
+        if part.len == 0 || part.len > 8 { return false }
+        for j: u64 in 0..part.len {
+            let b = part.byte(j)
+            if b >= 65u8 && b <= 90u8 { continue }
+            if b >= 97u8 && b <= 122u8 { continue }
+            if i > 0 && b >= 48u8 && b <= 57u8 { continue }
+            return false
+        }
+    }
+    true
+}
+
+fn metadata_line(text: str) -> bool {
+    let key = text.split(" ")[0]
+    key == "@author" || key == "@subject" || key == "@language"
+}
+
+fn set_metadata(mut m: Metadata, text: str) -> bool {
+    let pair = text.split_once(" ") ?? return false
+    if pair.before == "@author" && m.author == "" { m.author = pair.after.clone(); return true }
+    if pair.before == "@subject" && m.subject == "" { m.subject = pair.after.clone(); return true }
+    if pair.before == "@language" && m.language == "" && language_tag(pair.after) {
+        m.language = pair.after.clone()
+        return true
+    }
+    false
+}
+
+fn info_dictionary(m: Metadata) -> str {
+    let out = "<<"
+    if m.title != "" { out.push(" /Title ${pdf_string(m.title)}") }
+    if m.author != "" { out.push(" /Author ${pdf_string(m.author)}") }
+    if m.subject != "" { out.push(" /Subject ${pdf_string(m.subject)}") }
+    out.push(" >>")
+    out
+}
