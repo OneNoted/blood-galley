@@ -6,7 +6,7 @@ const LEFT: u64 = 70
 const MEASURE: u64 = 455
 
 struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
-struct Page { runs: Vec<Run> = [] }
+struct Page { runs: Vec<Run> = [], boxes: Vec<Box> = [] }
 struct Book { pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
@@ -30,9 +30,11 @@ fn layout(doc: Manuscript) -> Book {
     let book = Book {}
     if doc.problem != "" { book.problem = doc.problem.clone(); return book }
     let y = TOP
+    let skip: u64 = 0
     let ordinal: u64 = 0
     let in_list = false
     for i: u64 in 0..doc.blocks.len() {
+        if i < skip { continue }
         let block = doc.blocks[i]
         let kind = block.kind
         let item = kind is Kind.Ordered || kind is Kind.Bullet
@@ -40,6 +42,15 @@ fn layout(doc: Manuscript) -> Book {
         in_list = item
         ordinal = if kind is Kind.Ordered { ordinal + 1 } else { 0 }
         if kind is Kind.Break { y = TOP; continue }
+        if kind is Kind.Table {
+            let t = table_rows(doc, i)
+            if t.problem == "" { size_columns(mut t, MEASURE) }
+            if t.problem != "" { book.problem = t.problem.clone(); return book }
+            place_table(mut book, mut y, t)
+            if book.problem != "" { return book }
+            skip = i + t.rows.len()
+            continue
+        }
         let style = typography(kind)
         let inset: u64 = if kind is Kind.Quote || item { 24 } else { 0 }
         let lines = wrap(block.text, style, MEASURE - inset - if kind is Kind.Quote { inset } else { 0 })

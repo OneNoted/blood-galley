@@ -12,6 +12,9 @@ fn render(book: Book) -> str requires book.problem == "" {
         let stream = "0.10 0.18 0.20 rg\n"
         if label != "" { stream.push(paint(label, "Head", 9, LEFT, 46)) }
         stream.push("0.81 0.29 0.14 rg 70 782 455 1 re f\n")
+        for rect in page.boxes {
+            stream.push("${rect.fill} rg ${rect.x} ${842 - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
+        }
         for j: u64 in 0..page.runs.len() {
             let r = page.runs[j]
             if r.kind is Kind.Title && label == "" { label = r.text.clone() }

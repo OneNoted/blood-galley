@@ -1,0 +1,70 @@
+namespace galley
+
+struct Box { x: u64, y: u64, width: u64, height: u64, fill: str }
+struct GridRow { cells: Vec<Lines> = [], height: u64 = 0 }
+
+fn grid_row(table: Table, row: u64) -> GridRow {
+    let grid = GridRow {}
+    let style = cell_style(row == 0)
+    for col: u64 in 0..table.widths.len() {
+        let lines = wrap(table.rows[row].values[col], style, table.widths[col] - 16)
+        let h = 12 + lines.rows.len() * style.leading
+        if h > grid.height { grid.height = h }
+        grid.cells.push(lines)
+    }
+    grid
+}
+
+fn numeric(text: str) -> bool {
+    let found = false
+    for i: u64 in 0..text.len {
+        let c = text.byte(i)
+        if c >= 48u8 && c <= 57u8 { found = true }
+        else if c != 45u8 && c != 46u8 && c != 37u8 && c != 44u8 { return false }
+    }
+    found
+}
+
+fn place_row(mut page: Page, table: Table, grid: GridRow, row: u64, top: u64) {
+    let style = cell_style(row == 0)
+    if row % 2 == 0 {
+        let fill = if row == 0 { "0.83 0.90 0.90" } else { "0.95 0.97 0.97" }
+        page.boxes.push(Box { x: LEFT, y: top, width: MEASURE, height: grid.height, fill: fill })
+    }
+    let x = LEFT
+    for col: u64 in 0..table.widths.len() {
+        let cell = grid.cells[col]
+        let align = row != 0 && numeric(table.rows[row].values[col])
+        for i: u64 in 0..cell.rows.len() {
+            let text = cell.rows[i]
+            let left = if align { x + table.widths[col] - 8 - measure(style, text) / 1000 } else { x + 8 }
+            page.runs.push(Run {
+                x: left, y: top + 6 + style.size + i * style.leading,
+                style: style, kind: Kind.Table, text: text.clone()
+            })
+        }
+        x += table.widths[col]
+    }
+}
+
+fn place_table(mut book: Book, mut y: u64, table: Table) {
+    let header = grid_row(table, 0)
+    for i: u64 in 1..table.rows.len() {
+        let body = grid_row(table, i)
+        if header.height + body.height > FOOT - TOP {
+            book.problem = "line ${table.rows[i].line}: row and header exceed page height"
+            return
+        }
+        let need = body.height + if i == 1 { header.height + 16 } else { 0 }
+        if y != TOP && y + need > FOOT { y = TOP }
+        if y == TOP { book.pages.push(Page {}) }
+        let page = book.pages.len() - 1
+        if y == TOP || i == 1 {
+            if y != TOP { y += 16 }
+            place_row(mut book.pages[page], table, header, 0, y)
+            y += header.height
+        }
+        place_row(mut book.pages[page], table, body, i, y)
+        y += body.height
+    }
+}
