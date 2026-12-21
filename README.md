@@ -32,3 +32,7 @@ mise run run -- build examples/census.gal census.pdf
 ```
 
 See [the report guide](docs/releases/v0.2.0.md) for automatic contents, clickable bookmarks, tables, lists and bar charts.
+
+## Local fonts
+
+`mise run run -- font "$GALLEY_FONT"` inspects a local TrueType face. Use `mise run run -- subset "$GALLEY_FONT" examples/repertoire.txt selected.ttf` to produce a smaller face. See [the subset guide](docs/releases/v0.3.0.md) for accepted files and limits. No fonts are bundled.

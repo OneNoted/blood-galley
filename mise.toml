@@ -19,3 +19,6 @@ run = "transfusion run --"
 
 [tasks.proof]
 run = "python3 tools/proof.py"
+
+[tasks.fontproof]
+run = "python3 tools/fontproof.py"
