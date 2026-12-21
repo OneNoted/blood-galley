@@ -66,3 +66,13 @@ mise run run -- extract examples/keeper.gal 5-6,last proof.pdf
 ```
 
 [The printing guide](docs/releases/v0.6.0.md) covers stock sizes, page ranges, binding order and optional marks. Use the same optional font path as the final argument on every command when printing an embedded edition.
+
+## Cite another page
+
+```sh
+mise run run -- refs examples/pressroom.gal
+mise run run -- build examples/pressroom.gal folded-proof.pdf
+mise run run -- impose examples/pressroom.gal 8 press-sheets.pdf
+```
+
+[The folding guide](examples/pressroom.gal) explains its own sheet arrangement. The spread version includes crop marks and requires oversize stock. [Named destinations and cross-references](docs/releases/v0.7.0.md) describes the source syntax and final page checks.
