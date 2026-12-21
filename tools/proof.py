@@ -126,7 +126,47 @@ def marked_sheets(folder):
     print("Validated two balanced signatures, trim and crop marks, side order and range rejection")
 
 
+def citationproof(folder, font=None):
+    cmd = ["transfusion", "run", "--"]
+    source = "examples/pressroom.gal"
+    pdf = folder / "pressroom.pdf"
+    options = [font] if font else []
+    if font:
+        run(*cmd, "embed", font, source, pdf)
+    else:
+        build(source, pdf)
+    assert inspect(pdf) == 8
+    refs = run(*cmd, "refs", source, *options)
+    assert refs.startswith(b"labels=5 citations=6 unused=0 passes=2")
+    names = run("pdfinfo", "-dests", pdf).decode()
+    expected = {"start": 5, "pairs": 6, "turn": 7, "compare": 7, "record": 8}
+    for label, page in expected.items():
+        assert re.search(fr'^\s*{page}\s+\[.*\]\s+"{label}"$', names, re.MULTILINE)
+    tree = json.loads(run("qpdf", "--json", pdf))
+    words = boxes(pdf)
+    targets = {p["object"]: i for i, p in enumerate(tree["pages"], 1)}
+    calls = []
+    for i, page in enumerate(tree["pages"], 1):
+        obj = tree["qpdf"][1]["obj:" + page["object"]]["value"]
+        if i <= 4:
+            continue
+        for link in obj.get("/Annots", []):
+            left, bottom, right, top = link["/Rect"]
+            assert link["/BS"]["/S"] == "/U"
+            target = targets[link["/Dest"][0]]
+            calls.append((i, target))
+            assert link["/Contents"].endswith(f", {target}")
+            x, y = (left + right) / 2, 595 - (top + bottom) / 2
+            hits = [w.text for w in words[i - 1]
+                    if float(w.attrib["xMin"]) < x < float(w.attrib["xMax"])
+                    and float(w.attrib["yMin"]) < y < float(w.attrib["yMax"])]
+            assert len(hits) == 1 and hits[0].strip(".") == str(target)
+    assert calls == [(5, 6), (5, 7), (6, 7), (7, 8), (7, 6), (7, 5)]
+    print("Validated five named destinations and six clickable page numbers against extracted text")
+
+
 def bookproof(folder, font=None):
+    citationproof(folder, font)
     source = Path("examples/keeper.gal")
     pdf = folder / "keeper.pdf"
     args = ["transfusion", "run", "--"]
