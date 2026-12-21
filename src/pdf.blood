@@ -39,9 +39,10 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     let kids: str = ""
     for i: u64 in 0..pages.len() { kids.push("${page_id(i)} 0 R ") }
     let outline = if media.navigation && book.anchors.len() > 0 { " /Outlines ${page_id(pages.len())} 0 R" } else { "" }
+    let names = if media.navigation { named_destinations(book) } else { "" }
     let lang = if book.meta.language != "" { " /Lang ${literal(book.meta.language)}" } else { "" }
     let objects: Vec<str> = [
-        "<< /Type /Catalog /Pages 2 0 R$outline$lang >>",
+        "<< /Type /Catalog /Pages 2 0 R$outline$lang$names >>",
         "<< /Type /Pages /Count ${pages.len()} /Kids [$kids] >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"

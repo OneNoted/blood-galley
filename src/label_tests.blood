@@ -21,3 +21,13 @@ test "labels are named once and require a heading" {
     assert parse("@label x\n# Title").problem != ""
     assert parse("Text\n@label lost").problem.starts_with("line 2")
 }
+
+test "the PDF destination tree sorts names as bytes including prefixes" {
+    let source = "@label zeta\n## Last\n---\n@label Zed\n## Upper\n---\n@label z\n## Short"
+    let b = layout(parse(source))
+    let out = render(b)
+    assert out.contains("/Dests << /Names [(Zed) [7 0 R /XYZ null 792 null] (z) [9 0 R /XYZ null 792 null] (zeta) [5 0 R")
+    assert !extract(b, Embedded {}, ranges("1", 3)).contains("/Dests")
+    assert !impose(b, Embedded {}, gather(3, 4)).contains("/Dests")
+    assert !render(layout(parse("## Plain"))).contains("/Dests")
+}

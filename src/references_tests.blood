@@ -8,7 +8,8 @@ test "page references include printed front matter and bind independently of tit
     assert book.pages[0].runs[1].text == "Turn to p.7."
     assert book.pages[2].runs[2].text == "Return (5)."
     assert !visible_charset(doc).contains("[")
-    assert !render(book).contains("last")
+    assert !render(book).contains("[[last]]")
+    assert render(book).contains("(last) [17 0 R /XYZ")
 }
 
 test "one paragraph can refer to multiple headings and itself" {
