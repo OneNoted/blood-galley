@@ -1,6 +1,7 @@
 namespace galley
 
 struct Reference {
+    source: u64,
     word: u64,
     target: u64,
     prefix: str,
@@ -23,7 +24,8 @@ fn bind_references(mut doc: Manuscript) {
         for j: u64 in 0..words.len() {
             let word = words[j]
             if !word.contains("[[") && !word.contains("]]") { continue }
-            let bad = "line ${b.line}: malformed page reference $word"
+            let line = source_line(b, j)
+            let bad = "line $line: malformed page reference $word"
             let left = word.split_once("[[") ?? { doc.problem = bad; return }
             let right = left.after.split_once("]]") ?? { doc.problem = bad; return }
             let id = right.before
@@ -32,11 +34,11 @@ fn bind_references(mut doc: Manuscript) {
                 return
             }
             let target = doc.targets.get(id) ?? {
-                doc.problem = "line ${b.line}: unknown page label $id"
+                doc.problem = "line $line: unknown page label $id"
                 return
             }
             doc.blocks[i].refs.push(Reference {
-                word: j, target: target, prefix: left.before.clone(), suffix: right.after.clone()
+                source: line, word: j, target: target, prefix: left.before.clone(), suffix: right.after.clone()
             })
             doc.referenced = true
         }

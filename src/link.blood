@@ -1,6 +1,7 @@
 namespace galley
 
 copy struct Link {
+    source: u64 = 0,
     left: u64,
     width: u64,
     top: u64,
@@ -33,7 +34,7 @@ fn reference_hits(mut page: Page, p: Profile, sheet: Paper, b: Block, run: Run, 
         let limit = offsets[i] + width_of(p, run.style, words[i]) - width_of(p, run.style, r.suffix)
         let x = begin / 1000
         page.links.push(Link {
-            left: x, width: (limit + 999) / 1000 - x,
+            source: r.source, left: x, width: (limit + 999) / 1000 - x,
             top: run.y - run.style.size, height: run.style.size + 3, anchor: r.target
         })
     }

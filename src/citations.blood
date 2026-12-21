@@ -1,0 +1,41 @@
+namespace galley
+
+struct Citations { count: u64 = 0, entries: str = "" }
+
+fn source_line(block: Block, word: u64) -> u64 {
+    let line = block.line
+    for start in block.continuations {
+        if start > word { break }
+        line += 1
+    }
+    line
+}
+
+fn reference_report(book: Book) -> str requires book.problem == "" {
+    let incoming: Vec<Citations> = []
+    let labels: u64 = 0
+    let links: u64 = 0
+    for a in book.anchors {
+        if a.label != "" { labels += 1 }
+        incoming.push(Citations {})
+    }
+    for i: u64 in 0..book.pages.len() {
+        let n = book.front.len() + i + 1
+        for link in book.pages[i].links {
+            links += 1
+            incoming[link.anchor].count += 1
+            incoming[link.anchor].entries.push("\n  line=${link.source} page=$n top=${link.top}")
+        }
+    }
+    let body: str = ""
+    let unused: u64 = 0
+    for i: u64 in 0..book.anchors.len() {
+        let a = book.anchors[i]
+        if a.label == "" { continue }
+        let cites = incoming[i]
+        if cites.count == 0 { unused += 1 }
+        body.push("\n${a.label} page=${a.page + 1} citations=${cites.count} ${a.title}")
+        body.push(cites.entries)
+    }
+    "labels=$labels citations=$links unused=$unused passes=${book.passes}$body"
+}

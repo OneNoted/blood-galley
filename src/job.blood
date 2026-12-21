@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Fold, Impose, Extract, Invalid }
+copy enum Action { Check, Build, Plan, Refs, Fold, Impose, Extract, Invalid }
 struct Job {
     action: Action = Action.Invalid,
     source: str = "",
@@ -21,8 +21,9 @@ fn publication(args: Vec<str>) -> Job {
     if cmd == "embed" && n == 4 {
         return Job { action: Action.Build, source: args[2].clone(), font: path.clone(), output: args[3].clone() }
     }
-    if cmd == "plan" && n <= 3 {
-        return Job { action: Action.Plan, source: path.clone(), font: if n == 3 { args[2].clone() } else { "" } }
+    if (cmd == "plan" || cmd == "refs") && n <= 3 {
+        let action = if cmd == "plan" { Action.Plan } else { Action.Refs }
+        return Job { action: action, source: path.clone(), font: if n == 3 { args[2].clone() } else { "" } }
     }
     if cmd == "fold" && (n == 3 || n == 4) {
         let font = if n == 4 { args[3].clone() } else { "" }
@@ -60,6 +61,7 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
         return 2u8
     }
+    if job.action is Action.Refs { std.sys.Stdio.println(reference_report(book)); return 0u8 }
     if job.action is Action.Plan { std.sys.Stdio.println(plan(book)); return 0u8 }
     if job.action is Action.Extract {
         let selected = ranges(job.selection, page_count(book))
