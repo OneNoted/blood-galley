@@ -42,6 +42,13 @@ fn layout(doc: Manuscript) -> Book {
         in_list = item
         ordinal = if kind is Kind.Ordered { ordinal + 1 } else { 0 }
         if kind is Kind.Break { y = TOP; continue }
+        if kind is Kind.Bar {
+            let chart = chart_rows(doc, i)
+            if chart.problem != "" { book.problem = chart.problem.clone(); return book }
+            place_chart(mut book, mut y, chart)
+            skip = i + chart.bars.len()
+            continue
+        }
         if kind is Kind.Table {
             let t = table_rows(doc, i)
             if t.problem == "" { size_columns(mut t, MEASURE) }

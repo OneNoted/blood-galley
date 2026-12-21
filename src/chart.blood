@@ -1,0 +1,68 @@
+namespace galley
+
+struct Bar { name: str, value: u64 }
+struct Chart { bars: Vec<Bar> = [], maximum: u64 = 0, label: u64 = 0, problem: str = "" }
+
+fn count_value(text: str) -> u64 {
+    if text == "" { return 1000000 }
+    let value: u64 = 0
+    for i: u64 in 0..text.len {
+        let c = text.byte(i)
+        if c < 48u8 || c > 57u8 { return 1000000 }
+        value = value * 10 + c.to_u64() - 48
+        if value > 999999 { return 1000000 }
+    }
+    value
+}
+
+fn chart_rows(doc: Manuscript, first: u64) -> Chart {
+    let chart = Chart {}
+    for i: u64 in first..doc.blocks.len() {
+        let b = doc.blocks[i]
+        if !(b.kind is Kind.Bar) { break }
+        let pair = b.text.split_once(" ") ?? {
+            chart.problem = "line ${b.line}: expected @bar VALUE LABEL"
+            return chart
+        }
+        let value = count_value(pair.before)
+        let width = (measure(cell_style(false), pair.after) + 999) / 1000
+        if value > 999999 { chart.problem = "line ${b.line}: expected value 0..999999"; return chart }
+        if width > 180 { chart.problem = "line ${b.line}: chart label too wide"; return chart }
+        if (chart.bars.len() + 1) * 24 > FOOT - TOP {
+            chart.problem = "line ${b.line}: chart exceeds page height"
+            return chart
+        }
+        chart.bars.push(Bar { name: pair.after.clone(), value: value })
+        if value > chart.maximum { chart.maximum = value }
+        if width > chart.label { chart.label = width }
+    }
+    chart
+}
+
+fn place_chart(mut book: Book, mut y: u64, chart: Chart) {
+    let height = chart.bars.len() * 24
+    if y + 14 + height > FOOT { y = TOP }
+    if y == TOP { book.pages.push(Page {}) } else { y += 14 }
+    let page = book.pages.len() - 1
+    let x = LEFT + chart.label + 16
+    let span = MEASURE - chart.label - 74
+    let style = cell_style(true)
+    for i: u64 in 0..chart.bars.len() {
+        let bar = chart.bars[i]
+        book.pages[page].runs.push(Run {
+            x: LEFT, y: y + 16, kind: Kind.Bar, style: cell_style(false), text: bar.name.clone()
+        })
+        book.pages[page].boxes.push(Box { x: x, y: y + 6, width: span, height: 12, fill: "0.91 0.94 0.94" })
+        if bar.value > 0 {
+            let width = (span * bar.value + chart.maximum / 2) / chart.maximum
+            let ink = if bar.value == chart.maximum { "0.80 0.27 0.12" } else { "0.09 0.37 0.40" }
+            book.pages[page].boxes.push(Box { x: x, y: y + 6, width: width, height: 12, fill: ink })
+        }
+        let label = "${bar.value}"
+        book.pages[page].runs.push(Run {
+            x: LEFT + MEASURE - measure(style, label) / 1000, y: y + 16,
+            kind: Kind.Bar, style: style, text: label
+        })
+        y += 24
+    }
+}

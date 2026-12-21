@@ -1,0 +1,18 @@
+namespace galley
+
+test "chart widths reflect values and zero has no colored bar" {
+    let book = layout(parse("@bar 8 North bank\n@bar 4 South\n@bar 0 West"))
+    assert book.problem == ""
+    let boxes = book.pages[0].boxes
+    assert boxes.len() == 5
+    assert boxes[0].width == boxes[1].width
+    assert boxes[3].width == (boxes[1].width + 1) / 2
+    assert book.pages[0].runs[5].text == "0"
+    assert layout(parse("@bar 0 North")).problem == ""
+}
+
+test "report bad chart syntax and overflow" {
+    assert layout(parse("@bar 7")).problem != ""
+    assert layout(parse("@bar -1 South")).problem != ""
+    assert layout(parse("@bar 999999999999999999999 South")).problem != ""
+}
