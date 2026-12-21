@@ -1,0 +1,58 @@
+namespace galley
+
+copy struct Link { top: u64, height: u64, anchor: u64 }
+
+fn page_count(book: Book) -> u64 { book.front.len() + book.pages.len() }
+
+fn contents(mut book: Book) {
+    if book.anchors.len() == 0 { book.problem = "contents require at least one section"; return }
+    let y = TOP
+    let style = Style { face: Face.Roman, size: 14, leading: 19 }
+    for i: u64 in 0..book.anchors.len() {
+        let lines = wrap(book.anchors[i].title, style, MEASURE - 58)
+        let height = lines.rows.len() * style.leading + 12
+        if lines.problem != "" || height + 66 > FOOT - TOP {
+            book.problem = "section heading exceeds contents space"
+            return
+        }
+        if y + height > FOOT { y = TOP }
+        if y == TOP {
+            let p = Page {}
+            let title = if i == 0 { "Contents" } else { "Contents (continued)" }
+            p.runs.push(Run { kind: Kind.Contents, style: typography(Kind.Title), x: LEFT, y: TOP + 32, text: title })
+            book.front.push(p)
+            y += 66
+        }
+        let page = book.front.len() - 1
+        book.front[page].links.push(Link { top: y, height: height, anchor: i })
+        for line in lines.rows {
+            book.front[page].runs.push(Run { kind: Kind.Contents, style: style, x: LEFT, y: y + 14, text: line.clone() })
+            y += style.leading
+        }
+        book.front[page].boxes.push(Box { x: LEFT, y: y + 4, width: MEASURE, height: 1, fill: "0.89 0.92 0.91" })
+        y += 12
+    }
+    let shift = book.front.len()
+    for i: u64 in 0..book.anchors.len() { book.anchors[i].page += shift }
+    for page: u64 in 0..shift {
+        for j: u64 in 0..book.front[page].links.len() {
+            let link = book.front[page].links[j]
+            let text = "${book.anchors[link.anchor].page + 1}"
+            let folio = Style { face: Face.Bold, size: 12, leading: 19 }
+            let x = LEFT + MEASURE - measure(folio, text) / 1000
+            book.front[page].runs.push(Run { kind: Kind.Marker, style: folio, x: x, y: link.top + 14, text: text })
+        }
+    }
+}
+
+fn annotations(book: Book, page: u64) -> str {
+    if page >= book.front.len() { return "" }
+    let out = "/Annots ["
+    for link in book.front[page].links {
+        let top = 842 - link.top
+        let dest = destination(book.anchors[link.anchor])
+        out.push("<< /Type /Annot /Subtype /Link /Rect [$LEFT ${top - link.height} ${LEFT + MEASURE} $top] /Border [0 0 0] /Dest $dest >> ")
+    }
+    out.push("]")
+    out
+}

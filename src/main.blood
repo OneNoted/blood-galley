@@ -33,7 +33,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
             return 2u8
         }
         if publish { write_pdf(dest, render(book))? }
-        std.sys.Stdio.println("pages=${book.pages.len()}")
+        std.sys.Stdio.println("pages=${page_count(book)}")
         return 0u8
     }
     std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf")

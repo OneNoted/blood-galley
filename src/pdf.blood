@@ -46,7 +46,7 @@ fn pdf(pages: Vec<str>, book: Book) -> str {
     for i: u64 in 0..pages.len() {
         let stream = pages[i]
         let resources = "<< /Font << /Body 3 0 R /Head 4 0 R >> >>"
-        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
+        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] ${annotations(book, i)} /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
         objects.push("<< /Length ${stream.len} >>\nstream\n$stream\nendstream")
     }
     add_outline(mut objects, book.anchors)

@@ -7,8 +7,8 @@ fn paint(text: str, face: str, size: u64, x: u64, y: u64) -> str {
 fn render(book: Book) -> str requires book.problem == "" {
     let pages: Vec<str> = []
     let label: str = ""
-    for i: u64 in 0..book.pages.len() {
-        let page = book.pages[i]
+    for i: u64 in 0..page_count(book) {
+        let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
         let stream = "0.10 0.18 0.20 rg\n"
         if label != "" { stream.push(paint(label, "Head", 9, LEFT, 46)) }
         stream.push("0.81 0.29 0.14 rg 70 782 455 1 re f\n")
@@ -27,7 +27,7 @@ fn render(book: Book) -> str requires book.problem == "" {
             stream.push(paint(r.text, face, r.style.size, r.x, r.y))
         }
         stream.push("0.10 0.18 0.20 rg\n")
-        stream.push(paint("${i + 1}  /  ${book.pages.len()}", "Head", 9, LEFT, 794))
+        stream.push(paint("${i + 1}  /  ${page_count(book)}", "Head", 9, LEFT, 794))
         pages.push(stream)
     }
     pdf(pages, book)

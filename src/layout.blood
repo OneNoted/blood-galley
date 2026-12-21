@@ -6,8 +6,8 @@ const LEFT: u64 = 70
 const MEASURE: u64 = 455
 
 struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
-struct Page { runs: Vec<Run> = [], boxes: Vec<Box> = [] }
-struct Book { anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
+struct Page { links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
+struct Book { front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
@@ -102,5 +102,6 @@ fn layout(doc: Manuscript) -> Book {
         }
     }
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
+    if doc.toc && book.problem == "" { contents(mut book) }
     book
 }

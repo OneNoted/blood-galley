@@ -1,8 +1,8 @@
 namespace galley
 
-copy enum Kind { Title, Section, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar }
+copy enum Kind { Title, Section, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar, Contents }
 struct Block { kind: Kind, line: u64, text: str }
-struct Manuscript { blocks: Vec<Block> = [], problem: str = "" }
+struct Manuscript { toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
 
 fn normalize(text: str) -> str {
     let out: str = ""
@@ -27,6 +27,7 @@ fn parse(source: str) -> Manuscript {
         }
         let kind = Kind.Paragraph
         if text == "---" { kind = Kind.Break }
+        else if text == "@contents" { kind = Kind.Contents }
         else if text.starts_with("|") { kind = Kind.Table }
         else if text.starts_with("@bar ") { kind = Kind.Bar }
         else if text.starts_with("## ") { kind = Kind.Section }
@@ -46,6 +47,11 @@ fn parse(source: str) -> Manuscript {
             if pending != "" {
                 doc.blocks.push(Block { kind: Kind.Paragraph, line: first, text: pending.clone() })
                 pending = ""
+            }
+            if kind is Kind.Contents {
+                if doc.toc { doc.problem = "line $number: duplicate @contents"; return doc }
+                doc.toc = true
+                continue
             }
             if text != "" {
                 let body = if kind is Kind.Break { "" } else if kind is Kind.Table { text.clone() } else { (text.split_once(" ") ?? return doc).after }

@@ -1,0 +1,16 @@
+namespace galley
+
+test "links target the body after the contents pages" {
+    let source = "@contents\n# Notes\n"
+    for i: u64 in 0..23 { source.push("## Item $i\n") }
+    let book = layout(parse(source))
+    assert book.front.len() == 2
+    assert book.anchors[0].page == 2
+    assert book.front[1].links.len() == 3
+    assert render(book).contains("/Dest [9 0 R /XYZ")
+}
+
+test "reject missing sections and repeated declarations" {
+    assert layout(parse("@contents\n# Alone")).problem != ""
+    assert parse("@contents\n@contents").problem != ""
+}
