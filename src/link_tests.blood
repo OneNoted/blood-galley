@@ -1,0 +1,36 @@
+namespace galley
+
+test "PDF hit boxes exclude punctuation and include the mirrored list offset" {
+    let b = layout(parse("@style book\n@paper a5\n@label start\n## Home\n---\n- ([[start]])."))
+    let link = b.pages[1].links[0]
+    assert link.left == 27 && link.width == 7
+    let out = annotations(b, 1)
+    assert out.contains("/Rect [67 520 74 535]")
+    assert out.contains("/Dest [5 0 R /XYZ null 559 null]")
+    assert !impose(b, Embedded {}, gather(2, 4)).contains("/Annots")
+}
+
+test "cumulative offsets follow PDF rounding in both directions" {
+    let run = Run { x: 70, y: 80, text: "1 2 3", style: normal(), kind: Kind.Paragraph, justify: true }
+    let words = run.text.split_whitespace()
+    let wider = word_offsets(Profile {}, Paper { measure: 25 }, run, words)
+    let tighter = word_offsets(Profile {}, Paper { measure: 23 }, run, words)
+    assert wider[1] == 9492 && wider[2] == 18996
+    assert tighter[1] == 8496 && tighter[2] == 16992
+}
+
+test "links across multiple lines keep the correct target ordinal" {
+    let source = "@paper a5\n@contents\n@label one\n## North\n"
+    for i: u64 in 0..150 { source.push("See [[two]], then [[one]]. ") }
+    source.push("\n@label two\n## South")
+    let b = layout(parse(source))
+    let n: u64 = 0
+    for p in b.pages {
+        for link in p.links {
+            assert link.anchor == 1 - n % 2
+            assert link.width >= 6 && link.width <= 7
+            n += 1
+        }
+    }
+    assert b.pages.len() > 1 && n == 300
+}

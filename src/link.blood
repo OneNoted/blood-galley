@@ -1,0 +1,55 @@
+namespace galley
+
+copy struct Link {
+    left: u64,
+    width: u64,
+    top: u64,
+    height: u64,
+    anchor: u64
+}
+
+fn word_offsets(p: Profile, sheet: Paper, run: Run, words: Vec<str>) -> Vec<u64> {
+    let offsets: Vec<u64> = []
+    let natural = (run.x - sheet.margin) * 1000
+    let gap = width_of(p, run.style, " ")
+    let spacing = if run.justify { adjustment(p, run.text, run.style, sheet.measure, words.len()) } else { Spacing {} }
+    for i: u64 in 0..words.len() {
+        let movement = accumulated(spacing, i) * run.style.size
+        offsets.push(if spacing.shrink { natural - movement } else { natural + movement })
+        natural += width_of(p, run.style, words[i]) + gap
+    }
+    offsets
+}
+
+fn reference_hits(mut page: Page, p: Profile, sheet: Paper, b: Block, run: Run, first: u64) -> u64 {
+    let words = run.text.split_whitespace()
+    let end = first + words.len()
+    let offsets = word_offsets(p, sheet, run, words)
+    for r in b.refs {
+        if r.word < first { continue }
+        if r.word >= end { break }
+        let i = r.word - first
+        let begin = offsets[i] + width_of(p, run.style, r.prefix)
+        let limit = offsets[i] + width_of(p, run.style, words[i]) - width_of(p, run.style, r.suffix)
+        let x = begin / 1000
+        page.links.push(Link {
+            left: x, width: (limit + 999) / 1000 - x,
+            top: run.y - run.style.size, height: run.style.size + 3, anchor: r.target
+        })
+    }
+    end
+}
+
+fn annotations(book: Book, page: u64) -> str {
+    let p = if page < book.front.len() { book.front[page] } else { book.pages[page - book.front.len()] }
+    if p.links.len() == 0 { return "" }
+    let out = "/Annots ["
+    for link in p.links {
+        let left = left_edge(book, page) + link.left
+        let top = book.sheet.height - link.top
+        let dest = destination(book.anchors[link.anchor], book.sheet)
+        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] /Border [0 0 0] /Dest $dest >> ")
+    }
+    out.push("]")
+    out
+}

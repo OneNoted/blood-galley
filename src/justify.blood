@@ -16,21 +16,35 @@ fn spacing_loss(used: u64, width: u64, spaces: u64) -> u64 {
     ratio * ratio * ratio / 1000
 }
 
-fn line_operator(p: Profile, text: str, style: Style, points: u64) -> str {
+copy struct Spacing { units: u64 = 0, gaps: u64 = 0, shrink: bool = false }
+
+fn adjustment(p: Profile, text: str, style: Style, points: u64, words: u64) -> Spacing {
     let used = width_of(p, style, text)
     let target = points * 1000
     let shrink = used > target
     let extra = if shrink { used - target } else { target - used }
-    let words = text.split_whitespace()
-    if words.len() < 2 || extra == 0 { return "${encode_run(p, text)} Tj" }
-    let gaps = words.len() - 1
+    if words < 2 || extra == 0 { return Spacing {} }
+    let gaps = words - 1
     let spaces = width_of(p, style, " ") * gaps
-    if !shrink && too_loose(extra, spaces) { return "${encode_run(p, text)} Tj" }
+    if !shrink && too_loose(extra, spaces) { return Spacing {} }
     let units = if shrink { (extra + style.size - 1) / style.size } else { extra / style.size }
-    let sign = if shrink { "" } else { "-" }
+    Spacing { units: units, gaps: gaps, shrink: shrink }
+}
+
+fn accumulated(spacing: Spacing, gaps: u64) -> u64 {
+    if spacing.gaps == 0 { return 0 }
+    spacing.units * gaps / spacing.gaps
+}
+
+fn line_operator(p: Profile, text: str, style: Style, points: u64) -> str {
+    let words = text.split_whitespace()
+    let spacing = adjustment(p, text, style, points, words.len())
+    if spacing.units == 0 { return "${encode_run(p, text)} Tj" }
+    let gaps = spacing.gaps
+    let sign = if spacing.shrink { "" } else { "-" }
     let out = "["
     for i: u64 in 0..gaps {
-        let amount = units * (i + 1) / gaps - units * i / gaps
+        let amount = accumulated(spacing, i + 1) - accumulated(spacing, i)
         let word = "${words[i]} "
         out.push("${encode_run(p, word)} $sign$amount ")
     }

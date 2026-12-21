@@ -1,7 +1,5 @@
 namespace galley
 
-copy struct Link { top: u64, height: u64, anchor: u64 }
-
 fn page_count(book: Book) -> u64 { book.front.len() + book.pages.len() }
 
 fn contents_title(book: Book, text: str) -> Style {
@@ -40,7 +38,7 @@ fn contents(mut book: Book) {
             y += 66
         }
         let page = book.front.len() - 1
-        book.front[page].links.push(Link { top: y, height: height, anchor: i })
+        book.front[page].links.push(Link { left: 0, width: book.sheet.measure, top: y, height: height, anchor: i })
         for line in lines.rows {
             book.front[page].runs.push(Run { kind: Kind.Contents, style: style, x: book.sheet.margin + indent, y: y + 14, text: line.clone() })
             y += style.leading
@@ -65,17 +63,4 @@ fn number_front(mut book: Book) {
             book.front[page].runs.push(Run { kind: Kind.Marker, style: folio, x: x, y: link.top + 14, text: text })
         }
     }
-}
-
-fn annotations(book: Book, page: u64) -> str {
-    if page >= book.front.len() || book.front[page].links.len() == 0 { return "" }
-    let out = "/Annots ["
-    for link in book.front[page].links {
-        let left = left_edge(book, page)
-        let top = book.sheet.height - link.top
-        let dest = destination(book.anchors[link.anchor], book.sheet)
-        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + book.sheet.measure} $top] /Border [0 0 0] /Dest $dest >> ")
-    }
-    out.push("]")
-    out
 }

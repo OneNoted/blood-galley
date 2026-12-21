@@ -84,6 +84,7 @@ fn paginate(doc: Manuscript) -> Book {
             if y + gap + needed > sheet.bottom { y = sheet.top }
             else { y += gap }
         }
+        let word: u64 = 0
         let at: u64 = 0
         while at < lines.rows.len() {
             let count = fit_rows((sheet.bottom - y) / style.leading, lines.rows.len() - at)
@@ -103,11 +104,15 @@ fn paginate(doc: Manuscript) -> Book {
                 })
             }
             for j: u64 in at..at + count {
-                book.pages[page].runs.push(Run {
+                let run = Run {
                     justify: doc.meta.style == "book" && kind is Kind.Paragraph && j + 1 < lines.rows.len(),
                     x: sheet.margin + inset, y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
-                })
+                }
+                if block.refs.len() > 0 {
+                    word = reference_hits(mut book.pages[page], doc.profile, sheet, block, run, word)
+                }
+                book.pages[page].runs.push(run)
                 y += style.leading
             }
             at += count
