@@ -1,6 +1,7 @@
 namespace galley
 
 struct Embedded {
+    glyphs: u64 = 0,
     name: str = "", info: str = "", widths: str = "",
     file: str = "", mapping: str = "", unicode: str = ""
 }
@@ -39,7 +40,7 @@ fn stream_object(data: str, attributes: str) -> str {
 }
 
 fn embed(data: [u8], f: Font, s: Selection, profile: Profile, bytes: [u8]) -> Embedded {
-    let res = Embedded {}
+    let res = Embedded { glyphs: s.ids.len() }
     res.name = "GALLEY+${ps_name(data)}"
     let bounds: str = ""
     for i: u64 in 0..4 {

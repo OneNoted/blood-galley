@@ -1,0 +1,17 @@
+namespace galley
+
+test "embedded and base publications share build semantics" {
+    let simple = publication(["build", "source", "out"])
+    let custom = publication(["embed", "face", "source", "out"])
+    assert simple.action is Action.Build && custom.action is Action.Build
+    assert simple.source == custom.source && simple.output == custom.output
+    assert simple.font == "" && custom.font == "face"
+}
+
+test "fold accepts one optional face and rejects extra parameters" {
+    let custom = publication(["fold", "source", "16", "face"])
+    assert custom.action is Action.Fold && custom.size == 16 && custom.font == "face"
+    assert publication(["fold", "a", "4", "b", "c"]).action is Action.Invalid
+    assert publication(["fold", "a"]).action is Action.Invalid
+    assert publication(["build", "a", ""]).action is Action.Invalid
+}

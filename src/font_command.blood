@@ -29,12 +29,12 @@ fn subset_command(path: str, sample: str, output: str) -> u8 needs { std.sys.Fs,
     0u8
 }
 
-fn font_document(path: str, source: str, output: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
-    let input = std.sys.Fs.read(path)?
+fn font_document(job: Job) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let input = std.sys.Fs.read(job.font)?
     let data = input.view_of()
     let f = inspect_font(data)
     if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
-    let text = std.sys.Fs.read_text(source)?
+    let text = std.sys.Fs.read_text(job.source)?
     let doc = parse_with(text, Profile { embedded: true })
     if doc.problem != "" { std.sys.Stdio.eprintln(doc.problem); return 2u8 }
     let repertoire = visible_charset(doc)
@@ -53,9 +53,6 @@ fn font_document(path: str, source: str, output: str) -> u8 needs { std.sys.Fs, 
         std.sys.Stdio.eprintln("failed subset validation")
         return 2u8
     }
-    if output == "" { std.sys.Stdio.println(plan(book)); return 0u8 }
-    let font = embed(data, f, s, p, bytes.view_of())
-    write_pdf(output, render_using(book, font))?
-    std.sys.Stdio.println("pages=${page_count(book)} glyphs=${s.ids.len()}")
-    0u8
+    let font = if job.action is Action.Build { embed(data, f, s, p, bytes.view_of()) } else { Embedded {} }
+    return publish(job, book, font)?
 }

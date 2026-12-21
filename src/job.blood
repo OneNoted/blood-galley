@@ -1,0 +1,50 @@
+namespace galley
+
+copy enum Action { Check, Build, Plan, Fold, Invalid }
+struct Job {
+    action: Action = Action.Invalid,
+    source: str = "",
+    font: str = "",
+    output: str = "",
+    size: u64 = 0
+}
+
+fn publication(args: Vec<str>) -> Job {
+    let n = args.len()
+    if n < 2 { return Job {} }
+    for a in args { if a == "" { return Job {} } }
+    let cmd = args[0]
+    let path = args[1]
+    if cmd == "check" && n == 2 { return Job { action: Action.Check, source: path.clone() } }
+    if cmd == "build" && n == 3 { return Job { action: Action.Build, source: path.clone(), output: args[2].clone() } }
+    if cmd == "embed" && n == 4 {
+        return Job { action: Action.Build, source: args[2].clone(), font: path.clone(), output: args[3].clone() }
+    }
+    if cmd == "plan" && n <= 3 {
+        return Job { action: Action.Plan, source: path.clone(), font: if n == 3 { args[2].clone() } else { "" } }
+    }
+    if cmd == "fold" && (n == 3 || n == 4) {
+        let font = if n == 4 { args[3].clone() } else { "" }
+        return Job { action: Action.Fold, source: path.clone(), size: count_value(args[2]), font: font }
+    }
+    Job {}
+}
+
+fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    if book.problem != "" {
+        std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
+        return 2u8
+    }
+    if job.action is Action.Plan { std.sys.Stdio.println(plan(book)); return 0u8 }
+    if job.action is Action.Fold {
+        let run = gather(page_count(book), job.size)
+        if run.problem != "" { std.sys.Stdio.eprintln(run.problem); return 2u8 }
+        std.sys.Stdio.println(fold_plan(book, run))
+        return 0u8
+    }
+    if job.action is Action.Build { write_pdf(job.output, render_using(book, font))? }
+    let message = "pages=${page_count(book)}"
+    if font.glyphs > 0 { message.push(" glyphs=${font.glyphs}") }
+    std.sys.Stdio.println(message)
+    0u8
+}
