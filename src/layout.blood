@@ -46,8 +46,8 @@ fn paginate(doc: Manuscript) -> Book {
         if i < skip { continue }
         let block = doc.blocks[i]
         let kind = block.kind
-        let item = kind is Kind.Ordered || kind is Kind.Bullet
-        let tight = in_list && item
+        let item = list_item(kind)
+        let gap = gap_before(kind, in_list)
         in_list = item
         ordinal = if kind is Kind.Ordered { ordinal + 1 } else { 0 }
         if kind is Kind.Break { y = sheet.top; continue }
@@ -85,15 +85,15 @@ fn paginate(doc: Manuscript) -> Book {
             book.pages.push(Page { chapter: block.text.clone() })
             y += 72
         }
-        let heading = kind is Kind.Title || kind is Kind.Section
+        let heading = heading_kind(kind)
         if heading && style.leading * lines.rows.len() > sheet.bottom - sheet.top {
             book.problem = "line ${block.line}: heading exceeds page"
             return book
         }
-        let gap: u64 = if tight { 4 } else if heading { 21 } else { 10 }
-        let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1, book, y) }
-            else { prose_height(book, block, lines, reserved(book, y)) }
-        if block.controls.keep != 0 && prose_height(book, block, lines, 0) > sheet.bottom - sheet.top {
+        let current = reserved(book, y)
+        let needed = group_height(doc, book, i, lines, current)
+        if block.controls.keep != 0 && needed + current > sheet.bottom - sheet.top
+            && group_height(doc, book, i, lines, 0) > sheet.bottom - sheet.top {
             book.problem = "line ${block.controls.keep}: kept block exceeds page height"
             return book
         }
@@ -149,26 +149,6 @@ fn paginate(doc: Manuscript) -> Book {
     if book.problem == "" { front_matter(mut book, doc.toc) }
     if book.problem == "" { connect_notes(mut book) }
     book
-}
-
-fn next_fragment(doc: Manuscript, i: u64, book: Book, y: u64) -> u64 {
-    let sheet = paper(doc.meta.paper)
-    if i >= doc.blocks.len() { return 0 }
-    let b = doc.blocks[i]
-    if b.kind is Kind.Break || b.kind is Kind.Chapter { return 0 }
-    if b.kind is Kind.Table {
-        let t = table_rows(doc, i)
-        if t.problem != "" { return 0 }
-        size_columns(mut t, sheet.measure)
-        if t.problem != "" { return 0 }
-        return 16 + grid_row(t, 0).height + grid_row(t, 1).height
-    }
-    if b.kind is Kind.Bar { return 14 + chart_rows(doc, i).bars.len() * 24 }
-    let style = typography(b.kind)
-    let lines = block_lines(doc, b, sheet)
-    let heading = b.kind is Kind.Title || b.kind is Kind.Section
-    if heading { return 21 + lines.rows.len() * style.leading }
-    10 + prose_height(book, b, lines, reserved(book, y))
 }
 
 fn text_measure(sheet: Paper, kind: Kind) -> u64 {

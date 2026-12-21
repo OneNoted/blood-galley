@@ -1,13 +1,14 @@
 namespace galley
 
-copy struct Controls { keep: u64 = 0 }
+copy struct Controls { keep: u64 = 0, next: bool = false }
 
 fn apply_controls(mut doc: Manuscript) {
     let rules = Controls {}
     let blocks: Vec<Block> = []
     for block in doc.blocks {
         if block.kind is Kind.Control {
-            if block.text == "@keep" && rules.keep == 0 {
+            if (block.text == "@keep" || block.text == "@keep next") && rules.keep == 0 {
+                rules.next = block.text == "@keep next"
                 rules.keep = block.line
                 continue
             }
@@ -29,15 +30,19 @@ fn apply_controls(mut doc: Manuscript) {
         doc.problem = "line ${rules.keep}: @keep needs a following block"
         return
     }
+    for i: u64 in 0..blocks.len() {
+        if !blocks[i].controls.next { continue }
+        if i + 1 < blocks.len() {
+            let kind = blocks[i + 1].kind
+            if prose(kind) || kind is Kind.Bar || kind is Kind.Table { continue }
+        }
+        doc.problem = "line ${blocks[i].controls.keep}: @keep next requires subsequent prose, table or chart"
+        return
+    }
     doc.blocks = blocks
 }
 
 fn minimum_rows(b: Block, lines: Lines, policy: Split) -> u64 {
     if b.controls.keep != 0 { return lines.rows.len() }
     first_fragment(policy, lines.rows.len())
-}
-
-fn prose_height(book: Book, b: Block, lines: Lines, existing: u64) -> u64 {
-    let n = minimum_rows(b, lines, book.meta.split)
-    n * typography(b.kind).leading + note_cost(book, lines, 0, n, existing)
 }

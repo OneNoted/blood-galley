@@ -31,3 +31,27 @@ test "reject incomplete, duplicate, non-prose and impossible keeps" {
     let source = "@paper a5\n@keep\n${test_rows(28)}"
     assert layout(parse(source)).problem == "line 2: kept block exceeds page height"
 }
+
+test "captions stay with the chart or first table rows" {
+    let source = "@paper a5\n${test_rows(23)}\n@keep next\nSurvey results\n"
+    let bars = layout(parse("${source}@bar 4 North\n@bar 6 South"))
+    let table = layout(parse("${source}| Area | Count |\n| North | 4 |"))
+    assert bars.pages[1].runs[0].text == "Survey results"
+    assert table.pages[1].runs[0].text == "Survey results"
+}
+
+test "caption chains share the footnote divider and respect list spacing" {
+    let source = "@paper a5\n@notes foot\n${test_rows(20)}\n@keep next\n- A[^a]\n@keep next\n- B[^b]\n- C\n@note a A.\n@note b B."
+    let b = layout(parse(source))
+    assert b.pages.len() == 1 && b.pages[0].reserved == 54
+    let c = layout(parse("@paper a5\n${test_rows(23)}\n@keep next\nLead\n@keep next\nDetails\n\n${test_rows(4)}"))
+    assert c.pages[0].runs.len() == 23 && c.pages[1].runs[0].text == "Lead"
+}
+
+test "reject interrupted and impossible caption chains" {
+    assert parse("@keep next\nCaption").problem != ""
+    assert parse("@keep next\nCaption\n---\nBody").problem != ""
+    assert parse("@keep next\nCaption\n## Entry").problem != ""
+    let source = "@paper a5\n@keep next\n${test_rows(20)}\n@keep\n${test_rows(9)}"
+    assert layout(parse(source)).problem == "line 2: kept block exceeds page height"
+}
