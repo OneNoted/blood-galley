@@ -1,0 +1,31 @@
+namespace galley
+
+fn paint(text: str, face: str, size: u64, x: u64, y: u64) -> str {
+    "BT /$face $size Tf $x ${842 - y} Td ${literal(text)} Tj ET\n"
+}
+
+fn render(book: Book) -> str requires book.problem == "" {
+    let pages: Vec<str> = []
+    let label: str = ""
+    for i: u64 in 0..book.pages.len() {
+        let page = book.pages[i]
+        let stream = "0.10 0.18 0.20 rg\n"
+        if label != "" { stream.push(paint(label, "Head", 9, LEFT, 46)) }
+        stream.push("0.81 0.29 0.14 rg 70 782 455 1 re f\n")
+        for j: u64 in 0..page.runs.len() {
+            let r = page.runs[j]
+            if r.kind is Kind.Title && label == "" { label = r.text.clone() }
+            let face = if r.style.face is Face.Bold { "Head" } else { "Body" }
+            if r.kind is Kind.Quote {
+                stream.push("0.81 0.29 0.14 rg 70 ${837 - r.y} 3 23 re f\n")
+            }
+            if r.kind is Kind.Section { stream.push("0.68 0.19 0.08 rg\n") }
+            else { stream.push("0.10 0.18 0.20 rg\n") }
+            stream.push(paint(r.text, face, r.style.size, r.x, r.y))
+        }
+        stream.push("0.10 0.18 0.20 rg\n")
+        stream.push(paint("${i + 1}  /  ${book.pages.len()}", "Head", 9, LEFT, 794))
+        pages.push(stream)
+    }
+    pdf(pages)
+}

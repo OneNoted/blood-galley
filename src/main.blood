@@ -1,24 +1,49 @@
 namespace galley
 
 fn specimen() -> str {
-    let content = "BT /Head 26 Tf 68 740 Td (Galley) Tj /Body 13 Tf 0 -32 Td (A specimen of searchable text.) Tj ET"
-    pdf([content])
+    render(layout(parse("# Galley\nA specimen of searchable text.")))
 }
 
-fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+fn write_pdf(path: str, data: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.text.to_bytes(data)
+    let fd = std.sys.Fs.open(path, .CreateNew)?
+    try {
+        std.sys.Fs.write_all(fd, bytes.view_of())?
+    } catch {
+        e => { let _ = try std.sys.Fs.close(move fd); fail e },
+    }
+    std.sys.Fs.close(move fd)?
+}
+
+fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let cmd = std.sys.Env.arg(0) ?? "--help"
-    let dest = std.sys.Env.arg(1) ?? ""
-    if cmd == "specimen" && dest != "" {
-        std.sys.Fs.write(dest, std.text.to_bytes(specimen())) ?? {
-            std.sys.Stdio.eprintln("cannot write $dest")
-            return 3u8
-        }
+    let path = std.sys.Env.arg(1) ?? ""
+    let dest = std.sys.Env.arg(2) ?? ""
+    if cmd == "specimen" && path != "" && !(std.sys.Env.arg(2) is std.Option.Some { .. }) {
+        write_pdf(path, specimen())?
         return 0u8
     }
-    std.sys.Stdio.println("usage: galley specimen OUTPUT.pdf")
+    let check_only = cmd == "check" && !(std.sys.Env.arg(2) is std.Option.Some { .. })
+    let publish = cmd == "build" && dest != "" && !(std.sys.Env.arg(3) is std.Option.Some { .. })
+    if path != "" && (check_only || publish) {
+        let source = std.sys.Fs.read_text(path)?
+        let book = layout(parse(source))
+        if book.problem != "" {
+            std.sys.Stdio.eprintln("$path: ${book.problem}")
+            return 2u8
+        }
+        if publish { write_pdf(dest, render(book))? }
+        std.sys.Stdio.println("pages=${book.pages.len()}")
+        return 0u8
+    }
+    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } { dispatch() }
+    provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } {
+        try { dispatch()? } catch {
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); 3u8 },
+        }
+    }
 }
