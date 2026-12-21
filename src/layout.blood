@@ -1,8 +1,28 @@
 namespace galley
 
 struct Run { justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
-struct Page { cover: bool = false, chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
-struct Book { notes: Vec<NoteEntry> = [], passes: u64 = 1, sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
+struct Page {
+    cover: bool = false,
+    chapter: str = "",
+    blank: bool = false,
+    links: Vec<Link> = [],
+    runs: Vec<Run> = [],
+    boxes: Vec<Box> = [],
+    reserved: u64 = 0,
+    footnotes: Vec<u64> = []
+}
+
+struct Book {
+    notes: Vec<NoteEntry> = [],
+    passes: u64 = 1,
+    sheet: Paper = Paper {},
+    meta: Metadata = Metadata {},
+    profile: Profile = Profile {},
+    front: Vec<Page> = [],
+    anchors: Vec<Anchor> = [],
+    pages: Vec<Page> = [],
+    problem: str = ""
+}
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
@@ -81,17 +101,25 @@ fn paginate(doc: Manuscript) -> Book {
             return book
         }
         let gap: u64 = if tight { 4 } else if heading { 21 } else { 10 }
-        let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1) } else { style.leading }
+        let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1, book, y) } else { style.leading }
         if y != sheet.top && !chapter {
-            if y + gap + needed > sheet.bottom { y = sheet.top }
+            if y + gap + needed > body_bottom(book, y) { y = sheet.top }
             else { y += gap }
         }
         let word: u64 = 0
         let at: u64 = 0
         while at < lines.rows.len() {
-            let count = fit_rows((sheet.bottom - y) / style.leading, lines.rows.len() - at)
-            if count == 0 { y = sheet.top; continue }
+            let count = fragment_rows(book, lines, at, y, style.leading)
+            if count == 0 {
+                if y == sheet.top {
+                    book.problem = "line ${block.line}: cannot fit text and footnotes together"
+                    return book
+                }
+                y = sheet.top
+                continue
+            }
             if y == sheet.top { book.pages.push(Page {}) }
+            reserve_notes(mut book, lines, at, count)
             let page = book.pages.len() - 1
             if (kind is Kind.Section || chapter) && at == 0 {
                 book.anchors.push(Anchor { label: block.label.clone(), page: page, top: y, chapter: chapter, title: block.text.clone() })
@@ -122,12 +150,12 @@ fn paginate(doc: Manuscript) -> Book {
         }
     }
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
-    if book.problem == "" { endnotes(mut book) }
+    if doc.meta.notes == "foot" { footnotes(mut book) } else { endnotes(mut book) }
     if book.problem == "" { front_matter(mut book, doc.toc) }
     book
 }
 
-fn next_fragment(doc: Manuscript, i: u64) -> u64 {
+fn next_fragment(doc: Manuscript, i: u64, book: Book, y: u64) -> u64 {
     let sheet = paper(doc.meta.paper)
     if i >= doc.blocks.len() { return 0 }
     let b = doc.blocks[i]
@@ -145,7 +173,7 @@ fn next_fragment(doc: Manuscript, i: u64) -> u64 {
     let heading = b.kind is Kind.Title || b.kind is Kind.Section
     if heading { return 21 + lines.rows.len() * style.leading }
     let rows = if lines.rows.len() <= 3 { lines.rows.len() } else { 2 }
-    10 + rows * style.leading
+    10 + rows * style.leading + note_cost(book, lines, 0, rows, reserved(book, y))
 }
 
 fn text_measure(sheet: Paper, kind: Kind) -> u64 {

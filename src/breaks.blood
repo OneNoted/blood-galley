@@ -1,6 +1,6 @@
 namespace galley
 
-struct Lines { rows: Vec<str> = [], problem: str = "" }
+struct Lines { notes: Vec<LineNote> = [], starts: Vec<u64> = [], rows: Vec<str> = [], problem: str = "" }
 
 fn demerits(slack: u64, width: u64, final: bool, single: bool) -> u64 {
     let fraction = slack * 1000 / width
@@ -68,6 +68,7 @@ fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool
             if j != at { row.push(" ") }
             row.push(words[j])
         }
+        lines.starts.push(at)
         lines.rows.push(row)
         at = next[at]
     }

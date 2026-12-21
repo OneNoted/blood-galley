@@ -56,7 +56,7 @@ fn place_table(mut book: Book, mut y: u64, table: Table) {
             return
         }
         let need = body.height + if i == 1 { header.height + 16 } else { 0 }
-        if y != table.sheet.top && y + need > table.sheet.bottom { y = table.sheet.top }
+        if y != table.sheet.top && y + need > body_bottom(book, y) { y = table.sheet.top }
         if y == table.sheet.top { book.pages.push(Page {}) }
         let page = book.pages.len() - 1
         if y == table.sheet.top || i == 1 {

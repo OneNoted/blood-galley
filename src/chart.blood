@@ -43,7 +43,7 @@ fn chart_rows(doc: Manuscript, first: u64) -> Chart {
 fn place_chart(mut book: Book, mut y: u64, chart: Chart) {
     let sheet = book.sheet
     let height = chart.bars.len() * 24
-    if y + 14 + height > sheet.bottom { y = sheet.top }
+    if y + 14 + height > body_bottom(book, y) { y = sheet.top }
     if y == sheet.top { book.pages.push(Page {}) } else { y += 14 }
     let page = book.pages.len() - 1
     let x = sheet.margin + chart.label + 16
