@@ -1,0 +1,55 @@
+namespace galley
+
+test "nest the inner sheet under the outer one in an eight page signature" {
+    let run = gather(8, 16)
+    assert run.signatures == 1 && run.sheets.len() == 2
+    let a = run.sheets[0]
+    let b = run.sheets[1]
+    assert a.front.left == 8 && a.front.right == 1 && a.back.left == 2 && a.back.right == 7
+    assert b.front.left == 6 && b.front.right == 3 && b.back.left == 4 && b.back.right == 5
+}
+
+test "balance section depths and round the end to one sheet" {
+    let run = gather(17, 16)
+    assert run.signatures == 2 && run.sheets.len() == 5
+    assert run.sheets[2].signature == 1 && run.sheets[2].depth == 2
+    assert run.sheets[3].signature == 2 && run.sheets[3].depth == 0
+    assert run.sheets[3].front.right == 13 && run.sheets[3].front.left == 0
+    assert run.sheets[4].back.right == 17
+    assert gather(0, 4).problem != ""
+    assert gather(8, 6).problem != ""
+    assert gather(3, 68).problem != ""
+}
+
+test "distinguish intentional blanks from signature padding" {
+    let book = layout(parse("@style book\n@cover Song\nOne"))
+    let text = fold_plan(book, gather(page_count(book), 4))
+    assert text.contains("pages=3 sheets=1 signatures=1 padding=1")
+    assert text.contains("front=pad|1 back=2b|3")
+}
+
+test "unfolding recovers each logical page exactly once" {
+    for pages: u64 in 1..66 {
+        let run = gather(pages, 16)
+        let at: u64 = 1
+        let first: u64 = 0
+        for section: u64 in 1..run.signatures + 1 {
+            let last = first
+            while last < run.sheets.len() && run.sheets[last].signature == section {
+                let leaf = run.sheets[last]
+                assert leaf.front.right == if at <= pages { at } else { 0 }
+                assert leaf.back.left == if at + 1 <= pages { at + 1 } else { 0 }
+                last += 1
+                at += 2
+            }
+            for n: u64 in 0..last - first {
+                let leaf = run.sheets[last - 1 - n]
+                assert leaf.back.right == if at <= pages { at } else { 0 }
+                assert leaf.front.left == if at + 1 <= pages { at + 1 } else { 0 }
+                at += 2
+            }
+            first = last
+        }
+        assert at > pages && at <= pages + 4
+    }
+}
