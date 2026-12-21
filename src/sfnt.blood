@@ -64,6 +64,8 @@ fn inspect_font(data: [u8]) -> Font {
         f.loca.size < (f.glyphs + 1) * f.stride { return f }
     let permissions = be16(data, f.os2.at + 8)
     if (permissions & 770) != 0 { f.problem = "font disallows this embedding or subsetting mode"; return f }
+    f.cmap = unicode_table(data, f.cmap)
+    if f.cmap.size == 0 { f.problem = "unsupported Unicode cmap"; return f }
     f.problem = ""
     f
 }

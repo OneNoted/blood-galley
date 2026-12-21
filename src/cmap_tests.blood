@@ -1,0 +1,23 @@
+namespace galley
+
+test "format four applies deltas to nonzero indexed glyphs" {
+    let data = std.bytes.Bytes.new()
+    let fields: [u16; 14] = [4,28,0,2,2,0,0,66,0,65,65534,2,8,0]
+    for i: u64 in 0..14 { data.push_u16_be(fields[i]) }
+    let t = Region { at: 0, size: 28 }
+    assert map_segment(data.view_of(), t, 65) == 6
+    assert map_segment(data.view_of(), t, 66) == 0
+    assert map_segment(data.view_of(), t, 67) == 0
+    assert map_segment(data.view_of(), Region { at: 0, size: 24 }, 65) == 0
+}
+
+test "format twelve maps groups outside the BMP" {
+    let data = std.bytes.Bytes.new()
+    data.push_zeros(12)
+    data.push_u32_be(1u32)
+    data.push_u32_be(128512u32)
+    data.push_u32_be(128519u32)
+    data.push_u32_be(24u32)
+    assert map_group(data.view_of(), 0, 128517) == 29
+    assert map_group(data.view_of(), 0, 128520) == 0
+}
