@@ -23,6 +23,13 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         write_pdf(path, specimen())?
         return 0u8
     }
+    if cmd == "font" && path != "" && !(std.sys.Env.arg(2) is std.Option.Some { .. }) {
+        let data = std.sys.Fs.read(path)?
+        let f = inspect_font(data.view_of())
+        if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
+        std.sys.Stdio.println("units=${f.units} glyphs=${f.glyphs} advances=${f.advances}")
+        return 0u8
+    }
     let check_only = cmd == "check" && !(std.sys.Env.arg(2) is std.Option.Some { .. })
     let publish = cmd == "build" && dest != "" && !(std.sys.Env.arg(3) is std.Option.Some { .. })
     if path != "" && (check_only || publish) {
@@ -36,7 +43,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         std.sys.Stdio.println("pages=${page_count(book)}")
         return 0u8
     }
-    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf")
+    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf | font FONT.ttf")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 

@@ -1,0 +1,22 @@
+namespace galley
+
+test "directory reads big endian offsets and rejects truncated tables" {
+    let data = std.bytes.Bytes.new()
+    data.push_u32_be(65536u32)
+    data.push_u16_be(1u16)
+    data.push_zeros(6)
+    data.push_str("head")
+    data.push_u32_be(0u32)
+    data.push_u32_be(28u32)
+    data.push_u32_be(4u32)
+    assert !directory_ok(data.view_of())
+    data.push_u32_be(789u32)
+    assert directory_ok(data.view_of())
+    assert table(data.view_of(), "head").at == 28
+    assert inspect_font(data.view_of()).problem != ""
+}
+
+test "reject short input and collections" {
+    assert !directory_ok([0u8; 11])
+    assert !directory_ok("ttcf12345678".as_bytes())
+}
