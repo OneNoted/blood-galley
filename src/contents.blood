@@ -7,9 +7,12 @@ fn page_count(book: Book) -> u64 { book.front.len() + book.pages.len() }
 fn contents(mut book: Book) {
     if book.anchors.len() == 0 { book.problem = "contents require at least one section"; return }
     let y = book.sheet.top
-    let style = Style { face: Face.Roman, size: 14, leading: 19 }
+    let tree = bookmark_tree(book.anchors)
     for i: u64 in 0..book.anchors.len() {
-        let lines = break_lines(book.profile, book.anchors[i].title, style, book.sheet.measure - 58)
+        let indent: u64 = if tree[i + 1].parent != 0 { 16 } else { 0 }
+        let face = if book.anchors[i].chapter { Face.Bold } else { Face.Roman }
+        let style = Style { face: face, size: 14, leading: 19 }
+        let lines = break_lines(book.profile, book.anchors[i].title, style, book.sheet.measure - 58 - indent)
         let height = lines.rows.len() * style.leading + 12
         if lines.problem != "" || height + 66 > book.sheet.bottom - book.sheet.top {
             book.problem = "section heading exceeds contents space"
@@ -26,7 +29,7 @@ fn contents(mut book: Book) {
         let page = book.front.len() - 1
         book.front[page].links.push(Link { top: y, height: height, anchor: i })
         for line in lines.rows {
-            book.front[page].runs.push(Run { kind: Kind.Contents, style: style, x: book.sheet.margin, y: y + 14, text: line.clone() })
+            book.front[page].runs.push(Run { kind: Kind.Contents, style: style, x: book.sheet.margin + indent, y: y + 14, text: line.clone() })
             y += style.leading
         }
         book.front[page].boxes.push(Box { x: book.sheet.margin, y: y + 4, width: book.sheet.measure, height: 1, fill: "0.89 0.92 0.91" })

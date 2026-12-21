@@ -12,3 +12,20 @@ test "outline destinations follow the page tree and preserve parentheses" {
 test "books without section headings omit outline objects" {
     assert !specimen().contains("/Outlines")
 }
+
+test "root and child bookmark chains skip each other" {
+    let source = "@contents\n## Preface\n@chapter North\n## Birch\n## Pine\n@chapter South\n## Oak"
+    let b = layout(parse(source))
+    let tree = bookmark_tree(b.anchors)
+    assert tree[0].count == 6 && tree[0].first == 1 && tree[0].last == 5
+    assert tree[2].previous == 1 && tree[2].next == 5 && tree[2].count == 2
+    assert tree[3].parent == 2 && tree[3].previous == 0 && tree[3].next == 4
+    assert tree[4].parent == 2 && tree[4].next == 0
+    assert tree[5].previous == 2 && tree[5].next == 0
+    assert b.front[0].runs[2].style.face is Face.Bold
+    assert b.front[0].runs[3].x == b.sheet.margin + 16
+    let text = render(b)
+    assert text.contains("/Type /Outlines /Count 6 /First 14 0 R /Last 18 0 R")
+    assert text.contains("/Title (Pine) /Parent 15 0 R")
+    assert text.contains("/Count 1 /First 19 0 R /Last 19 0 R")
+}
