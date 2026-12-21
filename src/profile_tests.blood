@@ -33,3 +33,12 @@ test "embedded text operators use CIDs instead of UTF8 byte literals" {
     let p = test_face()
     assert paint_using(p, "Ω Ω", "Body", 12, 70, 100) == "BT /Body 12 Tf 70 742 Td <000100020001> Tj ET\n"
 }
+
+test "font selection omits delimiters while keeping generated marker glyphs" {
+    let doc = parse("@author Å\n@contents\n## Title\n+ Item\n- Item\n| X | Y |\n| 1 | 2 |\n@bar 5 Z")
+    let chars = visible_charset(doc)
+    assert !chars.contains("|") && !chars.contains("@") && !chars.contains("Å")
+    assert chars.contains("-") && chars.contains(".") && chars.contains("continued")
+    let pages = layout(parse("X"))
+    assert !covered_pages(test_face(), pages.pages)
+}

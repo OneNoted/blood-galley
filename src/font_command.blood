@@ -37,15 +37,16 @@ fn font_document(path: str, source: str, output: str) -> u8 needs { std.sys.Fs, 
     let text = std.sys.Fs.read_text(source)?
     let doc = parse_with(text, Profile { embedded: true })
     if doc.problem != "" { std.sys.Stdio.eprintln(doc.problem); return 2u8 }
-    let repertoire: str = ""
-    for block in doc.blocks { repertoire.push(block.text) }
-    repertoire.push(" 0123456789/.-")
-    if doc.toc { repertoire.push("Contents (continued)") }
+    let repertoire = visible_charset(doc)
     let s = select_glyphs(data, f, repertoire)
     if s.problem != "" { std.sys.Stdio.eprintln(s.problem); return 2u8 }
     let p = profile(data, f, s)
     doc.profile = p.clone()
     let book = layout(doc)
+    if !covered_pages(p, book.pages) || !covered_pages(p, book.front) {
+        std.sys.Stdio.eprintln("font cannot encode all generated text")
+        return 2u8
+    }
     if book.problem != "" { std.sys.Stdio.eprintln(book.problem); return 2u8 }
     let bytes = subset(data, f, s)
     if !consistent(bytes.view_of(), s) {

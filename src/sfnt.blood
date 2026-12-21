@@ -43,6 +43,7 @@ fn table(data: [u8], name: str) -> Region {
 fn inspect_font(data: [u8]) -> Font {
     let f = Font {}
     if !directory_ok(data) { return f }
+    if table(data, "fvar").size != 0 { f.problem = "use a static TrueType instance"; return f }
     f.head = table(data, "head")
     f.hhea = table(data, "hhea")
     f.hmtx = table(data, "hmtx")

@@ -46,3 +46,27 @@ fn encode_run(p: Profile, text: str) -> str {
     out.push(">")
     out
 }
+
+fn visible_charset(doc: Manuscript) -> str {
+    let chars = " 0123456789/"
+    for b in doc.blocks {
+        if b.kind is Kind.Table {
+            for field in b.text.split("|") { chars.push(field) }
+        } else {
+            if b.kind is Kind.Ordered { chars.push(".") }
+            if b.kind is Kind.Bullet { chars.push("-") }
+            chars.push(b.text)
+        }
+    }
+    if doc.toc { chars.push("Contents (continued)") }
+    chars
+}
+
+fn covered_pages(p: Profile, pages: Vec<Page>) -> bool {
+    for page in pages {
+        for run in page.runs {
+            if !covered(p, run.text) { return false }
+        }
+    }
+    true
+}

@@ -35,6 +35,7 @@ fn select_glyphs(data: [u8], f: Font, text: str) -> Selection {
         let cp = scalar.to_u64()
         if cp == 10 || cp == 13 || cp == 9 { continue }
         if (s.chars.get(cp) ?? 0u64) != 0 { continue }
+        if s.codes.len() == 65535 { s.problem = "too many distinct characters for one CID font"; return s }
         let id = glyph(data, f, cp)
         if id == 0 { s.problem = "missing character ${std.text.from_scalar(scalar)} ($cp)"; return s }
         if !include_glyph(data, f, mut s, id, 0) {
