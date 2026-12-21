@@ -34,3 +34,20 @@ test "links across multiple lines keep the correct target ordinal" {
     }
     assert b.pages.len() > 1 && n == 300
 }
+
+test "annotate inline links without printing a decoration in the press edition" {
+    let source = "@contents\n@label a\n## Bay (North)\nSee [[a]]."
+    let b = layout(parse(source))
+    let body = annotations(b, 1)
+    assert body.contains("/BS << /S /U /W 0.6 >>")
+    assert body.contains("/Contents (Bay \\(North\\), 2)")
+    assert annotations(b, 0).contains("/Border [0 0 0]")
+    assert !impose(b, Embedded {}, gather(2, 4)).contains("/BS")
+    assert !extract(b, Embedded {}, ranges("2", 2)).contains("/BS")
+}
+
+test "Unicode link descriptions use UTF16 strings" {
+    let b = layout(parse("@label a\n## Bay\nSee [[a]]."))
+    b.anchors[0].title = "Ω"
+    assert annotations(b, 0).contains("/Contents <FEFF03A9002C00200031>")
+}

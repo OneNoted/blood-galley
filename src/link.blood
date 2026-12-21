@@ -48,8 +48,12 @@ fn annotations(book: Book, page: u64) -> str {
     for link in p.links {
         let left = left_edge(book, page) + link.left
         let top = book.sheet.height - link.top
-        let dest = destination(book.anchors[link.anchor], book.sheet)
-        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] /Border [0 0 0] /Dest $dest >> ")
+        let a = book.anchors[link.anchor]
+        let dest = destination(a, book.sheet)
+        let description = pdf_string("${a.title}, ${a.page + 1}")
+        let border = if link.source == 0 { "/Border [0 0 0]" }
+            else { "/BS << /S /U /W 0.6 >> /C [0.09 0.37 0.40]" }
+        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] $border /Contents $description /Dest $dest >> ")
     }
     out.push("]")
     out
