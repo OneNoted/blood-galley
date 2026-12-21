@@ -1,0 +1,51 @@
+@paper a5
+@notes foot
+@language en
+@subject An annotated short story
+
+# The Lantern Room
+@label ledger
+## 12 October, evening
+
+A hole runs through the ledger from September to the morning of the first frost. My aunt said a small meteor made it.[^stone]
+
+I found the book open on green felt. In the margin my aunt had written a note.
+
+> A light in the east window at seven. Answered twice.[^reply]
+
+The east window looks out on bare rock. At seven that evening the rock was under water.
+
+I held the page against the glass. The hole sat over the place where a boat might be. Behind me the lamp came on.[^timer]
+
+---
+@label pane
+## 13 October, morning
+
+A little before breakfast I found a second ledger, much thinner than the first. Its pages carried a row of dates and a tally of small repairs. I copied out the three entries nearest the night of the light.
+
+| Date | Repair |
+| 10 October | Catch on the east frame |
+| 12 October | New pane fitted |
+| 14 October | Remove old glass from store |
+
+I found the old pane in the store.[^pane] A sheet of glass stood against the wall, wrapped in a piece of blanket. In one corner somebody had stuck a square of silver paper on the back of the pane.
+
+The paper had a round hole. I knew the size of it before I laid the ledger over it. My aunt had set the glass on the open book and cut out a circle with the point of her compass.[^point]
+
+---
+## 13 October, evening
+
+I carried the old pane upstairs after supper. The silver paper I found in the store on page [[pane]] had gone soft at the edges but the middle still held. I stood it on the sill in front of the new glass and waited for seven.
+
+The lamp came on. At once a second lamp hung in the dark above the rock, just where the little hole had been on page [[ledger]]. I put my finger over the paper. The light went out.
+
+There was a pencil in the groove at the foot of the window. I picked it up and turned to the first whole page in the book.[^page]
+
+> A light in the east window at seven. Answered once.
+
+@note stone We kept a piece of black glass in a matchbox as evidence.
+@note reply Two short flashes, judging by the pencil marks.
+@note timer The tower had run on a clock switch since the spring.
+@note pane A new pane cost less than a week's coal.
+@note point The compass is missing from its case. A small brass screw remains in the lining.
+@note page The next entry in the ledger is a list of groceries.

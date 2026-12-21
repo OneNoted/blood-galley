@@ -165,7 +165,54 @@ def citationproof(folder, font=None):
     print("Validated five named destinations and six clickable page numbers against extracted text")
 
 
+def notesproof(folder, font=None):
+    cmd = ["transfusion", "run", "--"]
+    original = Path("examples/lantern.gal")
+    for foot in (True, False):
+        name = "foot" if foot else "end"
+        pdf = folder / f"{name}.pdf"
+        source = folder / f"{name}.gal"
+        text = original.read_text()
+        if not foot:
+            text = text.replace("@notes foot", "@notes end Marginalia\n@contents Index")
+        source.write_text(text)
+        if font:
+            run(*cmd, "embed", font, source, pdf)
+        else:
+            build(source, pdf)
+        assert inspect(pdf) == (3 if foot else 5)
+        tree = json.loads(run("qpdf", "--json", pdf))
+        words = boxes(pdf)
+        pairs = {}
+        for page, data in zip(words, tree["pages"]):
+            address = data["object"]
+            obj = tree["qpdf"][1]["obj:" + address]["value"]
+            for link in obj.get("/Annots", []):
+                tag = re.fullmatch(r"u:(Note|Return to) \[(\d+)\], \d+", link["/Contents"])
+                if not tag:
+                    continue
+                kind, index = tag.groups()
+                assert (kind, index) not in pairs
+                left, bottom, right, top = link["/Rect"]
+                x, y = (left + right) / 2, 595 - (top + bottom) / 2
+                assert any(f"[{index}]" in word.text and float(word.attrib["xMin"]) < x < float(word.attrib["xMax"])
+                           and float(word.attrib["yMin"]) < y < float(word.attrib["yMax"]) for word in page)
+                pairs[kind, index] = (address, top, link["/Dest"])
+        assert len(pairs) == 12
+        for n in range(1, 7):
+            body, call_y, forward = pairs["Note", str(n)]
+            tail, marker_y, back = pairs["Return to", str(n)]
+            assert forward == [tail, "/XYZ", None, marker_y + 24, None]
+            assert back == [body, "/XYZ", None, call_y + 24, None]
+            if foot:
+                assert body == tail and marker_y + 24 < call_y
+            else:
+                assert body != tail and tail == tree["pages"][-1]["object"]
+    print("Matched six calls to footnotes and endnotes in both directions")
+
+
 def bookproof(folder, font=None):
+    notesproof(folder, font)
     citationproof(folder, font)
     source = Path("examples/keeper.gal")
     pdf = folder / "keeper.pdf"
