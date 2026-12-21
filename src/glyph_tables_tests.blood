@@ -1,0 +1,35 @@
+namespace galley
+
+test "preserve shared advance widths and distinct signed bearings" {
+    let f = Font { advances: 1, stride: 2, hmtx: Region { at: 8, size: 8 } }
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_zeros(8)
+    bytes.push_u16_be(780u16)
+    bytes.push_u16_be(5u16)
+    bytes.push_u16_be(1u16)
+    bytes.push_u16_be(65534u16)
+    let s = Selection {}
+    s.ids.push(0u64)
+    s.ids.push(2u64)
+    let out = glyph_tables(bytes.view_of(), f, s)
+    assert out.loca.len() == 12
+    assert out.hmtx.len() == 8
+    assert be16(out.hmtx.view_of(), 4) == 780
+    assert be16(out.hmtx.view_of(), 6) == 65534
+}
+
+test "dense component references point to selected glyph numbers" {
+    let f = Font { advances: 1, glyphs: 3, stride: 2, glyf: Region { at: 8, size: 16 } }
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_zeros(2)
+    for i: u64 in 0..3 { bytes.push_u16_be(8u16) }
+    bytes.push_u16_be(65535u16)
+    bytes.push_zeros(10)
+    bytes.push_u16_be(2u16)
+    bytes.push_zeros(2)
+    let s = Selection {}
+    assert include_glyph(bytes.view_of(), f, mut s, 0, 0)
+    let out = glyph_tables(bytes.view_of(), f, s)
+    assert be16(out.glyf.view_of(), 12) == 1
+    assert be32(out.loca.view_of(), 8) == 16
+}
