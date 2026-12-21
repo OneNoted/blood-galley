@@ -55,3 +55,14 @@ mise run run -- plan examples/keeper.gal "$GALLEY_FONT"
 ```
 
 [The Last Crossing](examples/keeper.gal) is an A5 short story laid out for duplex printing. The [book guide](docs/releases/v0.5.0.md) explains page styles, chapter openings, blank backs, justified paragraphs and the coordinates in a page plan.
+
+## Duplex printing and proof copies
+
+```sh
+mise run run -- fold examples/keeper.gal 16
+mise run run -- impose examples/keeper.gal 16 sheets.pdf
+mise run run -- reprint examples/keeper.gal 16 2 inside.pdf
+mise run run -- extract examples/keeper.gal 5-6,last proof.pdf
+```
+
+[The printing guide](docs/releases/v0.6.0.md) covers stock sizes, page ranges, binding order and optional marks. Use the same optional font path as the final argument on every command when printing an embedded edition.
