@@ -1,6 +1,7 @@
 namespace galley
 
 struct Metadata {
+    split: Split = Split {},
     notes: str = "",
     note_title: str = "Notes",
     contents_title: str = "",
@@ -34,11 +35,15 @@ fn language_tag(text: str) -> bool {
 
 fn metadata_line(text: str) -> bool {
     let key = text.split(" ")[0]
-    key == "@notes" || key == "@creep" || key == "@marks" || key == "@cover" || key == "@style" || key == "@paper" || key == "@author" || key == "@subject" || key == "@language"
+    key == "@split" || key == "@notes" || key == "@creep" || key == "@marks" || key == "@cover" || key == "@style" || key == "@paper" || key == "@author" || key == "@subject" || key == "@language"
 }
 
 fn set_metadata(mut m: Metadata, text: str) -> bool {
     let pair = text.split_once(" ") ?? return false
+    if pair.before == "@split" && !m.split.explicit {
+        m.split = split_policy(pair.after)
+        return m.split.explicit
+    }
     if pair.before == "@notes" && m.notes == "" {
         if pair.after.starts_with("end ") {
             let named = pair.after.split_once(" ") ?? return false

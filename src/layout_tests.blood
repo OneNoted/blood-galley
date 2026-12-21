@@ -1,11 +1,11 @@
 namespace galley
 
 test "avoid singleton lines above and below a page break" {
-    assert fit_rows(1, 4) == 0
-    assert fit_rows(2, 3) == 0
-    assert fit_rows(4, 5) == 3
-    assert fit_rows(3, 5) == 3
-    assert fit_rows(4, 1) == 1
+    assert fit_rows(Split {}, 1, 4, false) == 0
+    assert fit_rows(Split {}, 2, 3, false) == 0
+    assert fit_rows(Split {}, 4, 5, false) == 3
+    assert fit_rows(Split {}, 3, 5, false) == 3
+    assert fit_rows(Split {}, 4, 1, false) == 1
 }
 
 test "explicit page breaks coalesce and never produce empty pages" {

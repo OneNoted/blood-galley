@@ -43,7 +43,7 @@ fn fragment_rows(book: Book, lines: Lines, at: u64, y: u64, leading: u64) -> u64
         }
         rows = fit
     }
-    fit_rows(rows, lines.rows.len() - at)
+    fit_rows(book.meta.split, rows, lines.rows.len() - at, at != 0)
 }
 
 fn reserve_notes(mut book: Book, lines: Lines, at: u64, count: u64) {

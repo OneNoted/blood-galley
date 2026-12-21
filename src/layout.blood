@@ -32,16 +32,6 @@ fn typography(kind: Kind) -> Style {
     Style { face: Face.Roman, size: 12, leading: 17 }
 }
 
-fn fit_rows(available: u64, remaining: u64) -> u64 {
-    if available >= remaining { return remaining }
-    if available < 2 { return 0 }
-    if available + 1 == remaining {
-        if available == 2 { return 0 }
-        return available - 1
-    }
-    available
-}
-
 fn paginate(doc: Manuscript) -> Book {
     let sheet = paper(doc.meta.paper)
     let book = Book { sheet: sheet, meta: doc.meta.clone(), profile: doc.profile.clone() }
@@ -173,7 +163,7 @@ fn next_fragment(doc: Manuscript, i: u64, book: Book, y: u64) -> u64 {
     let lines = block_lines(doc, b, sheet)
     let heading = b.kind is Kind.Title || b.kind is Kind.Section
     if heading { return 21 + lines.rows.len() * style.leading }
-    let rows = if lines.rows.len() <= 3 { lines.rows.len() } else { 2 }
+    let rows = first_fragment(doc.meta.split, lines.rows.len())
     10 + rows * style.leading + note_cost(book, lines, 0, rows, reserved(book, y))
 }
 
