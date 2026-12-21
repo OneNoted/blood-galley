@@ -15,7 +15,7 @@ fn add_outline(mut objects: Vec<str>, anchors: Vec<Anchor>) {
     objects.push("<< /Type /Outlines /Count $count /First ${root + 1} 0 R /Last ${root + count} 0 R >>")
     for i: u64 in 0..count {
         let a = anchors[i]
-        let entry = "<< /Title ${literal(a.title)} /Parent $root 0 R /Dest ${destination(a)}"
+        let entry = "<< /Title ${pdf_string(a.title)} /Parent $root 0 R /Dest ${destination(a)}"
         if i > 0 { entry.push(" /Prev ${root + i} 0 R") }
         if i + 1 < count { entry.push(" /Next ${root + 2 + i} 0 R") }
         entry.push(" >>")
