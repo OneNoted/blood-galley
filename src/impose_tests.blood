@@ -1,0 +1,30 @@
+namespace galley
+
+test "each half starts with a fresh clipped coordinate system" {
+    let pages: Vec<str> = ["One", "Two", "Three", "Four"]
+    let pair = gather(4, 4).sheets[0].front
+    let stream = press_side(pages, pair, paper("a5"))
+    assert stream == "q 1 0 0 1 0 0 cm 0 0 420 595 re W n\nFour\nQ\nq 1 0 0 1 420 0 cm 0 0 420 595 re W n\nOne\nQ\n"
+}
+
+test "padded panels and blank leaves carry no furniture" {
+    let pages: Vec<str> = [""]
+    let pair = Pair { left: 0, right: 1 }
+    assert press_side(pages, pair, paper("a4")) == ""
+}
+
+test "production sheets preserve logical folios and remove obsolete links" {
+    let book = layout(parse("@paper letter\n@contents\n## Speech\nBody\n---\nLast"))
+    let output = impose(book, Embedded {}, gather(3, 8))
+    assert output.contains("/MediaBox [0 0 1224 792]")
+    assert output.contains("/Count 2 /Kids")
+    assert output.contains("(3  /  3)")
+    assert !output.contains("/Outlines") && !output.contains("/Annots")
+    assert output.contains("(Last) Tj")
+}
+
+test "impose needs a fresh output argument" {
+    let job = publication(["impose", "input", "8", "output", "font"])
+    assert job.size == 8 && job.font == "font" && job.output == "output" && writes_pdf(job)
+    assert publication(["impose", "input", "4"]).action is Action.Invalid
+}

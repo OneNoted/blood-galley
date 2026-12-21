@@ -47,7 +47,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         let source = std.sys.Fs.read_text(job.source)?
         return publish(job, layout(parse(source)), Embedded {})?
     }
-    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | plan INPUT [FONT.ttf] | fold INPUT SIZE [FONT.ttf] | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf | embed FONT.ttf INPUT OUTPUT.pdf")
+    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | plan INPUT [FONT.ttf] | fold INPUT SIZE [FONT.ttf] | impose INPUT SIZE OUTPUT.pdf [FONT.ttf] | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf | embed FONT.ttf INPUT OUTPUT.pdf")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 

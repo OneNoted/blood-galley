@@ -1,0 +1,27 @@
+namespace galley
+
+fn panel(pages: Vec<str>, number: u64, sheet: Paper, x: u64) -> str {
+    if number == 0 { return "" }
+    let stream = pages[number - 1]
+    if stream == "" { return "" }
+    let clip = "0 0 ${sheet.width} ${sheet.height} re W n"
+    "q 1 0 0 1 $x 0 cm $clip\n$stream\nQ\n"
+}
+
+fn press_side(pages: Vec<str>, pair: Pair, sheet: Paper) -> str {
+    let stream = panel(pages, pair.left, sheet, 0)
+    stream.push(panel(pages, pair.right, sheet, sheet.width))
+    stream
+}
+
+fn impose(book: Book, font: Embedded, run: Gathering) -> str
+    requires book.problem == "" && run.problem == "" && run.pages == page_count(book) {
+    let pages = page_streams(book)
+    let sides: Vec<str> = []
+    for leaf in run.sheets {
+        sides.push(press_side(pages, leaf.front, book.sheet))
+        sides.push(press_side(pages, leaf.back, book.sheet))
+    }
+    let media = Media { width: book.sheet.width * 2, height: book.sheet.height, navigation: false }
+    pdf(sides, book, font, media)
+}

@@ -9,6 +9,11 @@ fn render(book: Book) -> str requires book.problem == "" {
 }
 
 fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
+    let media = Media { width: book.sheet.width, height: book.sheet.height }
+    pdf(page_streams(book), book, font, media)
+}
+
+fn page_streams(book: Book) -> Vec<str> requires book.problem == "" {
     let sheet = book.sheet
     let pages: Vec<str> = []
     let label: str = ""
@@ -42,5 +47,5 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
         if !page.cover { stream.push(foot(book, i)) }
         pages.push(stream)
     }
-    pdf(pages, book, font)
+    pages
 }

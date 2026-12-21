@@ -53,6 +53,6 @@ fn font_document(job: Job) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std
         std.sys.Stdio.eprintln("failed subset validation")
         return 2u8
     }
-    let font = if job.action is Action.Build { embed(data, f, s, p, bytes.view_of()) } else { Embedded {} }
+    let font = if writes_pdf(job) { embed(data, f, s, p, bytes.view_of()) } else { Embedded {} }
     return publish(job, book, font)?
 }

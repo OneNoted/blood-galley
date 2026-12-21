@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Fold, Invalid }
+copy enum Action { Check, Build, Plan, Fold, Impose, Invalid }
 struct Job {
     action: Action = Action.Invalid,
     source: str = "",
@@ -27,7 +27,18 @@ fn publication(args: Vec<str>) -> Job {
         let font = if n == 4 { args[3].clone() } else { "" }
         return Job { action: Action.Fold, source: path.clone(), size: count_value(args[2]), font: font }
     }
+    if cmd == "impose" && (n == 4 || n == 5) {
+        let font = if n == 5 { args[4].clone() } else { "" }
+        return Job {
+            action: Action.Impose, source: path.clone(), size: count_value(args[2]),
+            output: args[3].clone(), font: font
+        }
+    }
     Job {}
+}
+
+fn writes_pdf(job: Job) -> bool {
+    job.action is Action.Build || job.action is Action.Impose
 }
 
 fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
@@ -36,10 +47,15 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         return 2u8
     }
     if job.action is Action.Plan { std.sys.Stdio.println(plan(book)); return 0u8 }
-    if job.action is Action.Fold {
+    if job.action is Action.Fold || job.action is Action.Impose {
         let run = gather(page_count(book), job.size)
         if run.problem != "" { std.sys.Stdio.eprintln(run.problem); return 2u8 }
-        std.sys.Stdio.println(fold_plan(book, run))
+        if job.action is Action.Impose {
+            write_pdf(job.output, impose(book, font, run))?
+            std.sys.Stdio.println("sheets=${run.sheets.len()} signatures=${run.signatures} sides=${run.sheets.len() * 2}")
+        } else {
+            std.sys.Stdio.println(fold_plan(book, run))
+        }
         return 0u8
     }
     if job.action is Action.Build { write_pdf(job.output, render_using(book, font))? }
