@@ -1,0 +1,55 @@
+namespace galley
+
+copy enum Kind { Title, Section, Paragraph, Quote, Break }
+struct Block { kind: Kind, line: u64, text: str }
+struct Manuscript { blocks: Vec<Block> = [], problem: str = "" }
+
+fn normalize(text: str) -> str {
+    let out: str = ""
+    for word in text.split_whitespace() {
+        if out != "" { out.push(" ") }
+        out.push(word)
+    }
+    out
+}
+
+fn parse(source: str) -> Manuscript {
+    let doc = Manuscript {}
+    let pending: str = ""
+    let first: u64 = 0
+    let number: u64 = 0
+    for raw in source.split("\n") {
+        number += 1
+        let text = normalize(raw)
+        if !printable(text) {
+            doc.problem = "line $number: expected printable ASCII"
+            return doc
+        }
+        let kind = Kind.Paragraph
+        if text == "---" { kind = Kind.Break }
+        else if text.starts_with("## ") { kind = Kind.Section }
+        else if text.starts_with("# ") { kind = Kind.Title }
+        else if text.starts_with("> ") { kind = Kind.Quote }
+        else if text == "#" || text == "##" || text == ">" {
+            doc.problem = "line $number: missing text after $text"
+            return doc
+        }
+        if text != "" && kind is Kind.Paragraph {
+            if pending == "" { first = number }
+            else { pending.push(" ") }
+            pending.push(text)
+        } else {
+            if pending != "" {
+                doc.blocks.push(Block { kind: Kind.Paragraph, line: first, text: pending.clone() })
+                pending = ""
+            }
+            if text != "" {
+                let body = if kind is Kind.Break { "" } else { (text.split_once(" ") ?? return doc).after }
+                doc.blocks.push(Block { kind: kind, line: number, text: body.clone() })
+            }
+        }
+    }
+    if pending != "" { doc.blocks.push(Block { kind: Kind.Paragraph, line: first, text: pending.clone() }) }
+    if doc.blocks.len() == 0 { doc.problem = "empty manuscript" }
+    doc
+}

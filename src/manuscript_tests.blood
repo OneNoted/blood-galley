@@ -1,0 +1,20 @@
+namespace galley
+
+test "join physical lines until structural markers" {
+    let doc = parse("# Report\r\n\nFirst   day\n of spring.\n## Birds\n> Flight.\n---\nEnd")
+    assert doc.problem == ""
+    assert doc.blocks.len() == 6
+    assert doc.blocks[0].kind is Kind.Title
+    assert doc.blocks[1].text == "First day of spring."
+    assert doc.blocks[1].line == 3
+    assert doc.blocks[2].text == "Birds"
+    assert doc.blocks[3].kind is Kind.Quote
+    assert doc.blocks[4].kind is Kind.Break
+    assert doc.blocks[5].text == "End"
+}
+
+test "report missing and unsupported content by source line" {
+    assert parse("\n ").problem == "empty manuscript"
+    assert parse("one\n##").problem.starts_with("line 2")
+    assert parse("plain\n\nö").problem.starts_with("line 3")
+}
