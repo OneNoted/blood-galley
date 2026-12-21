@@ -1,0 +1,78 @@
+@style book
+@paper a5
+@cover A Folded Proof
+@subject Four checks for a two-sheet booklet
+@language en
+@marks crop
+@contents
+
+@label start
+@chapter Make a dummy
+
+Fold two sheets of scrap paper in half across the long dimension. Slip one inside the other. Pencil a dot near the head of the cover and repeat on every page.
+
+Number the pages in reading order from one to eight. Count the two blank pages in this booklet. In a dummy, a blank needs a number as much as any other page.
+
+## Read the outside
+
+Lift out the inner sheet. Flatten the outer one with the cover facing you. The eight sits to the left of the one with both dots at the top.
+
+For the other pairs see page [[pairs]]. If one face appears upside down, try the check on page [[turn]].
+
+> One folded sheet gives four pages.
+
+---
+@label pairs
+## A key to the sheets
+
+Lay the sheet flat with the dots along the top edge. Turn it as if it were a page in a book.
+
+| Sheet | Face | Left | Right |
+| Outside | Front | 8 | 1 |
+| Outside | Back | 2 | 7 |
+| Inside | Front | 6 | 3 |
+| Inside | Back | 4 | 5 |
+
+Open this booklet to pages four and five. Follow the paper across the fold. The centre spread belongs on a single sheet.
+
+## Three quick checks
+
++ The numbers in each row add to nine.
++ The left number is always even.
++ Both dots sit above their numbers.
+
+Keep the dummy for the comparison on page [[compare]].
+
+@label turn
+@chapter Turn the sheet
+
+Choose landscape stock wide enough for the marks. A spread of two A5 pages fills most of an A4 sheet before the marks are added.
+
+Print at actual size. Switch off booklet mode. The pages are already paired. Try turning on the short edge. Print the outside sheet, then stop.
+
+@label compare
+## Compare the two faces
+
+Hold the cover on your right. Page [[record]] should be on your left. Turn the sheet from right to left. The inside cover is blank. The first page of this chapter should be upright on your right.
+
+- Both readings match. Check the inner sheet against the table on page [[pairs]].
+- One face is upside down. Change the duplex edge.
+- The cover is on the left. Check the print order against the dummy on page [[start]].
+
+---
+@label record
+## Record the run
+
+Hold a sheet up to a window. Measure the horizontal gap between crop marks on the front and back. Repeat at the other end. A different gap suggests the sheet travelled at an angle.
+
+These bars show the gap in tenths of a millimetre at the head of five trial sheets.
+
+@bar 3 Sheet one
+@bar 2 Sheet two
+@bar 7 Sheet three
+@bar 2 Sheet four
+@bar 3 Sheet five
+
+Check the lower marks on the third sheet, note the tray and paper, then make one more proof. A change based on this sheet alone could throw the other four out of register.
+
+Keep a folded copy beside the printer. Note the stock, tray, duplex edge and date so the next person can repeat the run.
