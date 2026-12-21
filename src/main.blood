@@ -47,7 +47,20 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         let source = std.sys.Fs.read_text(job.source)?
         return publish(job, layout(parse(source)), Embedded {})?
     }
-    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | plan INPUT [FONT.ttf] | fold INPUT SIZE [FONT.ttf] | impose INPUT SIZE OUTPUT.pdf [FONT.ttf] | extract INPUT RANGE OUTPUT.pdf [FONT.ttf] | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf | embed FONT.ttf INPUT OUTPUT.pdf")
+    std.sys.Stdio.println("usage: galley COMMAND ...")
+    std.sys.Stdio.println("  build INPUT OUTPUT.pdf")
+    std.sys.Stdio.println("  check INPUT")
+    std.sys.Stdio.println("  plan INPUT [FONT.ttf]")
+    std.sys.Stdio.println("  extract INPUT PAGES OUTPUT.pdf [FONT.ttf]")
+    std.sys.Stdio.println("  fold INPUT SIZE [FONT.ttf]")
+    std.sys.Stdio.println("  impose INPUT SIZE OUTPUT.pdf [FONT.ttf]")
+    std.sys.Stdio.println("  reprint INPUT SIZE SHEETS OUTPUT.pdf [FONT.ttf]")
+    std.sys.Stdio.println("  specimen OUTPUT.pdf")
+    std.sys.Stdio.println("  font FONT.ttf")
+    std.sys.Stdio.println("  subset FONT.ttf TEXT OUTPUT.ttf")
+    std.sys.Stdio.println("  embed FONT.ttf INPUT OUTPUT.pdf")
+    std.sys.Stdio.println("SIZE is the maximum pages per signature, a multiple of 4 from 4 to 64.")
+    std.sys.Stdio.println("PAGES and SHEETS accept one-based ranges such as 1,4-6,last or odd.")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 

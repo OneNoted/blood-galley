@@ -41,6 +41,13 @@ fn publication(args: Vec<str>) -> Job {
             output: args[3].clone(), font: font
         }
     }
+    if cmd == "reprint" && (n == 5 || n == 6) {
+        return Job {
+            action: Action.Impose, source: path.clone(), size: count_value(args[2]),
+            selection: args[3].clone(), output: args[4].clone(),
+            font: if n == 6 { args[5].clone() } else { "" }
+        }
+    }
     Job {}
 }
 
@@ -64,6 +71,10 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
     if job.action is Action.Fold || job.action is Action.Impose {
         let run = gather(page_count(book), job.size)
         if run.problem != "" { std.sys.Stdio.eprintln(run.problem); return 2u8 }
+        if job.selection != "" {
+            run = reprint(run, job.selection)
+            if run.problem != "" { std.sys.Stdio.eprintln(run.problem); return 2u8 }
+        }
         if job.action is Action.Impose {
             write_pdf(job.output, impose(book, font, run))?
             std.sys.Stdio.println("sheets=${run.sheets.len()} signatures=${run.signatures} sides=${run.sheets.len() * 2}")

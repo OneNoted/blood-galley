@@ -15,3 +15,10 @@ test "fold accepts one optional face and rejects extra parameters" {
     assert publication(["fold", "a"]).action is Action.Invalid
     assert publication(["build", "a", ""]).action is Action.Invalid
 }
+
+test "the reprint command accepts a signature limit and sheet range" {
+    let job = publication(["reprint", "text", "12", "3,5", "out", "face"])
+    assert job.action is Action.Impose && job.selection == "3,5"
+    assert job.size == 12 && job.font == "face" && job.output == "out"
+    assert publication(["reprint", "text", "8", "3"]).action is Action.Invalid
+}

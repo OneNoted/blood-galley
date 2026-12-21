@@ -53,3 +53,15 @@ test "unfolding recovers each logical page exactly once" {
         assert at > pages && at <= pages + 4
     }
 }
+
+test "reprints retain the physical sheet and depth across sections" {
+    let run = gather(24, 8)
+    let cut = reprint(run, "2,5-6")
+    assert cut.sheets.len() == 3 && cut.signatures == 2 && cut.pages == 24
+    assert cut.sheets[0].signature == 1 && cut.sheets[0].depth == 1
+    assert cut.sheets[0].front.right == 3 && cut.sheets[0].back.left == 4
+    assert cut.sheets[1].signature == 3 && cut.sheets[1].depth == 0
+    assert cut.sheets[2].signature == 3 && cut.sheets[2].depth == 1
+    assert cut.sheets[2].back.right == 21
+    assert reprint(run, "7").problem != ""
+}

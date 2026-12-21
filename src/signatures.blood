@@ -66,3 +66,18 @@ fn fold_plan(book: Book, run: Gathering) -> str requires run.problem == "" {
     }
     text
 }
+
+fn reprint(run: Gathering, selection: str) -> Gathering requires run.problem == "" {
+    let pick = ranges(selection, run.sheets.len())
+    let subset = Gathering { pages: run.pages, problem: pick.problem.clone() }
+    let previous: u64 = 0
+    for number in pick.numbers {
+        let leaf = run.sheets[number - 1]
+        if leaf.signature != previous {
+            subset.signatures += 1
+            previous = leaf.signature
+        }
+        subset.sheets.push(leaf)
+    }
+    subset
+}
