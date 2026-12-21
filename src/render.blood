@@ -19,7 +19,7 @@ fn render(book: Book) -> str requires book.problem == "" {
             if r.kind is Kind.Quote {
                 stream.push("0.81 0.29 0.14 rg 70 ${837 - r.y} 3 23 re f\n")
             }
-            if r.kind is Kind.Section { stream.push("0.68 0.19 0.08 rg\n") }
+            if r.kind is Kind.Section || r.kind is Kind.Marker { stream.push("0.68 0.19 0.08 rg\n") }
             else { stream.push("0.10 0.18 0.20 rg\n") }
             stream.push(paint(r.text, face, r.style.size, r.x, r.y))
         }

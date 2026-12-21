@@ -27,3 +27,16 @@ test "keep a heading with the next paragraph" {
     assert book.pages[1].runs[0].text == "Section"
     assert book.pages[1].runs[1].text == "Next"
 }
+
+test "hang item continuations and reset numbering after a paragraph" {
+    let source = "+ First\n+ Second\nInterlude\n+ Third\n- Last"
+    let book = layout(parse(source))
+    let runs = book.pages[0].runs
+    assert runs[0].text == "1."
+    assert runs[0].y == runs[1].y
+    assert runs[1].x == LEFT + 24
+    assert runs[2].text == "2."
+    assert runs[3].y - runs[1].y == 21
+    assert runs[5].text == "1."
+    assert runs[7].text == "-"
+}

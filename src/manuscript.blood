@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Kind { Title, Section, Paragraph, Quote, Break }
+copy enum Kind { Title, Section, Paragraph, Quote, Break, Bullet, Ordered, Marker }
 struct Block { kind: Kind, line: u64, text: str }
 struct Manuscript { blocks: Vec<Block> = [], problem: str = "" }
 
@@ -30,7 +30,9 @@ fn parse(source: str) -> Manuscript {
         else if text.starts_with("## ") { kind = Kind.Section }
         else if text.starts_with("# ") { kind = Kind.Title }
         else if text.starts_with("> ") { kind = Kind.Quote }
-        else if text == "#" || text == "##" || text == ">" {
+        else if text.starts_with("- ") { kind = Kind.Bullet }
+        else if text.starts_with("+ ") { kind = Kind.Ordered }
+        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" {
             doc.problem = "line $number: missing text after $text"
             return doc
         }
