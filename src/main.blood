@@ -6,9 +6,13 @@ fn specimen() -> str {
 
 fn write_pdf(path: str, data: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let bytes = std.text.to_bytes(data)
+    write_new(path, bytes.view_of())?
+}
+
+fn write_new(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
     let fd = std.sys.Fs.open(path, .CreateNew)?
     try {
-        std.sys.Fs.write_all(fd, bytes.view_of())?
+        std.sys.Fs.write_all(fd, bytes)?
     } catch {
         e => { let _ = try std.sys.Fs.close(move fd); fail e },
     }
@@ -30,6 +34,11 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         std.sys.Stdio.println("units=${f.units} glyphs=${f.glyphs} advances=${f.advances}")
         return 0u8
     }
+    if cmd == "subset" && path != "" && dest != "" && !(std.sys.Env.arg(4) is std.Option.Some { .. }) {
+        let output = std.sys.Env.arg(3) ?? ""
+        if output == "" { std.sys.Stdio.eprintln("expected output font path"); return 2u8 }
+        return subset_command(path, dest, output)?
+    }
     let check_only = cmd == "check" && !(std.sys.Env.arg(2) is std.Option.Some { .. })
     let publish = cmd == "build" && dest != "" && !(std.sys.Env.arg(3) is std.Option.Some { .. })
     if path != "" && (check_only || publish) {
@@ -43,7 +52,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         std.sys.Stdio.println("pages=${page_count(book)}")
         return 0u8
     }
-    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf | font FONT.ttf")
+    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 

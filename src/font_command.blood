@@ -1,0 +1,30 @@
+namespace galley
+
+fn consistent(bytes: [u8], s: Selection) -> bool {
+    if table_sum(bytes) != 2981146554 { return false }
+    let f = inspect_font(bytes)
+    if f.problem != "" || f.glyphs != s.ids.len() { return false }
+    for cp in s.codes {
+        let expected = s.chars.get(cp) ?? 0u64
+        if glyph(bytes, f, cp) != expected { return false }
+    }
+    true
+}
+
+fn subset_command(path: str, sample: str, output: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let input = std.sys.Fs.read(path)?
+    let data = input.view_of()
+    let f = inspect_font(data)
+    if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
+    let text = std.sys.Fs.read_text(sample)?
+    let s = select_glyphs(data, f, text)
+    if s.problem != "" { std.sys.Stdio.eprintln(s.problem); return 2u8 }
+    let bytes = subset(data, f, s)
+    if !consistent(bytes.view_of(), s) {
+        std.sys.Stdio.eprintln("failed subset validation")
+        return 2u8
+    }
+    write_new(output, bytes.view_of())?
+    std.sys.Stdio.println("characters=${s.codes.len()} glyphs=${s.ids.len()} bytes=${bytes.len()}")
+    0u8
+}
