@@ -31,6 +31,101 @@ def inspect(pdf):
     return pages
 
 
+def raster(pdf, prefix):
+    run("pdftoppm", "-r", "72", "-gray", pdf, prefix)
+    result = []
+    for path in sorted(prefix.parent.glob(prefix.name + "-*.pgm")):
+        tag, size, maximum, data = path.read_bytes().split(b"\n", 3)
+        w, h = map(int, size.split())
+        assert tag == b"P5" and maximum == b"255" and w * h == len(data)
+        result.append((w, h, data))
+    return result
+
+
+def region(image, x, y, width, height):
+    w, h, data = image
+    assert x + width <= w and y + height <= h
+    return b"".join(data[row * w + x:row * w + x + width] for row in range(y, y + height))
+
+
+def boxes(pdf):
+    tree = ET.fromstring(run("pdftotext", "-bbox", pdf, "-"))
+    return [list(page.iterfind(".//{*}word")) for page in tree.iterfind(".//{*}page")]
+
+
+def words_in_panel(words, x):
+    result = []
+    for item in words:
+        left = float(item.attrib["xMin"])
+        if x <= left < x + 420:
+            right = float(item.attrib["xMax"])
+            result.append((item.text, round(left - x, 3), round(right - x, 3), item.attrib["yMin"], item.attrib["yMax"]))
+    return sorted(result)
+
+
+def pressproof(folder, source, book, font=None):
+    cmd = ["transfusion", "run", "--"]
+    options = [font] if font else []
+    press = folder / "imposed.pdf"
+    run(*cmd, "impose", source, "16", press, *options)
+    original = raster(book, folder / "reader")
+    n = len(original)
+    assert n <= 16
+    sheets = (n + 3) // 4
+    assert inspect(press) == 2 * sheets
+    sides = raster(press, folder / "press")
+    assert len(sides) == sheets * 2
+    words, imposed = boxes(book), boxes(press)
+    for i, side in enumerate(sides):
+        assert side[:2] == (840, 595)
+        pair = [sheets * 4 - i, i + 1]
+        if i % 2:
+            pair.reverse()
+        for x, logical in zip((0, 420), pair):
+            expected = original[logical - 1][2] if logical <= n else b"\xff" * (420 * 595)
+            logical_words = words[logical - 1] if logical <= n else []
+            assert words_in_panel(imposed[i], x) == words_in_panel(logical_words, 0)
+            actual = region(side, x, 0, 420, 595)
+            if actual != expected:
+                ink_error = sum(abs(a - b) for a, b in zip(actual, expected))
+                assert logical_words and ink_error < 24 * 255
+    cut = folder / "proof.pdf"
+    run(*cmd, "extract", source, "5-6,last", cut, *options)
+    assert inspect(cut) == 3
+    assert raster(cut, folder / "proof") == [original[4], original[5], original[-1]]
+    single = folder / "single.pdf"
+    run(*cmd, "reprint", source, "16", "2", single, *options)
+    assert inspect(single) == 2
+    assert raster(single, folder / "single") == sides[2:4]
+    print(f"Matched every imposed panel, extracted page and reprinted side at 72 dpi on {sheets} sheets")
+
+
+def marked_sheets(folder):
+    cmd = ["transfusion", "run", "--"]
+    src = folder / "marks.gal"
+    src.write_text("@paper a5\n@marks crop\n@creep 160\n" + "\n---\n".join(f"Item{i}" for i in range(1, 18)))
+    pdf = folder / "marks.pdf"
+    run(*cmd, "impose", src, "16", pdf)
+    assert inspect(pdf) == 10
+    tree = json.loads(run("qpdf", "--json", pdf))
+    assert not tree["outlines"]
+    order = [[12, 1], [2, 11], [10, 3], [4, 9], [8, 5], [6, 7], [13], [14], [15], [16, 17]]
+    for i, page in enumerate(tree["pages"], 1):
+        obj = tree["qpdf"][1]["obj:" + page["object"]]["value"]
+        assert obj["/MediaBox"] == [0, 0, 876, 631] and obj["/TrimBox"] == [18, 18, 858, 613]
+        flat = run("pdftotext", "-f", str(i), "-l", str(i), "-layout", pdf, "-")
+        assert list(map(int, re.findall(rb"Item(\d+)", flat))) == order[i - 1]
+    faces = raster(pdf, folder / "marked")
+    for face in faces:
+        assert min(region(face, 436, 2, 4, 13)) < 255
+        assert min(region(face, 2, 16, 14, 4)) < 255
+        assert min(region(face, 20, 20, 836, 12)) == 255
+    bad = folder / "absent.pdf"
+    run(*cmd, "reprint", src, "16", "6", bad, expected=2)
+    assert not bad.exists()
+    print("Validated two balanced signatures, trim and crop marks, side order and range rejection")
+
+
 def bookproof(folder, font=None):
     source = Path("examples/keeper.gal")
     pdf = folder / "keeper.pdf"
@@ -74,11 +169,13 @@ def bookproof(folder, font=None):
     for i in (2, 4):
         pixels = (folder / f"leaf-{i:0{len(str(pages))}d}.ppm").read_bytes()
         assert set(pixels.split(b"\n", 3)[-1]) == {255}
+    pressproof(folder, source, pdf, font)
     print(f"Verified every word, chapter destinations and blank versos over {pages} pages")
 
 
 def proof(folder):
     bookproof(folder)
+    marked_sheets(folder)
     source = "examples/estuary.gal"
     pdf = folder / "river.pdf"
     build(source, pdf)
