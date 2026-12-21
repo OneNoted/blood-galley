@@ -1,0 +1,43 @@
+namespace galley
+
+copy struct Controls { keep: u64 = 0 }
+
+fn apply_controls(mut doc: Manuscript) {
+    let rules = Controls {}
+    let blocks: Vec<Block> = []
+    for block in doc.blocks {
+        if block.kind is Kind.Control {
+            if block.text == "@keep" && rules.keep == 0 {
+                rules.keep = block.line
+                continue
+            }
+            doc.problem = "line ${block.line}: invalid or duplicate control ${block.text}"
+            return
+        }
+        let b = block.clone()
+        if rules.keep != 0 {
+            if !prose(block.kind) {
+                doc.problem = "line ${rules.keep}: @keep requires a paragraph, quote or list item"
+                return
+            }
+            b.controls = rules
+            rules = Controls {}
+        }
+        blocks.push(b)
+    }
+    if rules.keep != 0 {
+        doc.problem = "line ${rules.keep}: @keep needs a following block"
+        return
+    }
+    doc.blocks = blocks
+}
+
+fn minimum_rows(b: Block, lines: Lines, policy: Split) -> u64 {
+    if b.controls.keep != 0 { return lines.rows.len() }
+    first_fragment(policy, lines.rows.len())
+}
+
+fn prose_height(book: Book, b: Block, lines: Lines, existing: u64) -> u64 {
+    let n = minimum_rows(b, lines, book.meta.split)
+    n * typography(b.kind).leading + note_cost(book, lines, 0, n, existing)
+}

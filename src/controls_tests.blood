@@ -1,0 +1,33 @@
+namespace galley
+
+fn test_rows(count: u64) -> str {
+    let text = ""
+    for i: u64 in 0..count { text.push("1234567890123456789012345678901234567890 ") }
+    text
+}
+
+test "keep the following paragraph without affecting later prose" {
+    let source = "@paper a5\n${test_rows(22)}\n\n@keep\n${test_rows(7)}\n\nNext."
+    let doc = parse(source)
+    assert doc.blocks[1].controls.keep == 4 && doc.blocks[2].controls.keep == 0
+    let b = layout(doc)
+    assert b.pages[0].runs.len() == 22 && b.pages[1].runs.len() == 8
+}
+
+test "kept blocks reserve their notes before placing the previous heading" {
+    let source = "@notes foot\n@paper a5\n${test_rows(19)}\n## Entry\n@keep\n${test_rows(4)} Last[^n].\n@note n Footer."
+    let b = layout(parse(source))
+    assert b.problem == "" && b.anchors[0].page == 1
+    assert b.pages[1].footnotes.len() == 1
+}
+
+test "reject incomplete, duplicate, non-prose and impossible keeps" {
+    assert parse("@keep").problem != ""
+    assert parse("@keep\n@keep\nBody").problem != ""
+    assert parse("@keep\n## Heading").problem != ""
+    assert parse("@keep\n@bar 3 A").problem != ""
+    assert parse("@keep\n> Quote").problem == ""
+    assert parse("@keep\n- Item").problem == ""
+    let source = "@paper a5\n@keep\n${test_rows(28)}"
+    assert layout(parse(source)).problem == "line 2: kept block exceeds page height"
+}

@@ -91,7 +91,12 @@ fn paginate(doc: Manuscript) -> Book {
             return book
         }
         let gap: u64 = if tight { 4 } else if heading { 21 } else { 10 }
-        let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1, book, y) } else { style.leading }
+        let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1, book, y) }
+            else { prose_height(book, block, lines, reserved(book, y)) }
+        if block.controls.keep != 0 && prose_height(book, block, lines, 0) > sheet.bottom - sheet.top {
+            book.problem = "line ${block.controls.keep}: kept block exceeds page height"
+            return book
+        }
         if y != sheet.top && !chapter {
             if y + gap + needed > body_bottom(book, y) { y = sheet.top }
             else { y += gap }
@@ -163,8 +168,7 @@ fn next_fragment(doc: Manuscript, i: u64, book: Book, y: u64) -> u64 {
     let lines = block_lines(doc, b, sheet)
     let heading = b.kind is Kind.Title || b.kind is Kind.Section
     if heading { return 21 + lines.rows.len() * style.leading }
-    let rows = first_fragment(doc.meta.split, lines.rows.len())
-    10 + rows * style.leading + note_cost(book, lines, 0, rows, reserved(book, y))
+    10 + prose_height(book, b, lines, reserved(book, y))
 }
 
 fn text_measure(sheet: Paper, kind: Kind) -> u64 {
