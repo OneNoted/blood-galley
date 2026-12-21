@@ -18,10 +18,10 @@ fn impose(book: Book, font: Embedded, run: Gathering) -> str
     requires book.problem == "" && run.problem == "" && run.pages == page_count(book) {
     let pages = page_streams(book)
     let sides: Vec<str> = []
+    let media = stock(book)
     for leaf in run.sheets {
-        sides.push(press_side(pages, leaf.front, book.sheet))
-        sides.push(press_side(pages, leaf.back, book.sheet))
+        sides.push(on_stock(press_side(pages, leaf.front, book.sheet), media))
+        sides.push(on_stock(press_side(pages, leaf.back, book.sheet), media))
     }
-    let media = Media { width: book.sheet.width * 2, height: book.sheet.height, navigation: false }
     pdf(sides, book, font, media)
 }

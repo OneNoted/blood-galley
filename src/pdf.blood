@@ -33,7 +33,7 @@ fn serialize(objects: Vec<str>) -> str {
     out
 }
 
-copy struct Media { width: u64, height: u64, navigation: bool = true }
+copy struct Media { width: u64, height: u64, inset: u64 = 0, navigation: bool = true }
 
 fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     let kids: str = ""
@@ -51,7 +51,7 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
         let heading: u64 = if book.profile.embedded { 3 } else { 4 }
         let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R >> >>"
         let links = if media.navigation { annotations(book, i) } else { "" }
-        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${media.width} ${media.height}] $links /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
+        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${media.width} ${media.height}] ${trim_box(media)}$links /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
         objects.push("<< /Length ${stream.len} >>\nstream\n$stream\nendstream")
     }
     if media.navigation { add_outline(mut objects, book.anchors, book.sheet) }

@@ -56,6 +56,8 @@ fn pair_label(book: Book, pair: Pair) -> str {
 fn fold_plan(book: Book, run: Gathering) -> str requires run.problem == "" {
     let count = run.sheets.len()
     let text = "pages=${run.pages} sheets=$count signatures=${run.signatures} padding=${count * 4 - run.pages}"
+    let media = stock(book)
+    text.push(" stock=${media.width}x${media.height}pt")
     for i: u64 in 0..count {
         let leaf = run.sheets[i]
         text.push("\n${i + 1} signature=${leaf.signature} depth=${leaf.depth} ")
