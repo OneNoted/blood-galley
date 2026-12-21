@@ -36,6 +36,7 @@ fn plan(book: Book) -> str requires book.problem == "" {
             let a = book.anchors[next]
             let marker = if a.chapter { "chapter" } else { "section" }
             out.push("\n  ${a.top} $marker ${a.title}")
+            if a.label != "" { out.push(" [${a.label}]") }
             next += 1
         }
     }

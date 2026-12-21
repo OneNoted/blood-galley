@@ -91,7 +91,7 @@ fn layout(doc: Manuscript) -> Book {
             if y == sheet.top { book.pages.push(Page {}) }
             let page = book.pages.len() - 1
             if (kind is Kind.Section || chapter) && at == 0 {
-                book.anchors.push(Anchor { page: page, top: y, chapter: chapter, title: block.text.clone() })
+                book.anchors.push(Anchor { label: block.label.clone(), page: page, top: y, chapter: chapter, title: block.text.clone() })
             }
             if item && at == 0 {
                 let mark = if kind is Kind.Ordered { "$ordinal." } else { "-" }

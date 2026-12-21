@@ -1,8 +1,8 @@
 namespace galley
 
-copy enum Kind { Title, Chapter, Section, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar, Contents }
-struct Block { kind: Kind, line: u64, text: str }
-struct Manuscript { meta: Metadata = Metadata {}, profile: Profile = Profile {}, toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
+copy enum Kind { Title, Chapter, Section, Label, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar, Contents }
+struct Block { label: str = "", kind: Kind, line: u64, text: str }
+struct Manuscript { targets: Map<str,u64> = Map.new(), meta: Metadata = Metadata {}, profile: Profile = Profile {}, toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
 
 fn normalize(text: str) -> str {
     let out: str = ""
@@ -22,11 +22,14 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     let pending: str = ""
     let first: u64 = 0
     let number: u64 = 0
+    let headings: u64 = 0
+    let label: str = ""
+    let declared: u64 = 0
     for raw in source.split("\n") {
         number += 1
         let text = normalize(raw)
         if text != "" && metadata_line(text) {
-            if doc.blocks.len() > 0 || pending != "" || !set_metadata(mut doc.meta, text) {
+            if label != "" || doc.blocks.len() > 0 || pending != "" || !set_metadata(mut doc.meta, text) {
                 doc.problem = "line $number: invalid or misplaced metadata"
                 return doc
             }
@@ -40,6 +43,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         if text == "---" { kind = Kind.Break }
         else if text == "@contents" { kind = Kind.Contents }
         else if text.starts_with("|") { kind = Kind.Table }
+        else if text.starts_with("@label ") { kind = Kind.Label }
         else if text.starts_with("@chapter ") { kind = Kind.Chapter }
         else if text.starts_with("@bar ") { kind = Kind.Bar }
         else if text.starts_with("## ") { kind = Kind.Section }
@@ -47,8 +51,13 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         else if text.starts_with("> ") { kind = Kind.Quote }
         else if text.starts_with("- ") { kind = Kind.Bullet }
         else if text.starts_with("+ ") { kind = Kind.Ordered }
-        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" || text == "@chapter" || text == "@bar" {
+        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" || text == "@label" || text == "@chapter" || text == "@bar" {
             doc.problem = "line $number: missing text after $text"
+            return doc
+        }
+        let heading = kind is Kind.Chapter || kind is Kind.Section
+        if label != "" && text != "" && !heading {
+            doc.problem = label_error(declared)
             return doc
         }
         if text != "" && kind is Kind.Paragraph {
@@ -67,12 +76,25 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
             }
             if text != "" {
                 let body = if kind is Kind.Break { "" } else if kind is Kind.Table { text.clone() } else { (text.split_once(" ") ?? return doc).after }
+                if kind is Kind.Label {
+                    if !identifier(body) { doc.problem = "line $number: invalid label $body"; return doc }
+                    if doc.targets.contains_key(body) { doc.problem = "line $number: duplicate label $body"; return doc }
+                    label = body.clone()
+                    declared = number
+                    continue
+                }
+                if heading {
+                    if label != "" { doc.targets.insert(label.clone(), headings) }
+                    headings += 1
+                }
                 if kind is Kind.Title && doc.meta.title == "" { doc.meta.title = body.clone() }
-                doc.blocks.push(Block { kind: kind, line: number, text: body.clone() })
+                doc.blocks.push(Block { kind: kind, line: number, text: body.clone(), label: label.clone() })
+                label = ""
             }
         }
     }
     if pending != "" { doc.blocks.push(Block { kind: Kind.Paragraph, line: first, text: pending.clone() }) }
+    if label != "" { doc.problem = label_error(declared); return doc }
     if doc.blocks.len() == 0 { doc.problem = "empty manuscript" }
     doc
 }

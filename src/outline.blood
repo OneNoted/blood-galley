@@ -1,6 +1,6 @@
 namespace galley
 
-struct Anchor { chapter: bool = false, page: u64, top: u64, title: str }
+struct Anchor { label: str = "", chapter: bool = false, page: u64, top: u64, title: str }
 
 fn page_id(index: u64) -> u64 { 5 + index * 2 }
 

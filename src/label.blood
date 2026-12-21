@@ -1,0 +1,17 @@
+namespace galley
+
+fn identifier(name: str) -> bool {
+    if name.len == 0 || name.len > 64 { return false }
+    for i: u64 in 0..name.len {
+        let c = name.byte(i)
+        if c >= 65u8 && c <= 90u8 { continue }
+        if c >= 97u8 && c <= 122u8 { continue }
+        if i > 0 && (c == 45u8 || c == 95u8 || (c >= 48u8 && c <= 57u8)) { continue }
+        return false
+    }
+    true
+}
+
+fn label_error(line: u64) -> str {
+    "line $line: expected a chapter or section after @label"
+}

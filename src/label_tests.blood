@@ -1,0 +1,23 @@
+namespace galley
+
+test "labels name heading ordinals and retain physical targets after front matter" {
+    let source = "@style book\n@contents\n## Foreword\n@label dock-1\n@chapter Landing\n@label Ferry_2\n## Landing"
+    let doc = parse(source)
+    assert doc.problem == ""
+    assert doc.blocks.len() == 3 && doc.blocks[1].label == "dock-1"
+    assert (doc.targets.get("dock-1") ?? 0u64) == 1
+    assert (doc.targets.get("Ferry_2") ?? 0u64) == 2
+    let book = layout(doc)
+    assert book.anchors[1].label == "dock-1" && book.anchors[1].page == 4
+    assert plan(book).contains("chapter Landing [dock-1]")
+}
+
+test "labels are named once and require a heading" {
+    let bad: Vec<str> = ["@label", "@label 44", "@label a b", "@label a.b", "@label -x"]
+    for item in bad { assert parse("$item\n## Title").problem != "" }
+    assert parse("@label twice\n## One\n@label twice\n## Two").problem.starts_with("line 3")
+    assert parse("@label x\nBody").problem.starts_with("line 1")
+    assert parse("@label x\n@label y\n## Heading").problem != ""
+    assert parse("@label x\n# Title").problem != ""
+    assert parse("Text\n@label lost").problem.starts_with("line 2")
+}
