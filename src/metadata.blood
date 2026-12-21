@@ -1,6 +1,6 @@
 namespace galley
 
-struct Metadata { crop: bool = false, cover: bool = false, style: str = "", paper: str = "", title: str = "", author: str = "", subject: str = "", language: str = "" }
+struct Metadata { creep: u64 = 0, crop: bool = false, cover: bool = false, style: str = "", paper: str = "", title: str = "", author: str = "", subject: str = "", language: str = "" }
 
 fn language_tag(text: str) -> bool {
     let parts = text.split("-")
@@ -21,11 +21,17 @@ fn language_tag(text: str) -> bool {
 
 fn metadata_line(text: str) -> bool {
     let key = text.split(" ")[0]
-    key == "@marks" || key == "@cover" || key == "@style" || key == "@paper" || key == "@author" || key == "@subject" || key == "@language"
+    key == "@creep" || key == "@marks" || key == "@cover" || key == "@style" || key == "@paper" || key == "@author" || key == "@subject" || key == "@language"
 }
 
 fn set_metadata(mut m: Metadata, text: str) -> bool {
     let pair = text.split_once(" ") ?? return false
+    if pair.before == "@creep" && m.creep == 0 {
+        let amount = count_value(pair.after)
+        if amount == 0 || amount > 500 { return false }
+        m.creep = amount
+        return true
+    }
     if pair.before == "@marks" && !m.crop && pair.after == "crop" {
         m.crop = true
         return true

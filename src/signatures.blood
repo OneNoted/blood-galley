@@ -61,6 +61,7 @@ fn fold_plan(book: Book, run: Gathering) -> str requires run.problem == "" {
     for i: u64 in 0..count {
         let leaf = run.sheets[i]
         text.push("\n${i + 1} signature=${leaf.signature} depth=${leaf.depth} ")
+        if book.meta.creep != 0 { text.push("shift=${points_from_microns(leaf.depth * book.meta.creep)}pt ") }
         text.push("front=${pair_label(book, leaf.front)} back=${pair_label(book, leaf.back)}")
     }
     text
