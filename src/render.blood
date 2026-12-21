@@ -32,7 +32,12 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
             }
             if r.kind is Kind.Section || r.kind is Kind.Marker { stream.push("0.68 0.19 0.08 rg\n") }
             else { stream.push("0.10 0.18 0.20 rg\n") }
-            stream.push(paint_using(sheet, book.profile, r.text, face, r.style.size, r.x, r.y))
+            if r.justify {
+                let op = line_operator(book.profile, r.text, r.style, sheet.measure)
+                stream.push("BT /$face ${r.style.size} Tf ${r.x} ${sheet.height - r.y} Td $op ET\n")
+            } else {
+                stream.push(paint_using(sheet, book.profile, r.text, face, r.style.size, r.x, r.y))
+            }
         }
         stream.push(foot(book, i))
         pages.push(stream)

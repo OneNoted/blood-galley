@@ -1,0 +1,44 @@
+namespace galley
+
+fn too_loose(extra: u64, spaces: u64) -> bool {
+    extra * 5 > spaces * 4
+}
+
+fn spacing_loss(used: u64, width: u64, spaces: u64) -> u64 {
+    if used == width { return 0 }
+    let shrink = used > width
+    let extra = if shrink { used - width } else { width - used }
+    if !shrink && too_loose(extra, spaces) {
+        return 600000 + demerits(extra, width, false, false)
+    }
+    let fraction = extra * 1000 / spaces
+    let ratio = if shrink { fraction * 3 } else { fraction }
+    ratio * ratio * ratio / 1000
+}
+
+fn line_operator(p: Profile, text: str, style: Style, points: u64) -> str {
+    let used = width_of(p, style, text)
+    let target = points * 1000
+    let shrink = used > target
+    let extra = if shrink { used - target } else { target - used }
+    let words = text.split_whitespace()
+    if words.len() < 2 || extra == 0 { return "${encode_run(p, text)} Tj" }
+    let gaps = words.len() - 1
+    let spaces = width_of(p, style, " ") * gaps
+    if !shrink && too_loose(extra, spaces) { return "${encode_run(p, text)} Tj" }
+    let units = if shrink { (extra + style.size - 1) / style.size } else { extra / style.size }
+    let sign = if shrink { "" } else { "-" }
+    let out = "["
+    for i: u64 in 0..gaps {
+        let amount = units * (i + 1) / gaps - units * i / gaps
+        let word = "${words[i]} "
+        out.push("${encode_run(p, word)} $sign$amount ")
+    }
+    out.push("${encode_run(p, words[gaps])}] TJ")
+    out
+}
+
+fn block_lines(doc: Manuscript, b: Block, sheet: Paper) -> Lines {
+    let justify = doc.meta.style == "book" && b.kind is Kind.Paragraph
+    compose(doc.profile, b.text, typography(b.kind), text_measure(sheet, b.kind), justify)
+}

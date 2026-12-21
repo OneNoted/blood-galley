@@ -1,0 +1,27 @@
+namespace galley
+
+test "space adjustment distributes residual units and preserves encoded spaces" {
+    assert line_operator(Profile {}, "1 2 3", normal(), 25) == "[(1 ) -41 (2 ) -42 (3)] TJ"
+    assert line_operator(Profile {}, "1 2 3", normal(), 23) == "[(1 ) 42 (2 ) 42 (3)] TJ"
+    assert line_operator(test_face(), "Ω Ω", normal(), 22) == "[<00010002> -83 <0001>] TJ"
+    assert line_operator(Profile {}, "1 2", normal(), 18) == "(1 2) Tj"
+    assert line_operator(Profile {}, "1", normal(), 17) == "(1) Tj"
+}
+
+test "slight compression can fit a third word but never on the final line" {
+    let p = Profile {}
+    let lines = compose(p, "1 2 3 4 5", normal(), 23, true)
+    assert lines.rows[0] == "1 2 3"
+    assert lines.rows[1] == "4 5"
+    assert compose(p, "1 2 3", normal(), 23, true).rows.len() == 2
+    assert compose(p, "1 2 3 4 5", normal(), 22, true).rows[0] == "1 2"
+}
+
+test "only book paragraph interiors use adjusted spaces" {
+    let source = "@style book\n@paper a5\n"
+    for i: u64 in 0..18 { source.push("Dawn on the shore. ") }
+    let b = layout(parse(source))
+    let runs = b.pages[0].runs
+    assert runs[0].justify && !runs[runs.len() - 1].justify
+    assert render(b).contains("] TJ ET")
+}

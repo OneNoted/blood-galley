@@ -1,6 +1,6 @@
 namespace galley
 
-struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
+struct Run { justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page { chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
 struct Book { sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
@@ -57,7 +57,7 @@ fn layout(doc: Manuscript) -> Book {
         }
         let style = typography(kind)
         let inset: u64 = if kind is Kind.Quote || item { 24 } else { 0 }
-        let lines = break_lines(doc.profile, block.text, style, text_measure(sheet, kind))
+        let lines = block_lines(doc, block, sheet)
         if lines.problem != "" {
             book.problem = "line ${block.line}: ${lines.problem}"
             return book
@@ -100,6 +100,7 @@ fn layout(doc: Manuscript) -> Book {
             }
             for j: u64 in at..at + count {
                 book.pages[page].runs.push(Run {
+                    justify: doc.meta.style == "book" && kind is Kind.Paragraph && j + 1 < lines.rows.len(),
                     x: sheet.margin + inset, y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
                 })
@@ -128,7 +129,7 @@ fn next_fragment(doc: Manuscript, i: u64) -> u64 {
     }
     if b.kind is Kind.Bar { return 14 + chart_rows(doc, i).bars.len() * 24 }
     let style = typography(b.kind)
-    let lines = break_lines(doc.profile, b.text, style, text_measure(sheet, b.kind))
+    let lines = block_lines(doc, b, sheet)
     let heading = b.kind is Kind.Title || b.kind is Kind.Section
     if heading { return 21 + lines.rows.len() * style.leading }
     let rows = if lines.rows.len() <= 3 { lines.rows.len() } else { 2 }

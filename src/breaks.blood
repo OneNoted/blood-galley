@@ -16,6 +16,10 @@ fn wrap(text: str, style: Style, points: u64) -> Lines {
 }
 
 fn break_lines(profile: Profile, text: str, style: Style, points: u64) -> Lines {
+    compose(profile, text, style, points, false)
+}
+
+fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool) -> Lines {
     let lines = Lines {}
     if points == 0 || points > 10000 || !covered(profile, text) {
         lines.problem = "invalid measure or text"
@@ -44,8 +48,12 @@ fn break_lines(profile: Profile, text: str, style: Style, points: u64) -> Lines 
         for j: u64 in i..words.len() {
             if j != i { used += gap }
             used += widths[j]
-            if used > width { break }
-            let loss = demerits(width - used, width, j + 1 == words.len(), j == i)
+            let final = j + 1 == words.len()
+            let adjust = justify && !final
+            let spaces = gap * (j - i)
+            if used > width && (!adjust || (used - width) * 5 > spaces) { break }
+            let loss = if adjust { spacing_loss(used, width, spaces) }
+                else { demerits(width - used, width, final, j == i) }
             let total = loss + cost[j + 1]
             if total <= cost[i] {
                 cost[i] = total
