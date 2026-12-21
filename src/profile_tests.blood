@@ -18,3 +18,13 @@ test "line breaking and painting share scalar metrics" {
     assert !covered(p, "Ω X")
     assert break_lines(p, "X", normal(), 20).problem != ""
 }
+
+test "custom profile controls the layout of Unicode text and tables" {
+    let p = test_face()
+    let book = layout(parse_with("# Ω\nΩ Ω\n| Ω | Ω |\n| Ω | Ω |", p))
+    assert book.problem == ""
+    assert book.pages[0].runs.len() == 6
+    assert book.pages[0].runs[5].text == "Ω"
+    assert book.profile.embedded
+    assert parse("# Ω").problem != ""
+}

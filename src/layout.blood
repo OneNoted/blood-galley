@@ -7,7 +7,7 @@ const MEASURE: u64 = 455
 
 struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page { links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
-struct Book { front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
+struct Book { profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
@@ -27,7 +27,7 @@ fn fit_rows(available: u64, remaining: u64) -> u64 {
 }
 
 fn layout(doc: Manuscript) -> Book {
-    let book = Book {}
+    let book = Book { profile: doc.profile.clone() }
     if doc.problem != "" { book.problem = doc.problem.clone(); return book }
     let y = TOP
     let skip: u64 = 0
@@ -60,7 +60,7 @@ fn layout(doc: Manuscript) -> Book {
         }
         let style = typography(kind)
         let inset: u64 = if kind is Kind.Quote || item { 24 } else { 0 }
-        let lines = wrap(block.text, style, text_measure(kind))
+        let lines = break_lines(doc.profile, block.text, style, text_measure(kind))
         if lines.problem != "" {
             book.problem = "line ${block.line}: ${lines.problem}"
             return book
@@ -84,7 +84,7 @@ fn layout(doc: Manuscript) -> Book {
             if item && at == 0 {
                 let mark = if kind is Kind.Ordered { "$ordinal." } else { "-" }
                 let marker = Style { face: Face.Bold, size: 10, leading: 17 }
-                let width = measure(marker, mark) / 1000
+                let width = width_of(doc.profile, marker, mark) / 1000
                 book.pages[page].runs.push(Run {
                     x: LEFT + 16 - width, y: y + style.size, style: marker,
                     kind: Kind.Marker, text: mark
@@ -119,7 +119,7 @@ fn next_fragment(doc: Manuscript, i: u64) -> u64 {
     }
     if b.kind is Kind.Bar { return 14 + chart_rows(doc, i).bars.len() * 24 }
     let style = typography(b.kind)
-    let lines = wrap(b.text, style, text_measure(b.kind))
+    let lines = break_lines(doc.profile, b.text, style, text_measure(b.kind))
     let heading = b.kind is Kind.Title || b.kind is Kind.Section
     if heading { return 21 + lines.rows.len() * style.leading }
     let rows = if lines.rows.len() <= 3 { lines.rows.len() } else { 2 }

@@ -2,7 +2,7 @@ namespace galley
 
 copy enum Kind { Title, Section, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar, Contents }
 struct Block { kind: Kind, line: u64, text: str }
-struct Manuscript { toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
+struct Manuscript { profile: Profile = Profile {}, toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
 
 fn normalize(text: str) -> str {
     let out: str = ""
@@ -14,14 +14,18 @@ fn normalize(text: str) -> str {
 }
 
 fn parse(source: str) -> Manuscript {
-    let doc = Manuscript {}
+    parse_with(source, Profile {})
+}
+
+fn parse_with(source: str, p: Profile) -> Manuscript {
+    let doc = Manuscript { profile: p.clone() }
     let pending: str = ""
     let first: u64 = 0
     let number: u64 = 0
     for raw in source.split("\n") {
         number += 1
         let text = normalize(raw)
-        if !printable(text) {
+        if !p.embedded && !printable(text) {
             doc.problem = "line $number: expected printable ASCII"
             return doc
         }

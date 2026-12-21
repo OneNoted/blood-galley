@@ -25,7 +25,7 @@ fn chart_rows(doc: Manuscript, first: u64) -> Chart {
             return chart
         }
         let value = count_value(pair.before)
-        let width = (measure(cell_style(false), pair.after) + 999) / 1000
+        let width = (width_of(doc.profile, cell_style(false), pair.after) + 999) / 1000
         if value > 999999 { chart.problem = "line ${b.line}: expected value 0..999999"; return chart }
         if width > 180 { chart.problem = "line ${b.line}: chart label too wide"; return chart }
         if (chart.bars.len() + 1) * 24 > FOOT - TOP {
@@ -60,7 +60,7 @@ fn place_chart(mut book: Book, mut y: u64, chart: Chart) {
         }
         let label = "${bar.value}"
         book.pages[page].runs.push(Run {
-            x: LEFT + MEASURE - measure(style, label) / 1000, y: y + 16,
+            x: LEFT + MEASURE - width_of(book.profile, style, label) / 1000, y: y + 16,
             kind: Kind.Bar, style: style, text: label
         })
         y += 24

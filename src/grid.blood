@@ -7,7 +7,7 @@ fn grid_row(table: Table, row: u64) -> GridRow {
     let grid = GridRow {}
     let style = cell_style(row == 0)
     for col: u64 in 0..table.widths.len() {
-        let lines = wrap(table.rows[row].values[col], style, table.widths[col] - 16)
+        let lines = break_lines(table.profile, table.rows[row].values[col], style, table.widths[col] - 16)
         let h = 12 + lines.rows.len() * style.leading
         if h > grid.height { grid.height = h }
         grid.cells.push(lines)
@@ -37,7 +37,7 @@ fn place_row(mut page: Page, table: Table, grid: GridRow, row: u64, top: u64) {
         let align = row != 0 && numeric(table.rows[row].values[col])
         for i: u64 in 0..cell.rows.len() {
             let text = cell.rows[i]
-            let left = if align { x + table.widths[col] - 8 - measure(style, text) / 1000 } else { x + 8 }
+            let left = if align { x + table.widths[col] - 8 - width_of(table.profile, style, text) / 1000 } else { x + 8 }
             page.runs.push(Run {
                 x: left, y: top + 6 + style.size + i * style.leading,
                 style: style, kind: Kind.Table, text: text.clone()

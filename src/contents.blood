@@ -9,7 +9,7 @@ fn contents(mut book: Book) {
     let y = TOP
     let style = Style { face: Face.Roman, size: 14, leading: 19 }
     for i: u64 in 0..book.anchors.len() {
-        let lines = wrap(book.anchors[i].title, style, MEASURE - 58)
+        let lines = break_lines(book.profile, book.anchors[i].title, style, MEASURE - 58)
         let height = lines.rows.len() * style.leading + 12
         if lines.problem != "" || height + 66 > FOOT - TOP {
             book.problem = "section heading exceeds contents space"
@@ -39,7 +39,7 @@ fn contents(mut book: Book) {
             let link = book.front[page].links[j]
             let text = "${book.anchors[link.anchor].page + 1}"
             let folio = Style { face: Face.Bold, size: 12, leading: 19 }
-            let x = LEFT + MEASURE - measure(folio, text) / 1000
+            let x = LEFT + MEASURE - width_of(book.profile, folio, text) / 1000
             book.front[page].runs.push(Run { kind: Kind.Marker, style: folio, x: x, y: link.top + 14, text: text })
         }
     }
