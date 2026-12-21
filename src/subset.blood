@@ -1,0 +1,75 @@
+namespace galley
+
+struct Part { name: str, bytes: std.bytes.Bytes }
+
+fn table_sum(data: [u8]) -> u64 {
+    let sum: u64 = 0
+    for i: u64 in 0..data.len() / 4 { sum = (sum + be32(data, i * 4)) % 4294967296 }
+    let rest = data.len() % 4
+    let tail: u64 = 0
+    for i: u64 in 0..rest { tail = tail * 256 + data[data.len() - rest + i].to_u64() }
+    (sum + (tail << ((4 - rest) * 8))) % 4294967296
+}
+
+fn assemble(parts: Vec<Part>) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_u32_be(65536u32)
+    out.push_u16_be(parts.len().to_u16())
+    search_fields(mut out, parts.len(), 16)
+    let offset = 12 + 16 * parts.len()
+    let adjust: u64 = 0
+    for part in parts {
+        if part.name == "head" { adjust = offset + 8 }
+        out.push_str(part.name)
+        out.push_u32_be(table_sum(part.bytes.view_of()).to_u32())
+        out.push_u32_be(offset.to_u32())
+        out.push_u32_be(part.bytes.len().to_u32())
+        offset += ((part.bytes.len() + 3) / 4) * 4
+    }
+    for part in parts {
+        out.push_bytes(part.bytes.view_of())
+        out.push_zeros((4 - part.bytes.len() % 4) % 4)
+    }
+    let sum = table_sum(out.view_of())
+    put32(mut out, adjust, (2981146554 + 4294967296 - sum) % 4294967296)
+    out
+}
+
+fn subset(data: [u8], f: Font, s: Selection) -> std.bytes.Bytes {
+    let tables = glyph_tables(data, f, s)
+    let names: Vec<str> = [
+        "OS/2", "cmap", "cvt ", "fpgm", "gasp", "glyf", "head", "hhea",
+        "hmtx", "loca", "maxp", "name", "post", "prep"
+    ]
+    let parts: Vec<Part> = []
+    for name in names {
+        let t = table(data, name)
+        if t.size == 0 { continue }
+        let bytes = std.bytes.Bytes.new()
+        if name == "glyf" { bytes.push_bytes(tables.glyf.view_of()) }
+        else if name == "loca" { bytes.push_bytes(tables.loca.view_of()) }
+        else if name == "hmtx" { bytes.push_bytes(tables.hmtx.view_of()) }
+        else if name == "cmap" { bytes = subset_cmap(s) }
+        else if name == "post" {
+            if t.size < 32 { continue }
+            bytes.push_bytes(data[t.at..t.at + 32])
+            put32(mut bytes, 0, 196608)
+        } else {
+            bytes.push_bytes(data[t.at..t.at + t.size])
+            if name == "head" {
+                put32(mut bytes, 8, 0)
+                put16(mut bytes, 50, 1)
+            }
+            if name == "hhea" { put16(mut bytes, 34, s.ids.len()) }
+            if name == "maxp" { put16(mut bytes, 4, s.ids.len()) }
+            if name == "OS/2" && t.size >= 68 {
+                let first = s.codes[0]
+                let last = s.codes[s.codes.len() - 1]
+                put16(mut bytes, 64, if first < 65535 { first } else { 65535 })
+                put16(mut bytes, 66, if last < 65535 { last } else { 65535 })
+            }
+        }
+        parts.push(Part { name: name.clone(), bytes: bytes })
+    }
+    assemble(parts)
+}
