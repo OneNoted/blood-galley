@@ -1,0 +1,62 @@
+namespace galley
+
+fn left_edge(book: Book, page: u64) -> u64 {
+    if book.meta.style != "book" { return book.sheet.margin }
+    if page % 2 == 0 { return book.sheet.margin + 8 }
+    book.sheet.margin - 8
+}
+
+fn head_style() -> Style {
+    Style { face: Face.Bold, size: 9, leading: 12 }
+}
+
+fn running_head(book: Book, text: str) -> str {
+    let line: str = ""
+    let used: u64 = 0
+    let gap = width_of(book.profile, head_style(), " ")
+    for word in text.split_whitespace() {
+        let w = width_of(book.profile, head_style(), word)
+        if used + w > book.sheet.measure * 1000 { break }
+        if line != "" { line.push(" ") }
+        line.push(word)
+        used += w + gap
+    }
+    line
+}
+
+fn outer_edge(book: Book, i: u64, text: str) -> u64 {
+    let sheet = book.sheet
+    if book.meta.style != "book" || i % 2 == 1 { return sheet.margin }
+    sheet.margin + sheet.measure - (width_of(book.profile, head_style(), text) + 999) / 1000
+}
+
+fn head(book: Book, i: u64, opener: bool, label: str) -> str {
+    let sheet = book.sheet
+    let out: str = ""
+    if book.meta.style == "book" {
+        let edge = left_edge(book, i)
+        let offset = if edge > sheet.margin { "${edge - sheet.margin}" } else { "-${sheet.margin - edge}" }
+        out.push("1 0 0 1 $offset 0 cm\n")
+        if opener {
+            out.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - sheet.top - 48} 44 3 re f\n")
+            return out
+        }
+    }
+    let text = running_head(book, label)
+    if text != "" {
+        out.push("0.10 0.18 0.20 rg\n")
+        out.push(paint_using(sheet, book.profile, text, "Head", 9, outer_edge(book, i, text), sheet.top - 28))
+    }
+    if book.meta.style != "book" {
+        out.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - sheet.top + 14} ${sheet.measure} 1 re f\n")
+    }
+    out
+}
+
+fn foot(book: Book, i: u64) -> str {
+    let text = if book.meta.style == "book" { "${i + 1}" } else { "${i + 1}  /  ${page_count(book)}" }
+    let x = outer_edge(book, i, text)
+    let out = "0.10 0.18 0.20 rg\n"
+    out.push(paint_using(book.sheet, book.profile, text, "Head", 9, x, book.sheet.bottom + 32))
+    out
+}

@@ -1,7 +1,7 @@
 namespace galley
 
 struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
-struct Page { blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
+struct Page { chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
 struct Book { sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
@@ -70,7 +70,7 @@ fn layout(doc: Manuscript) -> Book {
                 book.problem = "line ${block.line}: chapter title exceeds page"
                 return book
             }
-            book.pages.push(Page {})
+            book.pages.push(Page { chapter: block.text.clone() })
             y += 72
         }
         let heading = kind is Kind.Title || kind is Kind.Section

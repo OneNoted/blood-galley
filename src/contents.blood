@@ -55,9 +55,10 @@ fn annotations(book: Book, page: u64) -> str {
     if page >= book.front.len() || book.front[page].blank { return "" }
     let out = "/Annots ["
     for link in book.front[page].links {
+        let left = left_edge(book, page)
         let top = book.sheet.height - link.top
         let dest = destination(book.anchors[link.anchor], book.sheet)
-        out.push("<< /Type /Annot /Subtype /Link /Rect [${book.sheet.margin} ${top - link.height} ${book.sheet.margin + book.sheet.measure} $top] /Border [0 0 0] /Dest $dest >> ")
+        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + book.sheet.measure} $top] /Border [0 0 0] /Dest $dest >> ")
     }
     out.push("]")
     out

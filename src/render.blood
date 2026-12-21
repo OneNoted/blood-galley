@@ -12,18 +12,20 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
     let sheet = book.sheet
     let pages: Vec<str> = []
     let label: str = ""
+    let chapter: str = ""
     for i: u64 in 0..page_count(book) {
         let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
         if page.blank { pages.push(""); continue }
-        let stream = "0.10 0.18 0.20 rg\n"
-        if label != "" { stream.push(paint_using(sheet, book.profile, label, "Head", 9, sheet.margin, sheet.top - 28)) }
-        stream.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - sheet.top + 14} ${sheet.measure} 1 re f\n")
+        let opener = page.chapter != ""
+        if opener { chapter = page.chapter.clone() }
+        let alternate = book.meta.style == "book" && i % 2 == 0 && chapter != ""
+        let stream = head(book, i, opener, if alternate { chapter } else { label })
         for rect in page.boxes {
             stream.push("${rect.fill} rg ${rect.x} ${sheet.height - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
         }
         for j: u64 in 0..page.runs.len() {
             let r = page.runs[j]
-            if r.kind is Kind.Title && label == "" { label = r.text.clone() }
+            if r.kind is Kind.Title && label == "" { label = book.meta.title.clone() }
             let face = if r.style.face is Face.Bold { "Head" } else { "Body" }
             if r.kind is Kind.Quote {
                 stream.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - 5 - r.y} 3 23 re f\n")
@@ -32,8 +34,7 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
             else { stream.push("0.10 0.18 0.20 rg\n") }
             stream.push(paint_using(sheet, book.profile, r.text, face, r.style.size, r.x, r.y))
         }
-        stream.push("0.10 0.18 0.20 rg\n")
-        stream.push(paint_using(sheet, book.profile, "${i + 1}  /  ${page_count(book)}", "Head", 9, sheet.margin, sheet.bottom + 32))
+        stream.push(foot(book, i))
         pages.push(stream)
     }
     pdf(pages, book, font)
