@@ -32,6 +32,9 @@ fn contents(mut book: Book) {
         book.front[page].boxes.push(Box { x: book.sheet.margin, y: y + 4, width: book.sheet.measure, height: 1, fill: "0.89 0.92 0.91" })
         y += 12
     }
+    if book.meta.style == "book" && book.front.len() % 2 == 1 {
+        book.front.push(Page { blank: true })
+    }
     let shift = book.front.len()
     for i: u64 in 0..book.anchors.len() { book.anchors[i].page += shift }
     for page: u64 in 0..shift {
@@ -46,7 +49,7 @@ fn contents(mut book: Book) {
 }
 
 fn annotations(book: Book, page: u64) -> str {
-    if page >= book.front.len() { return "" }
+    if page >= book.front.len() || book.front[page].blank { return "" }
     let out = "/Annots ["
     for link in book.front[page].links {
         let top = book.sheet.height - link.top

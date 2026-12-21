@@ -14,6 +14,7 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
     let label: str = ""
     for i: u64 in 0..page_count(book) {
         let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
+        if page.blank { pages.push(""); continue }
         let stream = "0.10 0.18 0.20 rg\n"
         if label != "" { stream.push(paint_using(sheet, book.profile, label, "Head", 9, sheet.margin, sheet.top - 28)) }
         stream.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - sheet.top + 14} ${sheet.measure} 1 re f\n")

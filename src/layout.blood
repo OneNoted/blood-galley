@@ -1,11 +1,12 @@
 namespace galley
 
 struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
-struct Page { links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
+struct Page { blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
 struct Book { sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
+    if kind is Kind.Chapter { return Style { face: Face.Bold, size: 26, leading: 32 } }
     if kind is Kind.Section { return Style { face: Face.Bold, size: 18, leading: 24 } }
     if kind is Kind.Quote { return Style { face: Face.Roman, size: 17, leading: 23 } }
     Style { face: Face.Roman, size: 12, leading: 17 }
@@ -61,10 +62,21 @@ fn layout(doc: Manuscript) -> Book {
             book.problem = "line ${block.line}: ${lines.problem}"
             return book
         }
+        let chapter = kind is Kind.Chapter
+        if chapter {
+            y = sheet.top
+            if doc.meta.style == "book" && book.pages.len() % 2 == 1 { book.pages.push(Page { blank: true }) }
+            if 72 + style.leading * lines.rows.len() > sheet.bottom - sheet.top {
+                book.problem = "line ${block.line}: chapter title exceeds page"
+                return book
+            }
+            book.pages.push(Page {})
+            y += 72
+        }
         let heading = kind is Kind.Title || kind is Kind.Section
         let gap: u64 = if tight { 4 } else if heading { 21 } else { 10 }
         let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1) } else { style.leading }
-        if y != sheet.top {
+        if y != sheet.top && !chapter {
             if y + gap + needed > sheet.bottom { y = sheet.top }
             else { y += gap }
         }
@@ -74,8 +86,8 @@ fn layout(doc: Manuscript) -> Book {
             if count == 0 { y = sheet.top; continue }
             if y == sheet.top { book.pages.push(Page {}) }
             let page = book.pages.len() - 1
-            if kind is Kind.Section && at == 0 {
-                book.anchors.push(Anchor { page: page, top: y, title: block.text.clone() })
+            if (kind is Kind.Section || chapter) && at == 0 {
+                book.anchors.push(Anchor { page: page, top: y, chapter: chapter, title: block.text.clone() })
             }
             if item && at == 0 {
                 let mark = if kind is Kind.Ordered { "$ordinal." } else { "-" }
@@ -106,7 +118,7 @@ fn next_fragment(doc: Manuscript, i: u64) -> u64 {
     let sheet = paper(doc.meta.paper)
     if i >= doc.blocks.len() { return 0 }
     let b = doc.blocks[i]
-    if b.kind is Kind.Break { return 0 }
+    if b.kind is Kind.Break || b.kind is Kind.Chapter { return 0 }
     if b.kind is Kind.Table {
         let t = table_rows(doc, i)
         if t.problem != "" { return 0 }
