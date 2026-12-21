@@ -21,3 +21,22 @@ test "format twelve maps groups outside the BMP" {
     assert map_group(data.view_of(), 0, 128517) == 29
     assert map_group(data.view_of(), 0, 128520) == 0
 }
+
+test "both subset maps round trip dense IDs and omit unused codes" {
+    let s = Selection {}
+    s.codes.push(65u64)
+    s.codes.push(197u64)
+    s.codes.push(128512u64)
+    s.chars.insert(65u64, 3u64)
+    s.chars.insert(197u64, 1u64)
+    s.chars.insert(128512u64, 2u64)
+    let bytes = subset_cmap(s)
+    let data = bytes.view_of()
+    let full = unicode_table(data, Region { at: 0, size: data.len() })
+    assert map_group(data, full.at, 128512) == 2
+    assert map_group(data, full.at, 66) == 0
+    let bmp = Region { at: be32(data, 8), size: be16(data, 22) }
+    assert map_segment(data, bmp, 65) == 3
+    assert map_segment(data, bmp, 197) == 1
+    assert map_segment(data, bmp, 66) == 0
+}

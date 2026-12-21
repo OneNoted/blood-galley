@@ -1,0 +1,65 @@
+namespace galley
+
+fn search_fields(mut data: std.bytes.Bytes, count: u64, step: u64) {
+    let power: u64 = 1
+    let exponent: u64 = 0
+    while power * 2 <= count {
+        power *= 2
+        exponent += 1
+    }
+    data.push_u16_be((step * power).to_u16())
+    data.push_u16_be(exponent.to_u16())
+    data.push_u16_be((step * (count - power)).to_u16())
+}
+
+fn subset_cmap(s: Selection) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    let bmp: u64 = 0
+    for cp in s.codes {
+        if cp < 65535 { bmp += 1 }
+    }
+    let segments = bmp + 1
+    let short = 16 + 8 * segments
+    let include_bmp = short < 65536 && bmp != 0
+    out.push_u16_be(0u16)
+    out.push_u16_be(if include_bmp { 2u16 } else { 1u16 })
+    if include_bmp {
+        out.push_u16_be(3u16)
+        out.push_u16_be(1u16)
+        out.push_u32_be(20u32)
+    }
+    out.push_u16_be(3u16)
+    out.push_u16_be(10u16)
+    out.push_u32_be(if include_bmp { (20 + short).to_u32() } else { 12u32 })
+    if include_bmp {
+        out.push_u16_be(4u16)
+        out.push_u16_be(short.to_u16())
+        out.push_u16_be(0u16)
+        out.push_u16_be((segments * 2).to_u16())
+        search_fields(mut out, segments, 2)
+        for pass: u64 in 0..2 {
+            for i: u64 in 0..bmp { out.push_u16_be(s.codes[i].to_u16()) }
+            out.push_u16_be(65535u16)
+            if pass == 0 { out.push_u16_be(0u16) }
+        }
+        for i: u64 in 0..bmp {
+            let cp = s.codes[i]
+            let id = s.chars.get(cp) ?? 0u64
+            out.push_u16_be(((65536 + id - cp) % 65536).to_u16())
+        }
+        out.push_u16_be(1u16)
+        out.push_zeros(segments * 2)
+    }
+    out.push_u16_be(12u16)
+    out.push_u16_be(0u16)
+    out.push_u32_be((16 + 12 * s.codes.len()).to_u32())
+    out.push_u32_be(0u32)
+    out.push_u32_be(s.codes.len().to_u32())
+    for cp in s.codes {
+        let id = s.chars.get(cp) ?? 0u64
+        out.push_u32_be(cp.to_u32())
+        out.push_u32_be(cp.to_u32())
+        out.push_u32_be(id.to_u32())
+    }
+    out
+}
