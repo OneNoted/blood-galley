@@ -59,9 +59,12 @@ fn visible_charset(doc: Manuscript) -> str {
         }
     }
     if doc.meta.cover { chars.push(doc.meta.title); chars.push(doc.meta.author) }
-    if doc.notes.len() > 0 && doc.meta.notes != "foot" { chars.push("Notes") }
+    if doc.notes.len() > 0 && doc.meta.notes != "foot" { chars.push(doc.meta.note_title) }
     for n in doc.notes { chars.push(n.text) }
-    if doc.toc { chars.push("Contents (continued)") }
+    if doc.toc {
+        if doc.meta.contents_title == "" { chars.push("Contents (continued)") }
+        else { chars.push(doc.meta.contents_title) }
+    }
     chars
 }
 

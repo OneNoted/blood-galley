@@ -1,6 +1,19 @@
 namespace galley
 
-struct Metadata { notes: str = "", creep: u64 = 0, crop: bool = false, cover: bool = false, style: str = "", paper: str = "", title: str = "", author: str = "", subject: str = "", language: str = "" }
+struct Metadata {
+    notes: str = "",
+    note_title: str = "Notes",
+    contents_title: str = "",
+    creep: u64 = 0,
+    crop: bool = false,
+    cover: bool = false,
+    style: str = "",
+    paper: str = "",
+    title: str = "",
+    author: str = "",
+    subject: str = "",
+    language: str = ""
+}
 
 fn language_tag(text: str) -> bool {
     let parts = text.split("-")
@@ -27,6 +40,12 @@ fn metadata_line(text: str) -> bool {
 fn set_metadata(mut m: Metadata, text: str) -> bool {
     let pair = text.split_once(" ") ?? return false
     if pair.before == "@notes" && m.notes == "" {
+        if pair.after.starts_with("end ") {
+            let named = pair.after.split_once(" ") ?? return false
+            m.notes = "end"
+            m.note_title = named.after.clone()
+            return true
+        }
         if pair.after != "foot" && pair.after != "end" { return false }
         m.notes = pair.after.clone()
         return true

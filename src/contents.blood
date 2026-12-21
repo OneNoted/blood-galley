@@ -2,8 +2,8 @@ namespace galley
 
 fn page_count(book: Book) -> u64 { book.front.len() + book.pages.len() }
 
-fn contents_title(book: Book, text: str) -> Style {
-    let style = typography(Kind.Title)
+fn fitted_heading(book: Book, text: str, kind: Kind) -> Style {
+    let style = typography(kind)
     while style.size > 14 && width_of(book.profile, style, text) > book.sheet.measure * 1000 {
         style.size -= 1
     }
@@ -27,8 +27,13 @@ fn contents(mut book: Book) {
         if y + height > book.sheet.bottom { y = book.sheet.top }
         if y == book.sheet.top {
             let p = Page {}
-            let title = if i == 0 { "Contents" } else { "Contents (continued)" }
-            let header = contents_title(book, title)
+            let title = if book.meta.contents_title != "" { book.meta.contents_title.clone() }
+                else if i == 0 { "Contents" } else { "Contents (continued)" }
+            if !covered(book.profile, title) {
+                book.problem = "cannot encode contents title"
+                return
+            }
+            let header = fitted_heading(book, title, Kind.Title)
             if width_of(book.profile, header, title) > book.sheet.measure * 1000 {
                 book.problem = "contents title exceeds page width"
                 return

@@ -62,7 +62,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         }
         let kind = Kind.Paragraph
         if text == "---" { kind = Kind.Break }
-        else if text == "@contents" { kind = Kind.Contents }
+        else if text == "@contents" || text.starts_with("@contents ") { kind = Kind.Contents }
         else if text.starts_with("|") { kind = Kind.Table }
         else if text.starts_with("@note ") { kind = Kind.Note }
         else if text.starts_with("@label ") { kind = Kind.Label }
@@ -96,6 +96,10 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
             }
             if kind is Kind.Contents {
                 if doc.toc { doc.problem = "line $number: duplicate @contents"; return doc }
+                if text != "@contents" {
+                    let named = text.split_once(" ") ?? return doc
+                    doc.meta.contents_title = named.after.clone()
+                }
                 doc.toc = true
                 continue
             }

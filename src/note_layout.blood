@@ -52,17 +52,27 @@ fn endnotes(mut book: Book) {
     if book.notes.len() == 0 { return }
     if book.meta.style == "book" && book.pages.len() % 2 == 1 { book.pages.push(Page { blank: true }) }
     let sheet = book.sheet
+    let title = book.meta.note_title
+    if !covered(book.profile, title) {
+        book.problem = "cannot encode endnotes title"
+        return
+    }
+    let heading = fitted_heading(book, title, Kind.Chapter)
+    if width_of(book.profile, heading, title) > sheet.measure * 1000 {
+        book.problem = "endnotes title exceeds page width"
+        return
+    }
     let y = sheet.bottom
     for i: u64 in 0..book.notes.len() {
         let entry = book.notes[i]
         if y + 10 + entry.height > sheet.bottom {
             if i == 0 {
-                book.anchors.push(Anchor { chapter: true, page: book.pages.len(), top: sheet.top, title: "Notes" })
+                book.anchors.push(Anchor { chapter: true, page: book.pages.len(), top: sheet.top, title: title.clone() })
             }
-            let p = Page { chapter: "Notes" }
+            let p = Page { chapter: title.clone() }
             p.runs.push(Run {
                 kind: Kind.Chapter, x: sheet.margin, y: sheet.top + 26,
-                style: typography(Kind.Chapter), text: "Notes"
+                style: heading, text: title.clone()
             })
             book.pages.push(p)
             y = sheet.top + 44
