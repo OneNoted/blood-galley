@@ -11,3 +11,16 @@ mise install
 mise run test
 mise run run -- --help
 ```
+
+## Publish a field report
+
+```sh
+mise run run -- check examples/estuary.gal
+mise run run -- build examples/estuary.gal estuary.pdf
+```
+
+Choose a fresh output name. Galley leaves existing files untouched. Run `mise run proof` with qpdf and Poppler tools on PATH for independent syntax, text and rendering checks.
+
+Use `# ` for a title, `## ` for a section heading and `> ` for a pull quote. Place `---` on its own line to start a new page. Blank lines separate paragraphs. Other line endings join with a single space.
+
+The first edition uses printable ASCII, A4 pages and PDF base fonts. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
