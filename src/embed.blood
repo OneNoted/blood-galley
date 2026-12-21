@@ -1,0 +1,77 @@
+namespace galley
+
+struct Embedded {
+    name: str = "", info: str = "", widths: str = "",
+    file: str = "", mapping: str = "", unicode: str = ""
+}
+
+fn ps_name(data: [u8]) -> str {
+    let names = table(data, "name")
+    if names.size < 6 { return "SelectedFace" }
+    let count = be16(data, names.at + 2)
+    let storage = be16(data, names.at + 4)
+    if 6 + 12 * count > names.size { return "SelectedFace" }
+    for i: u64 in 0..count {
+        let p = names.at + 6 + 12 * i
+        if be16(data, p + 6) != 6 || be16(data, p) != 3 { continue }
+        let length = be16(data, p + 8)
+        let offset = storage + be16(data, p + 10)
+        if length % 2 != 0 || offset + length > names.size { continue }
+        let out: str = ""
+        for j: u64 in 0..length / 2 {
+            let c = be16(data, names.at + offset + j * 2)
+            if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 {
+                out.push(std.text.from_scalar(c.to_u32()))
+            }
+        }
+        if out != "" { return out }
+    }
+    "SelectedFace"
+}
+
+fn scaled(value: u64, units: u64) -> str {
+    if value >= 32768 { return "-${((65536 - value) * 1000 + units / 2) / units}" }
+    "${(value * 1000 + units / 2) / units}"
+}
+
+fn stream_object(data: str, attributes: str) -> str {
+    "<< /Length ${data.len} $attributes >>\nstream\n$data\nendstream"
+}
+
+fn embed(data: [u8], f: Font, s: Selection, profile: Profile, bytes: [u8]) -> Embedded {
+    let res = Embedded {}
+    res.name = "GALLEY+${ps_name(data)}"
+    let bounds: str = ""
+    for i: u64 in 0..4 {
+        bounds.push("${scaled(be16(data, f.head.at + 36 + i * 2), f.units)} ")
+    }
+    let ascent = scaled(be16(data, f.hhea.at + 4), f.units)
+    let descent = scaled(be16(data, f.hhea.at + 6), f.units)
+    let cap = if f.os2.size >= 90 && be16(data, f.os2.at) >= 2 {
+        scaled(be16(data, f.os2.at + 88), f.units)
+    } else { ascent.clone() }
+    res.info = "/FontBBox [$bounds] /Ascent $ascent /Descent $descent /CapHeight $cap /Flags 4 /ItalicAngle 0 /StemV 80"
+    for cp in s.codes {
+        let w = profile.widths.get(cp) ?? 0u64
+        res.widths.push("$w ")
+    }
+    let hex: str = ""
+    for i: u64 in 0..bytes.len() { hex.push(hex_value(bytes[i].to_u64(), 2)) }
+    hex.push(">")
+    res.file = stream_object(hex, "/Filter /ASCIIHexDecode /Length1 ${bytes.len()}")
+    res.mapping = stream_object(glyph_map(s), "/Filter /ASCIIHexDecode")
+    res.unicode = stream_object(to_unicode(s), "")
+    res
+}
+
+fn add_font(mut objects: Vec<str>, font: Embedded) {
+    let id = objects.len() + 1
+    let name = font.name
+    let cid = "<< /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
+    objects[2] = "<< /Type /Font /Subtype /Type0 /BaseFont /$name /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode ${id + 3} 0 R >>"
+    objects[3] = "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$name /CIDSystemInfo $cid /FontDescriptor $id 0 R /CIDToGIDMap ${id + 2} 0 R /W [1 [${font.widths}]] >>"
+    objects.push("<< /Type /FontDescriptor /FontName /$name ${font.info} /FontFile2 ${id + 1} 0 R >>")
+    objects.push(font.file.clone())
+    objects.push(font.mapping.clone())
+    objects.push(font.unicode.clone())
+}

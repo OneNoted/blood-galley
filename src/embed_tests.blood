@@ -1,0 +1,14 @@
+namespace galley
+
+test "PDF descriptor converts signed font values to thousandths" {
+    assert scaled(65024, 2048) == "-250"
+    assert scaled(1536, 2048) == "750"
+}
+
+test "font resource IDs follow existing outline objects" {
+    let objects: Vec<str> = ["", "", "", "", "", "", "", ""]
+    add_font(mut objects, Embedded { name: "ABCDEF+Test" })
+    assert objects[2].contains("/ToUnicode 12 0 R")
+    assert objects[3].contains("/FontDescriptor 9 0 R")
+    assert objects[8].contains("/FontFile2 10 0 R")
+}

@@ -30,5 +30,5 @@ fn render(book: Book) -> str requires book.problem == "" {
         stream.push(paint("${i + 1}  /  ${page_count(book)}", "Head", 9, LEFT, 794))
         pages.push(stream)
     }
-    pdf(pages, book)
+    pdf(pages, book, Embedded {})
 }
