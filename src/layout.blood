@@ -139,7 +139,7 @@ fn paginate(doc: Manuscript) -> Book {
                     x: sheet.margin + inset, y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
                 }
-                if block.refs.len() > 0 {
+                if block.refs.len() > 0 || block.calls.len() > 0 {
                     word = reference_hits(mut book.pages[page], doc.profile, sheet, block, run, word)
                 }
                 book.pages[page].runs.push(run)
@@ -152,6 +152,7 @@ fn paginate(doc: Manuscript) -> Book {
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
     if doc.meta.notes == "foot" { footnotes(mut book) } else { endnotes(mut book) }
     if book.problem == "" { front_matter(mut book, doc.toc) }
+    if book.problem == "" { connect_notes(mut book) }
     book
 }
 

@@ -22,6 +22,7 @@ fn reference_report(book: Book) -> str requires book.problem == "" {
     for i: u64 in 0..book.pages.len() {
         let n = book.front.len() + i + 1
         for link in book.pages[i].links {
+            if !(link.role is Role.Heading) { continue }
             links += 1
             incoming[link.anchor].count += 1
             incoming[link.anchor].entries.push("\n  line=${link.source} page=$n top=${link.top}")

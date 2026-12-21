@@ -9,7 +9,7 @@ struct Block {
     kind: Kind, line: u64, text: str, label: str = "",
     continuations: Vec<u64> = [],
     refs: Vec<Reference> = [],
-    calls: Vec<Call> = []
+    calls: Vec<Reference> = []
 }
 
 struct Manuscript {

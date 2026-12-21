@@ -6,7 +6,7 @@ fn attach_notes(mut lines: Lines, block: Block) {
     let row: u64 = 0
     for call in block.calls {
         while row + 1 < lines.starts.len() && lines.starts[row + 1] <= call.word { row += 1 }
-        lines.notes.push(LineNote { row: row, index: call.index })
+        lines.notes.push(LineNote { row: row, index: call.target })
     }
 }
 

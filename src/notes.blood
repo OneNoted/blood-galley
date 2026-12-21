@@ -1,7 +1,6 @@
 namespace galley
 
 struct Note { name: str, text: str, line: u64 }
-struct Call { word: u64, source: u64, index: u64, prefix: str, suffix: str }
 
 fn define_note(mut doc: Manuscript, body: str, line: u64) {
     let parts = body.split_once(" ") ?? {
@@ -55,8 +54,8 @@ fn bind_notes(mut doc: Manuscript) {
             }
             if used.contains_key(name) { doc.problem = "line $line: repeated note call $name"; return }
             used.insert(name.clone(), line)
-            doc.blocks[i].calls.push(Call {
-                word: j, source: line, index: ordered.len(),
+            doc.blocks[i].calls.push(Reference {
+                word: j, source: line, target: ordered.len(),
                 prefix: before.before.clone(), suffix: after.after.clone()
             })
             ordered.push(doc.notes[id].clone())
