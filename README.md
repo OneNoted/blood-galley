@@ -23,7 +23,7 @@ Choose a fresh output name. Galley leaves existing files untouched. Run `mise ru
 
 Use `# ` for a title, `## ` for a section heading and `> ` for a pull quote. Place `---` on its own line to start a new page. Blank lines separate paragraphs. Other line endings join with a single space.
 
-The first edition uses printable ASCII, A4 pages and PDF base fonts. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
+The default report uses printable ASCII, A4 pages and PDF base fonts. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
 
 ## Reports
 
@@ -45,3 +45,13 @@ mise run fontproof
 ```
 
 Supply a static TrueType face covering Latin, Greek and Cyrillic for this example. The optional proof also needs FreeType, Fontconfig, qpdf and Poppler. See [Unicode output and metadata](docs/releases/v0.4.0.md).
+
+## Books and page plans
+
+```sh
+mise run run -- plan examples/keeper.gal
+mise run run -- build examples/keeper.gal crossing.pdf
+mise run run -- plan examples/keeper.gal "$GALLEY_FONT"
+```
+
+[The Last Crossing](examples/keeper.gal) is an A5 short story laid out for duplex printing. The [book guide](docs/releases/v0.5.0.md) explains page styles, chapter openings, blank backs, justified paragraphs and the coordinates in a page plan.
