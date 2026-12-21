@@ -24,3 +24,11 @@ Choose a fresh output name. Galley leaves existing files untouched. Run `mise ru
 Use `# ` for a title, `## ` for a section heading and `> ` for a pull quote. Place `---` on its own line to start a new page. Blank lines separate paragraphs. Other line endings join with a single space.
 
 The first edition uses printable ASCII, A4 pages and PDF base fonts. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
+
+## Reports
+
+```sh
+mise run run -- build examples/census.gal census.pdf
+```
+
+See [the report guide](docs/releases/v0.2.0.md) for automatic contents, clickable bookmarks, tables, lists and bar charts.

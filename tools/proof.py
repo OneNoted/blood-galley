@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 import tempfile
@@ -56,6 +57,24 @@ def proof(folder):
     failed = folder / "failed.pdf"
     build(path, failed, expected=2)
     assert not failed.exists()
+    census = folder / "census.pdf"
+    build("examples/census.gal", census)
+    assert inspect(census) == 3
+    data = json.loads(run("qpdf", "--json", census))
+    pages = data["pages"]
+    links = data["qpdf"][1]["obj:" + pages[0]["object"]]["value"]["/Annots"]
+    targets = [section["dest"] for page in pages for section in page["outlines"]]
+    assert len(links) == len(targets) == 5
+    assert [link["/Dest"] for link in links] == targets
+    assert all(link["/Subtype"] == "/Link" for link in links)
+    assert not any(page["images"] for page in pages)
+    path.write_text("| Place | Count |\n" + "".join(f"| Bank | {i} |\n" for i in range(50)))
+    table = folder / "table.pdf"
+    build(path, table)
+    assert inspect(table) == 3
+    text = run("pdftotext", table, "-")
+    assert text.count(b"Place") == 3 and text.count(b"Bank") == 50
+    print("Validated five destinations and a fifty-row table")
     print("Validated PDF syntax, raster output, text bounds, pagination, escaping and rejected input")
 
 
