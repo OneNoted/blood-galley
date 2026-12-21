@@ -53,6 +53,7 @@ fn font_document(path: str, source: str, output: str) -> u8 needs { std.sys.Fs, 
         std.sys.Stdio.eprintln("failed subset validation")
         return 2u8
     }
+    if output == "" { std.sys.Stdio.println(plan(book)); return 0u8 }
     let font = embed(data, f, s, p, bytes.view_of())
     write_pdf(output, render_using(book, font))?
     std.sys.Stdio.println("pages=${page_count(book)} glyphs=${s.ids.len()}")

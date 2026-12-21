@@ -1,0 +1,42 @@
+namespace galley
+
+fn page_role(front: bool, page: Page) -> str {
+    if page.blank { return "blank" }
+    if front { return "contents" }
+    if page.chapter != "" { return "chapter" }
+    if page.runs.len() > 0 && page.runs[0].kind is Kind.Title { return "title" }
+    "body"
+}
+
+fn page_extent(page: Page) -> u64 {
+    let edge: u64 = 0
+    for run in page.runs {
+        if run.y > edge { edge = run.y }
+    }
+    for rect in page.boxes {
+        if rect.y + rect.height > edge { edge = rect.y + rect.height }
+    }
+    edge
+}
+
+fn plan(book: Book) -> str requires book.problem == "" {
+    let sheet = book.sheet
+    let pages = page_count(book)
+    let out = "pages=$pages leaves=${(pages + 1) / 2} trim=${sheet.width}x${sheet.height}pt measure=${sheet.measure}pt"
+    let next: u64 = 0
+    for i: u64 in 0..pages {
+        let front = i < book.front.len()
+        let p = if front { book.front[i] } else { book.pages[i - book.front.len()] }
+        let side = if i % 2 == 0 { "recto" } else { "verso" }
+        out.push("\n${i + 1} $side ${page_role(front, p)}")
+        if p.blank { continue }
+        out.push(" left=${left_edge(book, i)} bottom=${page_extent(p)} runs=${p.runs.len()}")
+        while next < book.anchors.len() && book.anchors[next].page == i {
+            let a = book.anchors[next]
+            let marker = if a.chapter { "chapter" } else { "section" }
+            out.push("\n  ${a.top} $marker ${a.title}")
+            next += 1
+        }
+    }
+    out
+}

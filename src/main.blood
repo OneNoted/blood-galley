@@ -40,20 +40,23 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         if cmd == "embed" { return font_document(path, dest, output)? }
         return subset_command(path, dest, output)?
     }
+    let planning = cmd == "plan" && !(std.sys.Env.arg(3) is std.Option.Some { .. })
+    if planning && path != "" && dest != "" { return font_document(dest, path, "")? }
     let check_only = cmd == "check" && !(std.sys.Env.arg(2) is std.Option.Some { .. })
     let publish = cmd == "build" && dest != "" && !(std.sys.Env.arg(3) is std.Option.Some { .. })
-    if path != "" && (check_only || publish) {
+    if path != "" && (check_only || publish || planning) {
         let source = std.sys.Fs.read_text(path)?
         let book = layout(parse(source))
         if book.problem != "" {
             std.sys.Stdio.eprintln("$path: ${book.problem}")
             return 2u8
         }
+        if planning { std.sys.Stdio.println(plan(book)); return 0u8 }
         if publish { write_pdf(dest, render(book))? }
         std.sys.Stdio.println("pages=${page_count(book)}")
         return 0u8
     }
-    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf | embed FONT.ttf INPUT OUTPUT.pdf")
+    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | plan INPUT [FONT.ttf] | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf | embed FONT.ttf INPUT OUTPUT.pdf")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 
