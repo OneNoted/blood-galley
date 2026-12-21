@@ -1,0 +1,12 @@
+namespace galley
+
+test "PDF literals escape parentheses and backslashes" {
+    assert literal("a (b) \\ c") == "(a \\(b\\) \\\\ c)"
+}
+
+test "xref offsets use ten digits and point to the first object" {
+    assert padded(9) == "0000000009"
+    let parts = specimen().split("xref\n")
+    assert parts[0].starts_with("%PDF-1.4\n1 0 obj")
+    assert parts[1].starts_with("0 7\n0000000000 65535 f \n0000000009 00000 n ")
+}

@@ -1,0 +1,24 @@
+namespace galley
+
+fn specimen() -> str {
+    let content = "BT /Head 26 Tf 68 740 Td (Galley) Tj /Body 13 Tf 0 -32 Td (A specimen of searchable text.) Tj ET"
+    pdf([content])
+}
+
+fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+    let cmd = std.sys.Env.arg(0) ?? "--help"
+    let dest = std.sys.Env.arg(1) ?? ""
+    if cmd == "specimen" && dest != "" {
+        std.sys.Fs.write(dest, std.text.to_bytes(specimen())) ?? {
+            std.sys.Stdio.eprintln("cannot write $dest")
+            return 3u8
+        }
+        return 0u8
+    }
+    std.sys.Stdio.println("usage: galley specimen OUTPUT.pdf")
+    if cmd == "--help" { 0u8 } else { 2u8 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } { dispatch() }
+}
