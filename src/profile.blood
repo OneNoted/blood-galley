@@ -1,0 +1,48 @@
+namespace galley
+
+struct Profile {
+    embedded: bool = false,
+    ids: Map<u64,u64> = Map.new(),
+    widths: Map<u64,u64> = Map.new()
+}
+
+fn profile(data: [u8], f: Font, s: Selection) -> Profile {
+    let p = Profile { embedded: true }
+    for i: u64 in 0..s.codes.len() {
+        let cp = s.codes[i]
+        let index = s.chars.get(cp) ?? 0u64
+        let gid = s.ids[index]
+        let units = advance_units(data, f, gid)
+        p.ids.insert(cp, i + 1)
+        p.widths.insert(cp, (units * 1000 + f.units / 2) / f.units)
+    }
+    p
+}
+
+fn covered(p: Profile, text: str) -> bool {
+    if !p.embedded { return printable(text) }
+    for scalar in text.chars() {
+        if !p.ids.contains_key(scalar.to_u64()) { return false }
+    }
+    true
+}
+
+fn width_of(p: Profile, style: Style, text: str) -> u64 {
+    if !p.embedded { return measure(style, text) }
+    let width: u64 = 0
+    for scalar in text.chars() {
+        width += p.widths.get(scalar.to_u64()) ?? 0u64
+    }
+    width * style.size
+}
+
+fn encode_run(p: Profile, text: str) -> str {
+    if !p.embedded { return literal(text) }
+    let out = "<"
+    for scalar in text.chars() {
+        let id = p.ids.get(scalar.to_u64()) ?? 0u64
+        out.push(hex_value(id, 4))
+    }
+    out.push(">")
+    out
+}

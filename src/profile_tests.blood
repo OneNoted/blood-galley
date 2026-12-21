@@ -1,0 +1,20 @@
+namespace galley
+
+fn test_face() -> Profile {
+    let p = Profile { embedded: true }
+    p.ids.insert(937u64, 1u64)
+    p.widths.insert(937u64, 750u64)
+    p.ids.insert(32u64, 2u64)
+    p.widths.insert(32u64, 250u64)
+    p
+}
+
+test "line breaking and painting share scalar metrics" {
+    let p = test_face()
+    assert width_of(p, normal(), "Ω Ω") == 21000
+    assert encode_run(p, "Ω Ω") == "<000100020001>"
+    assert break_lines(p, "Ω Ω", normal(), 21).rows.len() == 1
+    assert break_lines(p, "Ω Ω", normal(), 20).rows.len() == 2
+    assert !covered(p, "Ω X")
+    assert break_lines(p, "X", normal(), 20).problem != ""
+}

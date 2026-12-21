@@ -12,19 +12,23 @@ fn demerits(slack: u64, width: u64, final: bool, single: bool) -> u64 {
 }
 
 fn wrap(text: str, style: Style, points: u64) -> Lines {
+    break_lines(Profile {}, text, style, points)
+}
+
+fn break_lines(profile: Profile, text: str, style: Style, points: u64) -> Lines {
     let lines = Lines {}
-    if points == 0 || points > 10000 || !printable(text) {
+    if points == 0 || points > 10000 || !covered(profile, text) {
         lines.problem = "invalid measure or text"
         return lines
     }
     let width = points * 1000
-    let gap = measure(style, " ")
+    let gap = width_of(profile, style, " ")
     let words = text.split_whitespace()
     let widths: Vec<u64> = []
     let cost: Vec<u64> = []
     let next: Vec<u64> = []
     for i: u64 in 0..words.len() {
-        let w = measure(style, words[i])
+        let w = width_of(profile, style, words[i])
         if w > width {
             lines.problem = "word exceeds $points pt: ${words[i]}"
             return lines
