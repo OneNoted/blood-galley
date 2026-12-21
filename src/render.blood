@@ -1,16 +1,24 @@
 namespace galley
 
 fn paint(text: str, face: str, size: u64, x: u64, y: u64) -> str {
-    "BT /$face $size Tf $x ${842 - y} Td ${literal(text)} Tj ET\n"
+    paint_using(Profile {}, text, face, size, x, y)
+}
+
+fn paint_using(p: Profile, text: str, face: str, size: u64, x: u64, y: u64) -> str {
+    "BT /$face $size Tf $x ${842 - y} Td ${encode_run(p, text)} Tj ET\n"
 }
 
 fn render(book: Book) -> str requires book.problem == "" {
+    render_using(book, Embedded {})
+}
+
+fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
     let pages: Vec<str> = []
     let label: str = ""
     for i: u64 in 0..page_count(book) {
         let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
         let stream = "0.10 0.18 0.20 rg\n"
-        if label != "" { stream.push(paint(label, "Head", 9, LEFT, 46)) }
+        if label != "" { stream.push(paint_using(book.profile, label, "Head", 9, LEFT, 46)) }
         stream.push("0.81 0.29 0.14 rg 70 782 455 1 re f\n")
         for rect in page.boxes {
             stream.push("${rect.fill} rg ${rect.x} ${842 - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
@@ -24,11 +32,11 @@ fn render(book: Book) -> str requires book.problem == "" {
             }
             if r.kind is Kind.Section || r.kind is Kind.Marker { stream.push("0.68 0.19 0.08 rg\n") }
             else { stream.push("0.10 0.18 0.20 rg\n") }
-            stream.push(paint(r.text, face, r.style.size, r.x, r.y))
+            stream.push(paint_using(book.profile, r.text, face, r.style.size, r.x, r.y))
         }
         stream.push("0.10 0.18 0.20 rg\n")
-        stream.push(paint("${i + 1}  /  ${page_count(book)}", "Head", 9, LEFT, 794))
+        stream.push(paint_using(book.profile, "${i + 1}  /  ${page_count(book)}", "Head", 9, LEFT, 794))
         pages.push(stream)
     }
-    pdf(pages, book, Embedded {})
+    pdf(pages, book, font)
 }

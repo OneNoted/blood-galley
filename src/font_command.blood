@@ -28,3 +28,28 @@ fn subset_command(path: str, sample: str, output: str) -> u8 needs { std.sys.Fs,
     std.sys.Stdio.println("characters=${s.codes.len()} glyphs=${s.ids.len()} bytes=${bytes.len()}")
     0u8
 }
+
+fn font_document(path: str, source: str, output: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let input = std.sys.Fs.read(path)?
+    let data = input.view_of()
+    let f = inspect_font(data)
+    if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
+    let text = std.sys.Fs.read_text(source)?
+    let repertoire = normalize(text)
+    repertoire.push(" 0123456789/.-")
+    if text.contains("@contents") { repertoire.push("Contents (continued)") }
+    let s = select_glyphs(data, f, repertoire)
+    if s.problem != "" { std.sys.Stdio.eprintln(s.problem); return 2u8 }
+    let p = profile(data, f, s)
+    let book = layout(parse_with(text, p))
+    if book.problem != "" { std.sys.Stdio.eprintln(book.problem); return 2u8 }
+    let bytes = subset(data, f, s)
+    if !consistent(bytes.view_of(), s) {
+        std.sys.Stdio.eprintln("failed subset validation")
+        return 2u8
+    }
+    let font = embed(data, f, s, p, bytes.view_of())
+    write_pdf(output, render_using(book, font))?
+    std.sys.Stdio.println("pages=${page_count(book)} glyphs=${s.ids.len()}")
+    0u8
+}

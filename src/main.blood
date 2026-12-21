@@ -34,9 +34,10 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         std.sys.Stdio.println("units=${f.units} glyphs=${f.glyphs} advances=${f.advances}")
         return 0u8
     }
-    if cmd == "subset" && path != "" && dest != "" && !(std.sys.Env.arg(4) is std.Option.Some { .. }) {
+    if (cmd == "subset" || cmd == "embed") && path != "" && dest != "" && !(std.sys.Env.arg(4) is std.Option.Some { .. }) {
         let output = std.sys.Env.arg(3) ?? ""
-        if output == "" { std.sys.Stdio.eprintln("expected output font path"); return 2u8 }
+        if output == "" { std.sys.Stdio.eprintln("expected output path"); return 2u8 }
+        if cmd == "embed" { return font_document(path, dest, output)? }
         return subset_command(path, dest, output)?
     }
     let check_only = cmd == "check" && !(std.sys.Env.arg(2) is std.Option.Some { .. })
@@ -52,7 +53,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         std.sys.Stdio.println("pages=${page_count(book)}")
         return 0u8
     }
-    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf")
+    std.sys.Stdio.println("usage: galley build INPUT OUTPUT.pdf | check INPUT | specimen OUTPUT.pdf | font FONT.ttf | subset FONT.ttf TEXT OUTPUT.ttf | embed FONT.ttf INPUT OUTPUT.pdf")
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 
