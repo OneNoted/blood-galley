@@ -1,0 +1,37 @@
+namespace galley
+
+struct Components { refs: Vec<u64> = [], ok: bool = false }
+
+fn location(data: [u8], f: Font, id: u64) -> u64 {
+    let at = f.loca.at + id * f.stride
+    if f.stride == 2 { be16(data, at) * 2 } else { be32(data, at) }
+}
+
+fn components(raw: [u8]) -> Components {
+    let out = Components {}
+    if raw.len() == 0 { out.ok = true; return out }
+    if raw.len() < 10 { return out }
+    let contours = be16(raw, 0)
+    if contours < 32768 {
+        out.ok = raw.len() >= 10 + 2 * contours
+        return out
+    }
+    if contours != 65535 { return out }
+    let pos: u64 = 10
+    loop {
+        if pos + 4 > raw.len() { return out }
+        let flags = be16(raw, pos)
+        out.refs.push(pos + 2)
+        pos += if (flags & 1) != 0 { 8 } else { 6 }
+        if (flags & 8) != 0 { pos += 2 }
+        if (flags & 64) != 0 { pos += 4 }
+        if (flags & 128) != 0 { pos += 8 }
+        if pos > raw.len() { return out }
+        if (flags & 32) == 0 {
+            if (flags & 256) != 0 && (pos + 2 > raw.len() || pos + 2 + be16(raw, pos) > raw.len()) { return out }
+            break
+        }
+    }
+    out.ok = true
+    out
+}

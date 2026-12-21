@@ -1,0 +1,26 @@
+namespace galley
+
+test "parse chained scaled components and reject missing instructions" {
+    let raw = std.bytes.Bytes.new()
+    raw.push_u16_be(65535u16)
+    raw.push_zeros(8)
+    raw.push_u16_be(41u16)
+    raw.push_zeros(8)
+    raw.push_u16_be(256u16)
+    raw.push_zeros(4)
+    assert !components(raw.view_of()).ok
+    raw.push_zeros(2)
+    let c = components(raw.view_of())
+    assert c.ok
+    assert c.refs.len() == 2 && c.refs[0] == 12 && c.refs[1] == 22
+}
+
+test "reject a composite that refers back to itself" {
+    let f = Font { glyphs: 1, stride: 2, glyf: Region { at: 4, size: 16 } }
+    let raw = std.bytes.Bytes.new()
+    raw.push_u32_be(8u32)
+    raw.push_u16_be(65535u16)
+    raw.push_zeros(14)
+    let s = Selection {}
+    assert !include_glyph(raw.view_of(), f, mut s, 0, 0)
+}
