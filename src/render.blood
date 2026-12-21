@@ -30,5 +30,5 @@ fn render(book: Book) -> str requires book.problem == "" {
         stream.push(paint("${i + 1}  /  ${book.pages.len()}", "Head", 9, LEFT, 794))
         pages.push(stream)
     }
-    pdf(pages)
+    pdf(pages, book)
 }

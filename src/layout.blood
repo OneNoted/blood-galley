@@ -7,7 +7,7 @@ const MEASURE: u64 = 455
 
 struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page { runs: Vec<Run> = [], boxes: Vec<Box> = [] }
-struct Book { pages: Vec<Page> = [], problem: str = "" }
+struct Book { anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
@@ -78,6 +78,9 @@ fn layout(doc: Manuscript) -> Book {
             if count == 0 { y = TOP; continue }
             if y == TOP { book.pages.push(Page {}) }
             let page = book.pages.len() - 1
+            if kind is Kind.Section && at == 0 {
+                book.anchors.push(Anchor { page: page, top: y, title: block.text.clone() })
+            }
             if item && at == 0 {
                 let mark = if kind is Kind.Ordered { "$ordinal." } else { "-" }
                 let marker = Style { face: Face.Bold, size: 10, leading: 17 }
