@@ -1,0 +1,70 @@
+namespace galley
+
+const TOP: u64 = 74
+const FOOT: u64 = 762
+const LEFT: u64 = 70
+const MEASURE: u64 = 455
+
+struct Run { x: u64, y: u64, style: Style, kind: Kind, text: str }
+struct Page { runs: Vec<Run> = [] }
+struct Book { pages: Vec<Page> = [], problem: str = "" }
+
+fn typography(kind: Kind) -> Style {
+    if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
+    if kind is Kind.Section { return Style { face: Face.Bold, size: 18, leading: 24 } }
+    if kind is Kind.Quote { return Style { face: Face.Roman, size: 17, leading: 23 } }
+    Style { face: Face.Roman, size: 12, leading: 17 }
+}
+
+fn fit_rows(available: u64, remaining: u64) -> u64 {
+    if available >= remaining { return remaining }
+    if available < 2 { return 0 }
+    if available + 1 == remaining {
+        if available == 2 { return 0 }
+        return available - 1
+    }
+    available
+}
+
+fn layout(doc: Manuscript) -> Book {
+    let book = Book {}
+    if doc.problem != "" { book.problem = doc.problem.clone(); return book }
+    let y = TOP
+    for i: u64 in 0..doc.blocks.len() {
+        let block = doc.blocks[i]
+        let kind = block.kind
+        if kind is Kind.Break { y = TOP; continue }
+        let style = typography(kind)
+        let inset: u64 = if kind is Kind.Quote { 24 } else { 0 }
+        let lines = wrap(block.text, style, MEASURE - inset * 2)
+        if lines.problem != "" {
+            book.problem = "line ${block.line}: ${lines.problem}"
+            return book
+        }
+        let heading = kind is Kind.Title || kind is Kind.Section
+        let gap: u64 = if heading { 21 } else { 10 }
+        let needed = if heading { style.leading * lines.rows.len() + 44 } else { style.leading }
+        if y != TOP {
+            if y + gap + needed > FOOT { y = TOP }
+            else { y += gap }
+        }
+        let at: u64 = 0
+        while at < lines.rows.len() {
+            let count = fit_rows((FOOT - y) / style.leading, lines.rows.len() - at)
+            if count == 0 { y = TOP; continue }
+            if y == TOP { book.pages.push(Page {}) }
+            let page = book.pages.len() - 1
+            for j: u64 in at..at + count {
+                book.pages[page].runs.push(Run {
+                    x: LEFT + inset, y: y + style.size, style: style,
+                    kind: kind, text: lines.rows[j].clone()
+                })
+                y += style.leading
+            }
+            at += count
+            if at < lines.rows.len() { y = TOP }
+        }
+    }
+    if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
+    book
+}

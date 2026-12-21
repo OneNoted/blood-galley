@@ -1,0 +1,29 @@
+namespace galley
+
+test "avoid singleton lines above and below a page break" {
+    assert fit_rows(1, 4) == 0
+    assert fit_rows(2, 3) == 0
+    assert fit_rows(4, 5) == 3
+    assert fit_rows(3, 5) == 3
+    assert fit_rows(4, 1) == 1
+}
+
+test "explicit page breaks coalesce and never produce empty pages" {
+    let book = layout(parse("---\n# North\n> A pull quote.\n---\n---\nSouth\n---"))
+    assert book.problem == ""
+    assert book.pages.len() == 2
+    assert book.pages[0].runs.len() == 2
+    assert book.pages[0].runs[1].x == LEFT + 24
+    assert book.pages[1].runs[0].y == TOP + 12
+    assert layout(parse("---")).problem != ""
+}
+
+test "keep a heading with the next paragraph" {
+    let text = ""
+    for i: u64 in 0..24 { text.push("Line\n\n") }
+    text.push("## Section\nNext")
+    let book = layout(parse(text))
+    assert book.pages.len() == 2
+    assert book.pages[1].runs[0].text == "Section"
+    assert book.pages[1].runs[1].text == "Next"
+}
