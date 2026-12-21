@@ -36,3 +36,12 @@ See [the report guide](docs/releases/v0.2.0.md) for automatic contents, clickabl
 ## Local fonts
 
 `mise run run -- font "$GALLEY_FONT"` inspects a local TrueType face. Use `mise run run -- subset "$GALLEY_FONT" examples/repertoire.txt selected.ttf` to produce a smaller face. See [the subset guide](docs/releases/v0.3.0.md) for accepted files and limits. No fonts are bundled.
+
+## Unicode publication
+
+```sh
+mise run run -- embed "$GALLEY_FONT" examples/archipelago.gal islands.pdf
+mise run fontproof
+```
+
+Supply a static TrueType face covering Latin, Greek and Cyrillic for this example. The optional proof also needs FreeType, Fontconfig, qpdf and Poppler. See [Unicode output and metadata](docs/releases/v0.4.0.md).

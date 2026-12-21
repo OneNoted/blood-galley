@@ -1,11 +1,13 @@
 import ctypes as c
 import ctypes.util
+import json
+import re
 import os
 import struct
 import tempfile
 from pathlib import Path
 
-from proof import run
+from proof import inspect, run
 
 
 def checksum(data):
@@ -75,6 +77,30 @@ def fontproof(font, tmp):
     print(f"{len(chars)} glyphs loaded with matching advances, table sums and embedding checks passed")
 
 
+def embedded(font, tmp):
+    output = tmp / "archipelago.pdf"
+    run("transfusion", "run", "--", "embed", font, "examples/archipelago.gal", output)
+    assert inspect(output) == 2
+    text = run("pdftotext", output, "-").decode()
+    for word in ("Över sundet", "Åland", "Ελληνικά", "θάλασσα", "Русский", "море"):
+        assert word in text
+    assert re.search(rb"CID TrueType\s+Identity-H\s+yes\s+yes\s+yes", run("pdffonts", output))
+    assert "En resa genom skärgården" in run("pdfinfo", output).decode()
+    objects = json.loads(run("qpdf", "--json", output))["qpdf"][1]
+    descriptor = next(o["value"] for o in objects.values() if "/FontFile2" in o.get("value", {}))
+    number = descriptor["/FontFile2"].split()[0]
+    raw = run("qpdf", "--show-object=" + number, "--filtered-stream-data", output)
+    verify_tables(raw)
+    extracted = tmp / "embedded.ttf"
+    extracted.write_bytes(raw)
+    chars = set("ÖÅåöΕλληνικάморе")
+    assert metrics(font, chars) == metrics(extracted, chars)
+    run("pdftoppm", "-scale-to", "400", output, tmp / "render")
+    print("Embedded CID subset verified by text extraction, font metrics and rasterization")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        fontproof(Path(os.environ["GALLEY_FONT"]), Path(tmp))
+        font = Path(os.environ["GALLEY_FONT"])
+        fontproof(font, Path(tmp))
+        embedded(font, Path(tmp))
