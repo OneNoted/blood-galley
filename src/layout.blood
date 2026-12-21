@@ -60,14 +60,14 @@ fn layout(doc: Manuscript) -> Book {
         }
         let style = typography(kind)
         let inset: u64 = if kind is Kind.Quote || item { 24 } else { 0 }
-        let lines = wrap(block.text, style, MEASURE - inset - if kind is Kind.Quote { inset } else { 0 })
+        let lines = wrap(block.text, style, text_measure(kind))
         if lines.problem != "" {
             book.problem = "line ${block.line}: ${lines.problem}"
             return book
         }
         let heading = kind is Kind.Title || kind is Kind.Section
         let gap: u64 = if tight { 4 } else if heading { 21 } else { 10 }
-        let needed = if heading { style.leading * lines.rows.len() + 44 } else { style.leading }
+        let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1) } else { style.leading }
         if y != TOP {
             if y + gap + needed > FOOT { y = TOP }
             else { y += gap }
@@ -104,4 +104,30 @@ fn layout(doc: Manuscript) -> Book {
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
     if doc.toc && book.problem == "" { contents(mut book) }
     book
+}
+
+fn next_fragment(doc: Manuscript, i: u64) -> u64 {
+    if i >= doc.blocks.len() { return 0 }
+    let b = doc.blocks[i]
+    if b.kind is Kind.Break { return 0 }
+    if b.kind is Kind.Table {
+        let t = table_rows(doc, i)
+        if t.problem != "" { return 0 }
+        size_columns(mut t, MEASURE)
+        if t.problem != "" { return 0 }
+        return 16 + grid_row(t, 0).height + grid_row(t, 1).height
+    }
+    if b.kind is Kind.Bar { return 14 + chart_rows(doc, i).bars.len() * 24 }
+    let style = typography(b.kind)
+    let lines = wrap(b.text, style, text_measure(b.kind))
+    let heading = b.kind is Kind.Title || b.kind is Kind.Section
+    if heading { return 21 + lines.rows.len() * style.leading }
+    let rows = if lines.rows.len() <= 3 { lines.rows.len() } else { 2 }
+    10 + rows * style.leading
+}
+
+fn text_measure(kind: Kind) -> u64 {
+    if kind is Kind.Quote { return MEASURE - 48 }
+    if kind is Kind.Ordered || kind is Kind.Bullet { return MEASURE - 24 }
+    MEASURE
 }

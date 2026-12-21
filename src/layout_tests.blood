@@ -40,3 +40,19 @@ test "hang item continuations and reset numbering after a paragraph" {
     assert runs[5].text == "1."
     assert runs[7].text == "-"
 }
+
+test "look ahead to a complete chart before placing the section heading" {
+    let source = ""
+    for i: u64 in 0..22 { source.push("Line\n\n") }
+    source.push("## Survey\n@bar 7 North\n@bar 6 South\n@bar 5 West\n@bar 3 East")
+    let book = layout(parse(source))
+    assert book.pages[1].runs[0].text == "Survey"
+}
+
+test "keep the first body row with a table heading" {
+    let source = ""
+    for i: u64 in 0..22 { source.push("Line\n\n") }
+    source.push("## Survey\n| Region | Count |\n| East | 4 |")
+    let book = layout(parse(source))
+    assert book.pages[1].runs[0].text == "Survey"
+}
