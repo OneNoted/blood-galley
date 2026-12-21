@@ -31,7 +31,54 @@ def inspect(pdf):
     return pages
 
 
+def bookproof(folder, font=None):
+    source = Path("examples/keeper.gal")
+    pdf = folder / "keeper.pdf"
+    args = ["transfusion", "run", "--"]
+    if font:
+        run(*args, "embed", font, source, pdf)
+    else:
+        build(source, pdf)
+    pages = inspect(pdf)
+    plan = run(*args, "plan", source, *([font] if font else [])).decode()
+    assert plan.startswith(f"pages={pages} leaves={(pages + 1) // 2} trim=420x595pt")
+    assert font or pages == 8
+    data = json.loads(run("qpdf", "--json", pdf))
+    chapters = data["outlines"]
+    assert len(chapters) == 2 and all(len(c["kids"]) == 2 for c in chapters)
+    assert all(c["destpageposfrom1"] % 2 for c in chapters)
+    page = data["pages"][2]["object"]
+    links = data["qpdf"][1]["obj:" + page]["value"]["/Annots"]
+    entries = [item for chapter in chapters for item in [chapter, *chapter["kids"]]]
+    assert [link["/Dest"] for link in links] == [entry["dest"] for entry in entries]
+    assert all(link["/Rect"][::2] == [56, 380] for link in links)
+    leaves = run("pdftotext", "-layout", pdf, "-").decode().split("\f")
+    assert leaves[0].strip() == "The Last Crossing" and not leaves[1].strip() and not leaves[3].strip()
+    words = []
+    for i, leaf in enumerate(leaves[4:pages], 5):
+        row = leaf.strip().splitlines()
+        if not row:
+            assert f"{i} verso blank" in plan
+            continue
+        assert row.pop().strip() == str(i)
+        if i not in [c["destpageposfrom1"] for c in chapters]:
+            assert row.pop(0).strip() in {"The Last Crossing", *[c["title"] for c in chapters]}
+        words.extend(" ".join(row).split())
+    expected = []
+    for line in source.read_text().splitlines():
+        if line.startswith("@") and not line.startswith("@chapter "):
+            continue
+        expected.extend(line.removeprefix("@chapter ").removeprefix("## ").removeprefix("> ").split())
+    assert words == expected
+    run("pdftoppm", "-scale-to", "300", pdf, folder / "leaf")
+    for i in (2, 4):
+        pixels = (folder / f"leaf-{i:0{len(str(pages))}d}.ppm").read_bytes()
+        assert set(pixels.split(b"\n", 3)[-1]) == {255}
+    print(f"Verified every word, chapter destinations and blank versos over {pages} pages")
+
+
 def proof(folder):
+    bookproof(folder)
     source = "examples/estuary.gal"
     pdf = folder / "river.pdf"
     build(source, pdf)

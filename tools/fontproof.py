@@ -7,7 +7,7 @@ import struct
 import tempfile
 from pathlib import Path
 
-from proof import inspect, run
+from proof import bookproof, inspect, run
 
 
 def checksum(data):
@@ -104,3 +104,4 @@ if __name__ == "__main__":
         font = Path(os.environ["GALLEY_FONT"])
         fontproof(font, Path(tmp))
         embedded(font, Path(tmp))
+        bookproof(Path(tmp), font)
