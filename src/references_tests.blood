@@ -1,0 +1,37 @@
+namespace galley
+
+test "page references include printed front matter and bind independently of title spelling" {
+    let source = "@style book\n@cover Tides\n@contents\n@label first\n@chapter Tide\nTurn to p.[[last]].\n@label last\n@chapter Tide\n- Return ([[first]])."
+    let doc = parse(source)
+    let book = layout(doc)
+    assert book.problem == "" && book.passes == 2
+    assert book.pages[0].runs[1].text == "Turn to p.7."
+    assert book.pages[2].runs[2].text == "Return (5)."
+    assert !visible_charset(doc).contains("[")
+    assert !render(book).contains("last")
+}
+
+test "one paragraph can refer to multiple headings and itself" {
+    let source = "@label here\n## Start\n[[here]] and [[there]].\n---\n@label there\n## End"
+    let book = layout(parse(source))
+    assert book.pages[0].runs[1].text == "1 and 2."
+    assert layout(parse("@label a\n## A\nSee [[a]].")).passes == 1
+}
+
+test "reject malformed, misplaced, or unresolved links before layout" {
+    let bad: Vec<str> = ["[[a]]]]", "[[[a]]", "[[]]", "[[a]][[a]]", "[[a", "a]]", "[[a b]]", "## [[a]]"]
+    for s in bad { assert parse("@label a\n## Heading\n$s").problem.starts_with("line 3") }
+    assert parse("Text [[missing]]").problem == "line 1: unknown page label missing"
+}
+
+test "two digit reference pushes a heading and changes the destination again" {
+    let source = "@paper a5\n"
+    for i: u64 in 0..8 { source.push("First\n---\n") }
+    for i: u64 in 0..14 { source.push("Row\n\n") }
+    for i: u64 in 0..52 { source.push("1") }
+    source.push(" [[end]]\n## Turn\nNext\n---\n@label end\n## Last")
+    let b = layout(parse(source))
+    assert b.problem == "" && b.passes == 3
+    assert b.anchors[0].page == 9 && b.anchors[1].page == 10
+    assert b.pages[8].runs[15].text == "11"
+}

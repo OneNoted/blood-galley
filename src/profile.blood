@@ -55,7 +55,7 @@ fn visible_charset(doc: Manuscript) -> str {
         } else {
             if b.kind is Kind.Ordered { chars.push(".") }
             if b.kind is Kind.Bullet { chars.push("-") }
-            chars.push(b.text)
+            if b.refs.len() > 0 { chars.push(expand(b, [])) } else { chars.push(b.text) }
         }
     }
     if doc.meta.cover { chars.push(doc.meta.title); chars.push(doc.meta.author) }

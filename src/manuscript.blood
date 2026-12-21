@@ -1,8 +1,8 @@
 namespace galley
 
 copy enum Kind { Title, Chapter, Section, Label, Paragraph, Quote, Break, Bullet, Ordered, Marker, Table, Bar, Contents }
-struct Block { label: str = "", kind: Kind, line: u64, text: str }
-struct Manuscript { targets: Map<str,u64> = Map.new(), meta: Metadata = Metadata {}, profile: Profile = Profile {}, toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
+struct Block { refs: Vec<Reference> = [], label: str = "", kind: Kind, line: u64, text: str }
+struct Manuscript { referenced: bool = false, targets: Map<str,u64> = Map.new(), meta: Metadata = Metadata {}, profile: Profile = Profile {}, toc: bool = false, blocks: Vec<Block> = [], problem: str = "" }
 
 fn normalize(text: str) -> str {
     let out: str = ""
@@ -96,5 +96,6 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     if pending != "" { doc.blocks.push(Block { kind: Kind.Paragraph, line: first, text: pending.clone() }) }
     if label != "" { doc.problem = label_error(declared); return doc }
     if doc.blocks.len() == 0 { doc.problem = "empty manuscript" }
+    if doc.problem == "" { bind_references(mut doc) }
     doc
 }

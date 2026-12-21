@@ -1,0 +1,92 @@
+namespace galley
+
+struct Reference {
+    word: u64,
+    target: u64,
+    prefix: str,
+    suffix: str
+}
+
+fn prose(kind: Kind) -> bool {
+    kind is Kind.Paragraph || kind is Kind.Quote || kind is Kind.Bullet || kind is Kind.Ordered
+}
+
+fn bind_references(mut doc: Manuscript) {
+    for i: u64 in 0..doc.blocks.len() {
+        let b = doc.blocks[i]
+        if !b.text.contains("[[") && !b.text.contains("]]") { continue }
+        if !prose(b.kind) {
+            doc.problem = "line ${b.line}: page references require prose"
+            return
+        }
+        let words = b.text.split_whitespace()
+        for j: u64 in 0..words.len() {
+            let word = words[j]
+            if !word.contains("[[") && !word.contains("]]") { continue }
+            let bad = "line ${b.line}: malformed page reference $word"
+            let left = word.split_once("[[") ?? { doc.problem = bad; return }
+            let right = left.after.split_once("]]") ?? { doc.problem = bad; return }
+            let id = right.before
+            if !identifier(id) || left.before.contains("]]") || right.after.contains("[[") || right.after.contains("]]") {
+                doc.problem = bad
+                return
+            }
+            let target = doc.targets.get(id) ?? {
+                doc.problem = "line ${b.line}: unknown page label $id"
+                return
+            }
+            doc.blocks[i].refs.push(Reference {
+                word: j, target: target, prefix: left.before.clone(), suffix: right.after.clone()
+            })
+            doc.referenced = true
+        }
+    }
+}
+
+fn expand(b: Block, pages: Vec<u64>) -> str {
+    if b.refs.len() == 0 { return b.text.clone() }
+    let words = b.text.split_whitespace()
+    let text: str = ""
+    let next: u64 = 0
+    for j: u64 in 0..words.len() {
+        if j != 0 { text.push(" ") }
+        if next < b.refs.len() && b.refs[next].word == j {
+            let r = b.refs[next]
+            let page = if pages.len() == 0 { 1 } else { pages[r.target] }
+            text.push("${r.prefix}$page${r.suffix}")
+            next += 1
+        } else {
+            text.push(words[j])
+        }
+    }
+    text
+}
+
+fn layout(doc: Manuscript) -> Book {
+    if doc.problem != "" || !doc.referenced { return paginate(doc) }
+    let pages: Vec<u64> = []
+    let seen: Map<str,u64> = Map.new()
+    for pass: u64 in 1..17 {
+        let draft = doc.clone()
+        for i: u64 in 0..doc.blocks.len() {
+            if doc.blocks[i].refs.len() > 0 { draft.blocks[i].text = expand(doc.blocks[i], pages) }
+        }
+        let book = paginate(draft)
+        if book.problem != "" { return book }
+        let state: str = ""
+        let stable = true
+        let actual: Vec<u64> = []
+        for j: u64 in 0..book.anchors.len() {
+            let page = book.anchors[j].page + 1
+            let previous = if pages.len() == 0 { 1 } else { pages[j] }
+            if previous != page { stable = false }
+            actual.push(page)
+            state.push("$page/")
+        }
+        if stable { book.passes = pass; return book }
+        if seen.contains_key(state) { break }
+        seen.insert(state, pass)
+        pages = actual
+    }
+    Book { problem: "page references did not stabilize, insert an explicit page break" }
+}

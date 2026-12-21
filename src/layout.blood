@@ -2,7 +2,7 @@ namespace galley
 
 struct Run { justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page { cover: bool = false, chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
-struct Book { sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
+struct Book { passes: u64 = 1, sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
     if kind is Kind.Title { return Style { face: Face.Bold, size: 32, leading: 39 } }
@@ -22,7 +22,7 @@ fn fit_rows(available: u64, remaining: u64) -> u64 {
     available
 }
 
-fn layout(doc: Manuscript) -> Book {
+fn paginate(doc: Manuscript) -> Book {
     let sheet = paper(doc.meta.paper)
     let book = Book { sheet: sheet, meta: doc.meta.clone(), profile: doc.profile.clone() }
     if doc.problem != "" { book.problem = doc.problem.clone(); return book }
