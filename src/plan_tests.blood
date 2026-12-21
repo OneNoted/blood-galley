@@ -14,3 +14,8 @@ test "extent includes ink from filled boxes below the text" {
     let book = layout(parse("@bar 8 East"))
     assert page_extent(book.pages[0]) == 92
 }
+
+test "the cover is centered on the sheet without the binding offset" {
+    let b = layout(parse("@paper a5\n@style book\n@cover Song\nBody"))
+    assert plan(b).contains("1 recto cover left=48")
+}

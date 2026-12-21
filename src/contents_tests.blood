@@ -14,3 +14,12 @@ test "reject missing sections and repeated declarations" {
     assert layout(parse("@contents\n# Alone")).problem != ""
     assert parse("@contents\n@contents").problem != ""
 }
+
+test "wide type can shrink a contents continuation title" {
+    let p = Profile { embedded: true }
+    let text = "Contents (continued)"
+    for c in text.chars() { p.widths.insert(c.to_u64(), 900u64) }
+    let b = Book { sheet: paper("a5"), profile: p.clone() }
+    let style = contents_title(b, text)
+    assert style.size == 18 && width_of(p, style, text) == 324000
+}

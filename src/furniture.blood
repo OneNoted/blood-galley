@@ -1,7 +1,7 @@
 namespace galley
 
 fn left_edge(book: Book, page: u64) -> u64 {
-    if book.meta.style != "book" { return book.sheet.margin }
+    if book.meta.style != "book" || (page == 0 && book.meta.cover) { return book.sheet.margin }
     if page % 2 == 0 { return book.sheet.margin + 8 }
     book.sheet.margin - 8
 }

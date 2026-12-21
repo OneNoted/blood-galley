@@ -56,3 +56,9 @@ test "keep the first body row with a table heading" {
     let book = layout(parse(source))
     assert book.pages[1].runs[0].text == "Survey"
 }
+
+test "overlong headings cannot split over multiple pages" {
+    let source = "@paper a5\n##"
+    for i: u64 in 0..180 { source.push(" Example") }
+    assert layout(parse(source)).problem == "line 2: heading exceeds page"
+}

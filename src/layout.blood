@@ -74,6 +74,10 @@ fn layout(doc: Manuscript) -> Book {
             y += 72
         }
         let heading = kind is Kind.Title || kind is Kind.Section
+        if heading && style.leading * lines.rows.len() > sheet.bottom - sheet.top {
+            book.problem = "line ${block.line}: heading exceeds page"
+            return book
+        }
         let gap: u64 = if tight { 4 } else if heading { 21 } else { 10 }
         let needed = if heading { style.leading * lines.rows.len() + next_fragment(doc, i + 1) } else { style.leading }
         if y != sheet.top && !chapter {
