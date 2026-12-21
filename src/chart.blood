@@ -17,6 +17,7 @@ fn count_value(text: str) -> u64 {
 
 fn chart_rows(doc: Manuscript, first: u64) -> Chart {
     let chart = Chart {}
+    let sheet = paper(doc.meta.paper)
     for i: u64 in first..doc.blocks.len() {
         let b = doc.blocks[i]
         if !(b.kind is Kind.Bar) { break }
@@ -28,7 +29,7 @@ fn chart_rows(doc: Manuscript, first: u64) -> Chart {
         let width = (width_of(doc.profile, cell_style(false), pair.after) + 999) / 1000
         if value > 999999 { chart.problem = "line ${b.line}: expected value 0..999999"; return chart }
         if width > 180 { chart.problem = "line ${b.line}: chart label too wide"; return chart }
-        if (chart.bars.len() + 1) * 24 > FOOT - TOP {
+        if (chart.bars.len() + 1) * 24 > sheet.bottom - sheet.top {
             chart.problem = "line ${b.line}: chart exceeds page height"
             return chart
         }
@@ -40,17 +41,18 @@ fn chart_rows(doc: Manuscript, first: u64) -> Chart {
 }
 
 fn place_chart(mut book: Book, mut y: u64, chart: Chart) {
+    let sheet = book.sheet
     let height = chart.bars.len() * 24
-    if y + 14 + height > FOOT { y = TOP }
-    if y == TOP { book.pages.push(Page {}) } else { y += 14 }
+    if y + 14 + height > sheet.bottom { y = sheet.top }
+    if y == sheet.top { book.pages.push(Page {}) } else { y += 14 }
     let page = book.pages.len() - 1
-    let x = LEFT + chart.label + 16
-    let span = MEASURE - chart.label - 74
+    let x = sheet.margin + chart.label + 16
+    let span = sheet.measure - chart.label - 74
     let style = cell_style(true)
     for i: u64 in 0..chart.bars.len() {
         let bar = chart.bars[i]
         book.pages[page].runs.push(Run {
-            x: LEFT, y: y + 16, kind: Kind.Bar, style: cell_style(false), text: bar.name.clone()
+            x: sheet.margin, y: y + 16, kind: Kind.Bar, style: cell_style(false), text: bar.name.clone()
         })
         book.pages[page].boxes.push(Box { x: x, y: y + 6, width: span, height: 12, fill: "0.91 0.94 0.94" })
         if bar.value > 0 {
@@ -60,7 +62,7 @@ fn place_chart(mut book: Book, mut y: u64, chart: Chart) {
         }
         let label = "${bar.value}"
         book.pages[page].runs.push(Run {
-            x: LEFT + MEASURE - width_of(book.profile, style, label) / 1000, y: y + 16,
+            x: sheet.margin + sheet.measure - width_of(book.profile, style, label) / 1000, y: y + 16,
             kind: Kind.Bar, style: style, text: label
         })
         y += 24

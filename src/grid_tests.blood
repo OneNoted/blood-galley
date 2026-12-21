@@ -10,7 +10,7 @@ test "page turns repeat the header and never detach the body" {
         assert page.runs[0].text == "Site"
         assert page.runs[2].text == "Bank"
         assert page.runs[3].x > 490
-        assert page.runs[page.runs.len() - 1].y <= FOOT
+        assert page.runs[page.runs.len() - 1].y <= book.sheet.bottom
     }
 }
 

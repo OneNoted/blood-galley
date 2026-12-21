@@ -4,18 +4,18 @@ struct Anchor { page: u64, top: u64, title: str }
 
 fn page_id(index: u64) -> u64 { 5 + index * 2 }
 
-fn destination(a: Anchor) -> str {
-    "[${page_id(a.page)} 0 R /XYZ null ${866 - a.top} null]"
+fn destination(a: Anchor, sheet: Paper) -> str {
+    "[${page_id(a.page)} 0 R /XYZ null ${sheet.height + 24 - a.top} null]"
 }
 
-fn add_outline(mut objects: Vec<str>, anchors: Vec<Anchor>) {
+fn add_outline(mut objects: Vec<str>, anchors: Vec<Anchor>, sheet: Paper) {
     let count = anchors.len()
     if count == 0 { return }
     let root = objects.len() + 1
     objects.push("<< /Type /Outlines /Count $count /First ${root + 1} 0 R /Last ${root + count} 0 R >>")
     for i: u64 in 0..count {
         let a = anchors[i]
-        let entry = "<< /Title ${pdf_string(a.title)} /Parent $root 0 R /Dest ${destination(a)}"
+        let entry = "<< /Title ${pdf_string(a.title)} /Parent $root 0 R /Dest ${destination(a, sheet)}"
         if i > 0 { entry.push(" /Prev ${root + i} 0 R") }
         if i + 1 < count { entry.push(" /Next ${root + 2 + i} 0 R") }
         entry.push(" >>")

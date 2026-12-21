@@ -1,11 +1,7 @@
 namespace galley
 
-fn paint(text: str, face: str, size: u64, x: u64, y: u64) -> str {
-    paint_using(Profile {}, text, face, size, x, y)
-}
-
-fn paint_using(p: Profile, text: str, face: str, size: u64, x: u64, y: u64) -> str {
-    "BT /$face $size Tf $x ${842 - y} Td ${encode_run(p, text)} Tj ET\n"
+fn paint_using(sheet: Paper, p: Profile, text: str, face: str, size: u64, x: u64, y: u64) -> str {
+    "BT /$face $size Tf $x ${sheet.height - y} Td ${encode_run(p, text)} Tj ET\n"
 }
 
 fn render(book: Book) -> str requires book.problem == "" {
@@ -13,29 +9,30 @@ fn render(book: Book) -> str requires book.problem == "" {
 }
 
 fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
+    let sheet = book.sheet
     let pages: Vec<str> = []
     let label: str = ""
     for i: u64 in 0..page_count(book) {
         let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
         let stream = "0.10 0.18 0.20 rg\n"
-        if label != "" { stream.push(paint_using(book.profile, label, "Head", 9, LEFT, 46)) }
-        stream.push("0.81 0.29 0.14 rg 70 782 455 1 re f\n")
+        if label != "" { stream.push(paint_using(sheet, book.profile, label, "Head", 9, sheet.margin, sheet.top - 28)) }
+        stream.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - sheet.top + 14} ${sheet.measure} 1 re f\n")
         for rect in page.boxes {
-            stream.push("${rect.fill} rg ${rect.x} ${842 - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
+            stream.push("${rect.fill} rg ${rect.x} ${sheet.height - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
         }
         for j: u64 in 0..page.runs.len() {
             let r = page.runs[j]
             if r.kind is Kind.Title && label == "" { label = r.text.clone() }
             let face = if r.style.face is Face.Bold { "Head" } else { "Body" }
             if r.kind is Kind.Quote {
-                stream.push("0.81 0.29 0.14 rg 70 ${837 - r.y} 3 23 re f\n")
+                stream.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - 5 - r.y} 3 23 re f\n")
             }
             if r.kind is Kind.Section || r.kind is Kind.Marker { stream.push("0.68 0.19 0.08 rg\n") }
             else { stream.push("0.10 0.18 0.20 rg\n") }
-            stream.push(paint_using(book.profile, r.text, face, r.style.size, r.x, r.y))
+            stream.push(paint_using(sheet, book.profile, r.text, face, r.style.size, r.x, r.y))
         }
         stream.push("0.10 0.18 0.20 rg\n")
-        stream.push(paint_using(book.profile, "${i + 1}  /  ${page_count(book)}", "Head", 9, LEFT, 794))
+        stream.push(paint_using(sheet, book.profile, "${i + 1}  /  ${page_count(book)}", "Head", 9, sheet.margin, sheet.bottom + 32))
         pages.push(stream)
     }
     pdf(pages, book, font)

@@ -31,7 +31,7 @@ test "custom profile controls the layout of Unicode text and tables" {
 
 test "embedded text operators use CIDs instead of UTF8 byte literals" {
     let p = test_face()
-    assert paint_using(p, "Ω Ω", "Body", 12, 70, 100) == "BT /Body 12 Tf 70 742 Td <000100020001> Tj ET\n"
+    assert paint_using(Paper {}, p, "Ω Ω", "Body", 12, 70, 100) == "BT /Body 12 Tf 70 742 Td <000100020001> Tj ET\n"
 }
 
 test "font selection omits delimiters while keeping generated marker glyphs" {

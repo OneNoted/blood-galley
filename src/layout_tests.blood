@@ -13,8 +13,8 @@ test "explicit page breaks coalesce and never produce empty pages" {
     assert book.problem == ""
     assert book.pages.len() == 2
     assert book.pages[0].runs.len() == 2
-    assert book.pages[0].runs[1].x == LEFT + 24
-    assert book.pages[1].runs[0].y == TOP + 12
+    assert book.pages[0].runs[1].x == 94
+    assert book.pages[1].runs[0].y == 86
     assert layout(parse("---")).problem != ""
 }
 
@@ -34,7 +34,7 @@ test "hang item continuations and reset numbering after a paragraph" {
     let runs = book.pages[0].runs
     assert runs[0].text == "1."
     assert runs[0].y == runs[1].y
-    assert runs[1].x == LEFT + 24
+    assert runs[1].x == 94
     assert runs[2].text == "2."
     assert runs[3].y - runs[1].y == 21
     assert runs[5].text == "1."

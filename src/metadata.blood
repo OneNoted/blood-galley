@@ -1,6 +1,6 @@
 namespace galley
 
-struct Metadata { title: str = "", author: str = "", subject: str = "", language: str = "" }
+struct Metadata { paper: str = "", title: str = "", author: str = "", subject: str = "", language: str = "" }
 
 fn language_tag(text: str) -> bool {
     let parts = text.split("-")
@@ -21,11 +21,16 @@ fn language_tag(text: str) -> bool {
 
 fn metadata_line(text: str) -> bool {
     let key = text.split(" ")[0]
-    key == "@author" || key == "@subject" || key == "@language"
+    key == "@paper" || key == "@author" || key == "@subject" || key == "@language"
 }
 
 fn set_metadata(mut m: Metadata, text: str) -> bool {
     let pair = text.split_once(" ") ?? return false
+    if pair.before == "@paper" && m.paper == "" {
+        if pair.after != "a4" && pair.after != "a5" && pair.after != "letter" { return false }
+        m.paper = pair.after.clone()
+        return true
+    }
     if pair.before == "@author" && m.author == "" { m.author = pair.after.clone(); return true }
     if pair.before == "@subject" && m.subject == "" { m.subject = pair.after.clone(); return true }
     if pair.before == "@language" && m.language == "" && language_tag(pair.after) {

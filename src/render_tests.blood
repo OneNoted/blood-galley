@@ -1,7 +1,7 @@
 namespace galley
 
 test "page coordinates convert from top origin to PDF baseline" {
-    assert paint("A (B)", "Head", 14, 70, 100) == "BT /Head 14 Tf 70 742 Td (A \\(B\\)) Tj ET\n"
+    assert paint_using(Paper {}, Profile {}, "A (B)", "Head", 14, 70, 100) == "BT /Head 14 Tf 70 742 Td (A \\(B\\)) Tj ET\n"
 }
 
 test "page tree covers every page and repeats the title" {

@@ -1,14 +1,14 @@
 namespace galley
 
 struct Cells { values: Vec<str> = [], line: u64 }
-struct Table { profile: Profile, rows: Vec<Cells> = [], widths: Vec<u64> = [], problem: str = "" }
+struct Table { sheet: Paper, profile: Profile, rows: Vec<Cells> = [], widths: Vec<u64> = [], problem: str = "" }
 
 fn cell_style(head: bool) -> Style {
     Style { face: if head { Face.Bold } else { Face.Roman }, size: 11, leading: 15 }
 }
 
 fn table_rows(doc: Manuscript, first: u64) -> Table {
-    let table = Table { profile: doc.profile.clone() }
+    let table = Table { sheet: paper(doc.meta.paper), profile: doc.profile.clone() }
     for i: u64 in first..doc.blocks.len() {
         let block = doc.blocks[i]
         if !(block.kind is Kind.Table) { break }

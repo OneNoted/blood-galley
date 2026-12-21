@@ -48,10 +48,10 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded) -> str {
         let stream = pages[i]
         let heading: u64 = if book.profile.embedded { 3 } else { 4 }
         let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R >> >>"
-        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] ${annotations(book, i)} /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
+        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${book.sheet.width} ${book.sheet.height}] ${annotations(book, i)} /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
         objects.push("<< /Length ${stream.len} >>\nstream\n$stream\nendstream")
     }
-    add_outline(mut objects, book.anchors)
+    add_outline(mut objects, book.anchors, book.sheet)
     if book.profile.embedded { add_font(mut objects, font) }
     objects.push(info_dictionary(book.meta))
     serialize(objects)
