@@ -1,7 +1,7 @@
 namespace galley
 
 struct Run { justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
-struct Page { chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
+struct Page { cover: bool = false, chapter: str = "", blank: bool = false, links: Vec<Link> = [], runs: Vec<Run> = [], boxes: Vec<Box> = [] }
 struct Book { sheet: Paper = Paper {}, meta: Metadata = Metadata {}, profile: Profile = Profile {}, front: Vec<Page> = [], anchors: Vec<Anchor> = [], pages: Vec<Page> = [], problem: str = "" }
 
 fn typography(kind: Kind) -> Style {
@@ -111,7 +111,7 @@ fn layout(doc: Manuscript) -> Book {
         }
     }
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
-    if doc.toc && book.problem == "" { contents(mut book) }
+    if book.problem == "" { front_matter(mut book, doc.toc) }
     book
 }
 

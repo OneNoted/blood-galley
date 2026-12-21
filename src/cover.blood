@@ -1,0 +1,43 @@
+namespace galley
+
+fn cover_lines(mut page: Page, book: Book, mut y: u64, text: str, kind: Kind, style: Style) -> str {
+    let sheet = book.sheet
+    let lines = break_lines(book.profile, text, style, sheet.measure)
+    if lines.problem != "" { return "cover: ${lines.problem}" }
+    for line in lines.rows {
+        if y + style.leading > sheet.bottom { return "cover exceeds available height" }
+        let width = width_of(book.profile, style, line)
+        let inset = (sheet.measure * 1000 - width) / 2000
+        page.runs.push(Run { kind: kind, style: style, x: sheet.margin + inset, y: y + style.size, text: line.clone() })
+        y += style.leading
+    }
+    ""
+}
+
+fn cover(mut book: Book) {
+    let p = Page { cover: true }
+    let sheet = book.sheet
+    let middle = sheet.width / 2
+    let y = sheet.height / 3
+    for i: u64 in 0..7 {
+        let w = if i < 4 { 6 + 8 * i } else { 6 + 8 * (6 - i) }
+        let color = if i == 3 { "0.81 0.29 0.14" } else { "0.09 0.37 0.40" }
+        p.boxes.push(Box { x: middle - w, y: y - 96 + i * 7, width: w * 2, height: 4, fill: color })
+    }
+    book.problem = cover_lines(mut p, book, mut y, book.meta.title, Kind.Title, typography(Kind.Title))
+    if book.problem != "" { return }
+    if book.meta.author != "" {
+        y += 26
+        let author = Style { face: Face.Roman, size: 16, leading: 22 }
+        book.problem = cover_lines(mut p, book, mut y, book.meta.author, Kind.Paragraph, author)
+        if book.problem != "" { return }
+    }
+    book.front.push(p)
+    if book.meta.style == "book" { book.front.push(Page { blank: true }) }
+}
+
+fn front_matter(mut book: Book, index: bool) {
+    if book.meta.cover { cover(mut book) }
+    if index && book.problem == "" { contents(mut book) }
+    if book.problem == "" && book.front.len() > 0 { number_front(mut book) }
+}

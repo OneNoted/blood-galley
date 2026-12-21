@@ -58,6 +58,7 @@ fn visible_charset(doc: Manuscript) -> str {
             chars.push(b.text)
         }
     }
+    if doc.meta.cover { chars.push(doc.meta.title); chars.push(doc.meta.author) }
     if doc.toc { chars.push("Contents (continued)") }
     chars
 }

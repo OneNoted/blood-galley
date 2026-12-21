@@ -19,7 +19,7 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
         let opener = page.chapter != ""
         if opener { chapter = page.chapter.clone() }
         let alternate = book.meta.style == "book" && i % 2 == 0 && chapter != ""
-        let stream = head(book, i, opener, if alternate { chapter } else { label })
+        let stream = if page.cover { "" } else { head(book, i, opener, if alternate { chapter } else { label }) }
         for rect in page.boxes {
             stream.push("${rect.fill} rg ${rect.x} ${sheet.height - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
         }
@@ -39,7 +39,7 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
                 stream.push(paint_using(sheet, book.profile, r.text, face, r.style.size, r.x, r.y))
             }
         }
-        stream.push(foot(book, i))
+        if !page.cover { stream.push(foot(book, i)) }
         pages.push(stream)
     }
     pdf(pages, book, font)

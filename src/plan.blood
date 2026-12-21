@@ -2,6 +2,7 @@ namespace galley
 
 fn page_role(front: bool, page: Page) -> str {
     if page.blank { return "blank" }
+    if page.cover { return "cover" }
     if front { return "contents" }
     if page.chapter != "" { return "chapter" }
     if page.runs.len() > 0 && page.runs[0].kind is Kind.Title { return "title" }
