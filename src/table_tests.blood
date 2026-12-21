@@ -1,0 +1,18 @@
+namespace galley
+
+test "size columns by word and phrase widths" {
+    let doc = parse("| Day | Description |\n| 12 | Walk the north bank at noon |")
+    let table = table_rows(doc, 0)
+    assert table.problem == ""
+    size_columns(mut table, 250)
+    assert table.widths[0] + table.widths[1] == 250
+    assert table.widths[1] > table.widths[0]
+}
+
+test "reject malformed table geometry before layout" {
+    assert table_rows(parse("| A | B |"), 0).problem != ""
+    assert table_rows(parse("| A | B |\n|1|2|3|"), 0).problem.starts_with("line 2")
+    let t = table_rows(parse("|A|B|\n|x|y|"), 0)
+    size_columns(mut t, 20)
+    assert t.problem != ""
+}
