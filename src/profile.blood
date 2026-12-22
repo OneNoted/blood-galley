@@ -58,6 +58,10 @@ fn visible_charset(doc: Manuscript) -> str {
             if b.refs.len() > 0 { chars.push(expand(b, [])) } else { chars.push(b.text) }
         }
     }
+    if doc.index.line != 0 {
+        chars.push(doc.index.title)
+        for t in doc.terms { chars.push(t.name) }
+    }
     if doc.meta.dict.active { chars.push("-") }
     if doc.meta.cover { chars.push(doc.meta.title); chars.push(doc.meta.author) }
     if doc.notes.len() > 0 && doc.meta.notes != "foot" { chars.push(doc.meta.note_title) }

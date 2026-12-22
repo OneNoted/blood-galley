@@ -37,7 +37,7 @@ fn review_page(mut report: Report, book: Book, i: u64, p: Page) {
     for b in p.boxes {
         if b.source > end.source && b.y > end.y { after = true }
     }
-    if !after && (end.kind is Kind.Section || end.kind is Kind.Chapter) {
+    if !after && end.source != 0 && (end.kind is Kind.Section || end.kind is Kind.Chapter) {
         issue(mut report, "stranded", "page ends with a heading", i + 1, end.source, false)
     }
     let first = p.runs[0]
@@ -49,6 +49,11 @@ fn review_page(mut report: Report, book: Book, i: u64, p: Page) {
 fn preflight(book: Book) -> Report {
     let report = structural_proof(book)
     if report.errors != 0 { return report }
+    for subject in book.subjects {
+        if subject.count == 0 {
+            issue(mut report, "unused-term", "no matches for ${subject.name}", 0, subject.line, false)
+        }
+    }
     let labels = running_labels(book)
     let seen: Map<str,bool> = Map.new()
     for i: u64 in 0..labels.len() {

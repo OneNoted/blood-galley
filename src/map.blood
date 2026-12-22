@@ -6,6 +6,7 @@ fn section_page(book: Book, i: u64) -> Page {
 }
 
 fn role_of(r: Run) -> str {
+    if r.kind is Kind.Index { return "index" }
     if r.note { return "note" }
     if r.kind is Kind.Title { return "title" }
     if r.kind is Kind.Chapter { return "chapter" }

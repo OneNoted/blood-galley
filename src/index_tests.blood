@@ -1,0 +1,80 @@
+namespace galley
+
+test "index declarations require a unique label and at least one match" {
+    let bad = ["@index", "@index 12", "@index x\n@index y", "@index x\n@label x\n## Text", "Text\n@index x"]
+    for s in bad { assert parse("@term Text\n$s\nText").problem != "" }
+    assert parse("@index x\nText").problem.contains("requires @term")
+    assert layout(parse("@term Text\n@index x\nNo match")).problem.contains("no matching")
+}
+
+test "index resolves after endnotes with contents and facing page blanks" {
+    let src = "@style book\n@paper a5\n@index topics Ways in\n@term Ferry\n@term Harbour\n@contents\n@chapter Ferry\nHarbour[^a] on page [[topics]].\n@note a A dock."
+    let doc = parse(src)
+    let b = layout(doc)
+    assert b.problem == "" && b.passes == 2
+    assert b.anchors.len() == 3 && b.anchors[2].label == "topics"
+    assert b.anchors[2].page == 6 && b.pages[4].index
+    assert b.pages[0].runs[1].text == "Harbour[1] on page 7."
+    assert b.pages[4].runs[0].text == "Ways in"
+    assert b.front[0].links.len() == 3
+    let link = b.pages[4].links[1]
+    let anchor = link_target(b, link)
+    assert anchor.title == "Harbour" && anchor.page == 2
+    assert anchor.top == b.pages[0].runs[1].y - 12
+    assert visible_charset(doc).contains("Ways in")
+    assert preflight(b).issues.len() == 0
+    assert plan(b).contains("7 recto index")
+    assert reference_report(b).contains("topics page=7 citations=1")
+}
+
+test "unmatched subjects produce a warning and no empty entry" {
+    let b = layout(parse("@term Port\n@term Ferry\n@index back\nFerry"))
+    assert b.pages[1].links.len() == 1
+    assert b.pages[1].boxes.len() == 0
+    let report = preflight(b)
+    assert proof_status(report, true) == 4u8
+    assert report.issues[0].code == "unused-term" && report.issues[0].line == 1
+    b.pages[1].links[0].occurrence = 100
+    assert summary(preflight(b)).contains("index-target")
+}
+
+test "a long index fills columns in reading order and balances the last pair" {
+    let src = "@index things\n@paper a5\n"
+    let text: str = ""
+    for i: u64 in 100..151 {
+        src.push("@term Zone $i\n")
+        text.push("Zone $i ")
+    }
+    src.push(text)
+    let b = layout(parse(src))
+    assert b.problem == "" && preflight(b).errors == 0
+    let first = b.pages[b.pages.len() - 2]
+    let last = b.pages[b.pages.len() - 1]
+    assert first.links.len() == 40 && last.links.len() == 11
+    assert first.runs[1].text == "Zone 100" && first.runs[41].text == "Zone 120"
+    assert first.runs[1].y == first.runs[41].y
+    assert last.runs[1].y == last.runs[13].y
+    assert last.runs[13].text == "Zone 146"
+}
+
+test "large posting lists preserve each folio once and repeat the name in new columns" {
+    let b = Book { sheet: paper("a5") }
+    let s = Subject { name: "Wind", line: 5 }
+    for i: u64 in 0..410 { register(mut s, i, 60, i + 10) }
+    b.subjects.push(s)
+    index_pages(mut b, IndexSpec { label: "topics", line: 4 })
+    assert b.problem == "" && b.pages.len() > 1
+    let n: u64 = 0
+    for p in b.pages {
+        for link in p.links {
+            assert link.occurrence == n && link.left + link.width <= b.sheet.measure
+            n += 1
+        }
+    }
+    assert n == 410 && b.pages[1].runs[1].text == "Wind"
+}
+
+test "index rejects individual words that cannot fit a column" {
+    let src = "@paper a5\n@index back\n@term abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ | a\na"
+    assert layout(parse(src)).problem == "line 3: term exceeds index column"
+}

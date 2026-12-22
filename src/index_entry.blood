@@ -1,0 +1,95 @@
+namespace galley
+
+copy struct Folios { start: u64, end: u64, width: u64 }
+struct IndexEntry {
+    subject: u64,
+    labels: Vec<str>,
+    numbers: Vec<Folios> = [],
+    height: u64
+}
+
+fn index_name() -> Style { Style { size: 11, leading: 14, face: Face.Roman } }
+fn index_number() -> Style { Style { size: 10, leading: 14, face: Face.Bold } }
+
+fn folio_width(p: Profile, n: u64) -> u64 {
+    (width_of(p, index_number(), "$n") + 999) / 1000
+}
+
+fn pack_folios(book: Book, s: Subject, start: u64, measure: u64) -> Folios {
+    let end = start
+    let width: u64 = 0
+    while end < s.locations.len() {
+        let w = folio_width(book.profile, book.front.len() + s.locations[end].page + 1)
+        let gap: u64 = if end == start { 0 } else { 7 }
+        if width + gap + w > measure { break }
+        width += gap + w
+        end += 1
+    }
+    Folios { start: start, end: end, width: width }
+}
+
+fn index_entries(mut book: Book, width: u64, limit: u64) -> Vec<IndexEntry> {
+    let entries: Vec<IndexEntry> = []
+    let style = index_name()
+    for i: u64 in 0..book.subjects.len() {
+        let s = book.subjects[i]
+        if s.count == 0 { continue }
+        let labels = break_lines(book.profile, s.name, style, width)
+        let base = 6 + labels.rows.len() * style.leading
+        if labels.problem != "" || base + style.leading > limit {
+            book.problem = "line ${s.line}: term exceeds index column"
+            return []
+        }
+        let tail = labels.rows[labels.rows.len() - 1]
+        let needed = 10 + (width_of(book.profile, style, tail) + 999) / 1000
+        let first = if needed < width { width - needed } else { 0 }
+        let next: u64 = 0
+        while next < s.locations.len() {
+            let item = IndexEntry { subject: i, labels: labels.rows.clone(), height: base }
+            let group = pack_folios(book, s, next, first)
+            item.numbers.push(group)
+            next = group.end
+            while next < s.locations.len() && item.height + style.leading <= limit {
+                group = pack_folios(book, s, next, width - 12)
+                if group.end == next {
+                    book.problem = "line ${s.line}: page number exceeds index column"
+                    return []
+                }
+                item.numbers.push(group)
+                next = group.end
+                item.height += style.leading
+            }
+            entries.push(item)
+        }
+    }
+    entries
+}
+
+fn draw_entry(mut p: Page, book: Book, item: IndexEntry, x: u64, top: u64, width: u64) {
+    let s = book.subjects[item.subject]
+    let style = index_name()
+    let y = top + style.size
+    let origin = book.sheet.margin + x
+    for line in item.labels {
+        p.runs.push(Run { source: s.line, x: origin, y: y, kind: Kind.Index, style: style, text: line.clone() })
+        y += style.leading
+    }
+    y -= style.leading
+    for group in item.numbers {
+        let left = x + width - group.width
+        for j: u64 in group.start..group.end {
+            let n = book.front.len() + s.locations[j].page + 1
+            let w = folio_width(book.profile, n)
+            p.runs.push(Run {
+                source: s.line, kind: Kind.Index, text: "$n", style: index_number(),
+                x: book.sheet.margin + left, y: y
+            })
+            p.links.push(Link {
+                role: Role.Subject, source: s.line, anchor: item.subject, occurrence: j,
+                top: y - 10, left: left, height: 13, width: w
+            })
+            left += w + 7
+        }
+        y += style.leading
+    }
+}

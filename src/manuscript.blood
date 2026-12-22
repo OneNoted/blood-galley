@@ -2,7 +2,7 @@ namespace galley
 
 copy enum Kind {
     Title, Chapter, Section, Label, Paragraph, Quote, Break,
-    Bullet, Ordered, Marker, Table, Bar, Contents, Note, Control, Field, Check, Rule
+    Bullet, Ordered, Marker, Table, Bar, Contents, Note, Control, Field, Check, Rule, Index
 }
 
 struct Block {
@@ -16,6 +16,7 @@ struct Block {
 }
 
 struct Manuscript {
+    index: IndexSpec = IndexSpec {},
     terms: Vec<Term> = [],
     referenced: bool = false,
     targets: Map<str,u64> = Map.new(),
@@ -75,6 +76,15 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         if !p.embedded && !printable(text) {
             doc.problem = "line $number: expected printable ASCII"
             return doc
+        }
+        if text == "@index" || text.starts_with("@index ") {
+            let spec = index_spec(text, number)
+            if !identifier(spec.label) || doc.index.line != 0 || label != "" || doc.blocks.len() > 0 || pending != "" {
+                doc.problem = "line $number: invalid or misplaced @index, expected a unique label and optional title"
+                return doc
+            }
+            doc.index = spec
+            continue
         }
         if text == "@term" || text.starts_with("@term ") {
             if text == "@term" || label != "" || doc.blocks.len() > 0 || pending != "" {
@@ -173,6 +183,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     if values.len() > 0 { assign_values(mut doc, fields, values) }
     if doc.problem == "" && controlled { apply_controls(mut doc) }
     if doc.problem == "" { bind_notes(mut doc) }
+    if doc.problem == "" && doc.index.line != 0 { bind_index(mut doc, headings) }
     if doc.problem == "" { bind_references(mut doc) }
     if doc.problem == "" && doc.terms.len() > 0 { bind_terms(mut doc) }
     doc

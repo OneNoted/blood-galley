@@ -29,6 +29,12 @@ fn validate_links(mut report: Report, book: Book) {
                 || !within_trim(book, i, x, link.width * 1000) {
                 issue(mut report, "link-area", "empty or clipped link", i + 1, link.source, true)
             }
+            if link.role is Role.Subject {
+                if !index_valid(book, link, i) {
+                    issue(mut report, "index-target", "missing subject occurrence", i + 1, link.source, true)
+                }
+                continue
+            }
             if link.role is Role.Heading {
                 if link.anchor >= book.anchors.len() {
                     issue(mut report, "link-target", "missing heading", i + 1, link.source, true)

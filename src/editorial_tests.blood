@@ -38,3 +38,8 @@ test "strict flag works with a font and repeated switches fail" {
     assert publication(["preflight", "book", "--strict", "font"]).strict
     assert publication(["preflight", "book", "--strict", "--strict"]).action is Action.Invalid
 }
+
+test "the endnote heading stays with its first note in editorial review" {
+    let b = layout(parse("@notes end\nThe ferry[^a].\n@note a A dock."))
+    assert preflight(b).issues.len() == 0
+}

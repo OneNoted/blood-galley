@@ -1,6 +1,7 @@
 namespace galley
 
 fn page_role(front: bool, page: Page) -> str {
+    if page.index { return "index" }
     if page.blank { return "blank" }
     if page.cover { return "cover" }
     if front { return "contents" }

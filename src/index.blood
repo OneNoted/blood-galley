@@ -1,0 +1,51 @@
+namespace galley
+
+struct IndexSpec { line: u64 = 0, label: str = "", title: str = "Index" }
+
+fn index_spec(text: str, line: u64) -> IndexSpec {
+    let args = text.split_once(" ") ?? return IndexSpec {}
+    let spec = IndexSpec { line: line, label: args.after.clone() }
+    let parts = args.after.split_once(" ") ?? return spec
+    spec.label = parts.before.clone()
+    spec.title = parts.after.clone()
+    spec
+}
+
+fn bind_index(mut doc: Manuscript, headings: u64) {
+    let spec = doc.index
+    if doc.terms.len() == 0 { doc.problem = "line ${spec.line}: @index requires @term declarations"; return }
+    if doc.targets.contains_key(spec.label) {
+        doc.problem = "line ${spec.line}: duplicate label ${spec.label}"
+        return
+    }
+    let extra: u64 = if doc.notes.len() != 0 && doc.meta.notes != "foot" { 1 } else { 0 }
+    doc.targets.insert(spec.label.clone(), headings + extra)
+}
+
+fn prepare_index(mut book: Book, spec: IndexSpec) {
+    let present = false
+    for s in book.subjects {
+        if s.count > 0 { present = true; break }
+    }
+    if !present { book.problem = "line ${spec.line}: no matching index terms"; return }
+    if book.meta.style == "book" && book.pages.len() % 2 == 1 { book.pages.push(Page { blank: true }) }
+    book.anchors.push(Anchor {
+        label: spec.label.clone(), title: spec.title.clone(),
+        page: book.pages.len(), top: book.sheet.top, chapter: true
+    })
+}
+
+fn index_target(book: Book, hit: Link) -> Anchor {
+    let s = book.subjects[hit.anchor]
+    let pos = s.locations[hit.occurrence]
+    Anchor { title: s.name.clone(), page: pos.page + book.front.len(), top: pos.top }
+}
+
+fn index_valid(book: Book, hit: Link, page: u64) -> bool {
+    if hit.anchor >= book.subjects.len() { return false }
+    if hit.occurrence >= book.subjects[hit.anchor].locations.len() { return false }
+    let a = index_target(book, hit)
+    if a.page >= page || a.top < book.sheet.top || a.top >= book.sheet.bottom { return false }
+    let target = section_page(book, a.page)
+    !target.blank && !target.index
+}

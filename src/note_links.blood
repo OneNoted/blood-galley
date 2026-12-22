@@ -21,6 +21,7 @@ fn connect_notes(mut book: Book) {
 }
 
 fn link_target(book: Book, link: Link) -> Anchor {
+    if link.role is Role.Subject { return index_target(book, link) }
     if link.role is Role.Heading { return book.anchors[link.anchor] }
     let entry = book.notes[link.anchor]
     let back = link.role is Role.Back

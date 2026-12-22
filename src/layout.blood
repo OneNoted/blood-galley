@@ -13,6 +13,7 @@ struct Run {
     x: u64, y: u64, style: Style, kind: Kind, text: str
 }
 struct Page {
+    index: bool = false,
     widgets: Vec<Widget> = [],
     cover: bool = false,
     chapter: str = "",
@@ -169,7 +170,9 @@ fn paginate(doc: Manuscript) -> Book {
     }
     if book.pages.len() == 0 { book.problem = "manuscript has no printable content" }
     if doc.meta.notes == "foot" { footnotes(mut book) } else { endnotes(mut book) }
+    if book.problem == "" && doc.index.line != 0 { prepare_index(mut book, doc.index) }
     if book.problem == "" { front_matter(mut book, doc.toc) }
+    if book.problem == "" && doc.index.line != 0 { index_pages(mut book, doc.index) }
     if book.problem == "" { connect_notes(mut book) }
     book
 }

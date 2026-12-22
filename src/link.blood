@@ -1,9 +1,10 @@
 namespace galley
 
-copy enum Role { Heading, Call, Back }
+copy enum Role { Heading, Call, Back, Subject }
 
 copy struct Link {
     role: Role = Role.Heading,
+    occurrence: u64 = 0,
     source: u64 = 0,
     left: u64,
     width: u64,
