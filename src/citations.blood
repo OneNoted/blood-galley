@@ -3,12 +3,34 @@ namespace galley
 struct Citations { count: u64 = 0, entries: str = "" }
 
 fn source_line(block: Block, word: u64) -> u64 {
-    let line = block.line
-    for start in block.continuations {
-        if start > word { break }
-        line += 1
+    let low: u64 = 0
+    let high = block.continuations.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if block.continuations[middle] <= word { low = middle + 1 }
+        else { high = middle }
     }
-    line
+    block.line + low
+}
+
+fn trace_words(mut run: Run, block: Block, first: u64) {
+    let start = run.source - block.line
+    if start == block.continuations.len() { return }
+    let count = run.text.split_whitespace().len()
+    for i: u64 in start..block.continuations.len() {
+        let word = block.continuations[i] - first
+        if word >= count { break }
+        run.continuations.push(word)
+    }
+}
+
+fn word_source(r: Run, word: u64) -> u64 {
+    let source = r.source
+    for start in r.continuations {
+        if start > word { break }
+        source += 1
+    }
+    source
 }
 
 fn reference_report(book: Book) -> str requires book.problem == "" {

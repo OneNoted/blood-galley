@@ -31,7 +31,7 @@ fn map_run(book: Book, i: u64, r: Run) -> str {
     for j: u64 in 0..pieces.len() {
         let w = width_of(book.profile, r.style, pieces[j])
         if j != 0 { out.push(",") }
-        out.push("{\"text\":${json_string(pieces[j])},\"x\":${x + offsets[j]},\"width\":$w}")
+        out.push("{\"source\":${word_source(r, j)},\"text\":${json_string(pieces[j])},\"x\":${x + offsets[j]},\"width\":$w}")
     }
     out.push("]}")
     out

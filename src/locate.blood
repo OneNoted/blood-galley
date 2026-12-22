@@ -27,15 +27,19 @@ fn spot_problem(book: Book, s: Spot) -> str {
     ""
 }
 
-fn hit_word(p: Profile, r: Run, x: u64) -> str {
+struct WordHit { text: str, line: u64 }
+
+fn hit_word(p: Profile, r: Run, x: u64) -> WordHit {
     let words = r.text.split_whitespace()
     let offsets = advances(p, r, words)
     for i: u64 in 0..words.len() {
         let start = offsets[i]
         if x < start { break }
-        if x < start + width_of(p, r.style, words[i]) { return json_string(words[i]) }
+        if x < start + width_of(p, r.style, words[i]) {
+            return WordHit { text: json_string(words[i]), line: word_source(r, i) }
+        }
     }
-    "null"
+    WordHit { text: "null", line: r.source }
 }
 
 fn locate(book: Book, s: Spot) -> str requires s.page > 0 && s.page <= page_count(book) {
@@ -60,7 +64,7 @@ fn locate(book: Book, s: Spot) -> str requires s.page > 0 && s.page <= page_coun
         let x = (left + r.x - book.sheet.margin) * 1000
         if s.x < x || s.x >= x + painted_width(book.profile, r) { continue }
         let word = hit_word(book.profile, r, s.x - x)
-        return "${info}\"kind\":\"run\",\"role\":\"${role_of(r)}\",\"source\":${r.source},\"word\":$word}"
+        return "${info}\"kind\":\"run\",\"role\":\"${role_of(r)}\",\"source\":${word.line},\"word\":${word.text}}"
     }
     for j: u64 in 0..p.boxes.len() {
         let b = p.boxes[p.boxes.len() - 1 - j]

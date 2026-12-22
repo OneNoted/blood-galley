@@ -38,3 +38,10 @@ test "a ruled writing line is mapped to the rule directive" {
     let b = layout(parse("@rule 2"))
     assert locate(b, Spot { page: 1, x: 150000, y: 95500 }).contains("\"kind\":\"box\",\"source\":1")
 }
+
+test "point queries return the manuscript line of a word inside a joined paragraph" {
+    let b = layout(parse("@tie A\nA\nriver\nboat"))
+    assert locate(b, Spot { page: 1, x: 84000, y: 84000 }).contains("\"source\":3,\"word\":\"river\"")
+    assert locate(b, Spot { page: 1, x: 112000, y: 84000 }).contains("\"source\":4,\"word\":\"boat\"")
+    assert map_page(b, 0).contains("\"source\":3,\"text\":\"river\"")
+}

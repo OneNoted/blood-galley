@@ -18,3 +18,10 @@ test "mapped words include adjusted interword positions" {
     assert row.contains("\"width\":24996")
     assert row.contains("\"text\":\"3\",\"x\":88996")
 }
+
+test "the end of a split word retains its line before a source transition" {
+    let b = layout(parse("@paper a5\n@hyphen house-boat\n@inset 144 144\nhouseboat\na"))
+    let run = b.pages[0].runs[1]
+    assert run.text == "boat a" && run.source == 4
+    assert word_source(run, 0) == 4 && word_source(run, 1) == 5
+}

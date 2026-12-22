@@ -1,6 +1,7 @@
 namespace galley
 
 struct Run {
+    continuations: Vec<u64> = [],
     note: bool = false,
     source: u64 = 0,
     block: u64 = 0,
@@ -151,6 +152,7 @@ fn paginate(doc: Manuscript) -> Book {
                     y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
                 }
+                trace_words(mut run, block, lines.starts[j])
                 if block.refs.len() > 0 || block.calls.len() > 0 {
                     reference_hits(mut book.pages[page], doc.profile, sheet, block, run, lines.starts[j])
                 }
