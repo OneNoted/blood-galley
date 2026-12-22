@@ -42,6 +42,7 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     let forms = if media.navigation { form_refs(book) } else { FormRefs {} }
     let names = if media.navigation { named_destinations(book) } else { "" }
     let lang = if book.meta.language != "" { " /Lang ${literal(book.meta.language)}" } else { "" }
+    let response = if !media.navigation && has_response_text(book) { " /Entry ${input_font()}" } else { "" }
     let objects: Vec<str> = [
         "<< /Type /Catalog /Pages 2 0 R$outline$lang$names${forms.catalog} >>",
         "<< /Type /Pages /Count ${pages.len()} /Kids [$kids] >>",
@@ -51,7 +52,7 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     for i: u64 in 0..pages.len() {
         let stream = pages[i]
         let heading: u64 = if book.profile.embedded { 3 } else { 4 }
-        let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R >> >>"
+        let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R$response >> >>"
         let links = if media.navigation { page_annotations(book, i, forms.pages[i]) } else { "" }
         objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${media.width} ${media.height}] ${trim_box(media)}$links /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
         objects.push("<< /Length ${stream.len} >>\nstream\n$stream\nendstream")

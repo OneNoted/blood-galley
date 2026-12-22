@@ -1,6 +1,7 @@
 namespace galley
 
 struct Widget {
+    value: str = "",
     source: u64,
     name: str,
     label: str,
@@ -26,10 +27,10 @@ fn read_widget(mut doc: Manuscript, mut fields: Map<str,u64>, kind: Kind, body: 
     if !identifier(id) { doc.problem = "line $line: invalid field name $id"; return }
     if fields.contains_key(id) {
         let first = fields.get(id) ?? 0u64
-        doc.problem = "line $line: duplicate field $id from line $first"
+        doc.problem = "line $line: duplicate field $id from line ${doc.blocks[first].line}"
         return
     }
-    fields.insert(id.clone(), line)
+    fields.insert(id.clone(), doc.blocks.len())
     doc.blocks.push(Block { kind: kind, line: line, text: parts.after.clone(), label: id.clone() })
 }
 
@@ -92,7 +93,7 @@ fn draw_prompt(mut p: Page, sheet: Paper, b: Block, prompt: Prompt, top: u64) {
         rule(mut p, sheet, top + prompt.height - 1, b.line)
     }
     p.widgets.push(Widget {
-        source: b.line, name: b.label.clone(), label: b.text.clone(), check: check, left: 0,
+        value: b.value.clone(), source: b.line, name: b.label.clone(), label: b.text.clone(), check: check, left: 0,
         top: if check { top + 1 } else { top + prompt.height - 22 },
         width: if check { 12 } else { sheet.measure }, height: if check { 12 } else { 20 }
     })

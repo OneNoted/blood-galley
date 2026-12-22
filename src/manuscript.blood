@@ -6,6 +6,7 @@ copy enum Kind {
 }
 
 struct Block {
+    value: str = "",
     controls: Controls = Controls {},
     kind: Kind, line: u64, text: str, label: str = "",
     continuations: Vec<u64> = [],
@@ -44,6 +45,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     let words: u64 = 0
     let first: u64 = 0
     let number: u64 = 0
+    let values: Vec<Answer> = []
     let fields: Map<str,u64> = Map.new()
     let controlled = false
     let headings: u64 = 0
@@ -52,6 +54,15 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     for raw in source.split("\n") {
         number += 1
         let text = normalize(raw)
+        if text == "@value" || text.starts_with("@value ") {
+            if text == "@value" || label != "" || doc.blocks.len() > 0 || pending != "" {
+                doc.problem = "line $number: invalid or misplaced @value"
+                return doc
+            }
+            let pair = text.split_once(" ") ?? return doc
+            values.push(Answer { line: number, text: pair.after.clone() })
+            continue
+        }
         if text != "" && metadata_line(text) {
             if label != "" || doc.blocks.len() > 0 || pending != "" || !set_metadata(mut doc.meta, text) {
                 doc.problem = "line $number: invalid or misplaced metadata"
@@ -147,7 +158,8 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     if pending != "" { doc.blocks.push(Block { kind: Kind.Paragraph, continuations: starts, line: first, text: pending.clone() }) }
     if label != "" { doc.problem = label_error(declared); return doc }
     if doc.blocks.len() == 0 { doc.problem = "empty manuscript" }
-    if controlled { apply_controls(mut doc) }
+    if values.len() > 0 { assign_values(mut doc, fields, values) }
+    if doc.problem == "" && controlled { apply_controls(mut doc) }
     if doc.problem == "" { bind_notes(mut doc) }
     if doc.problem == "" { bind_references(mut doc) }
     doc

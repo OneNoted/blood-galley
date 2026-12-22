@@ -1,0 +1,79 @@
+namespace galley
+
+struct Answer { line: u64, text: str }
+
+fn assign_values(mut doc: Manuscript, fields: Map<str,u64>, values: Vec<Answer>) {
+    let sheet = paper(doc.meta.paper)
+    for answer in values {
+        let line = answer.line
+        let pair = answer.text.split_once(" ") ?? {
+            doc.problem = "line $line: expected @value ID TEXT"
+            return
+        }
+        let name = pair.before
+        let value = pair.after
+        let i = fields.get(name) ?? {
+            doc.problem = "line $line: unknown field $name"
+            return
+        }
+        if doc.blocks[i].value != "" {
+            doc.problem = "line $line: duplicate value for $name"
+            return
+        }
+        if doc.blocks[i].kind is Kind.Check {
+            if value != "yes" && value != "no" {
+                doc.problem = "line $line: expected yes or no for $name"
+                return
+            }
+        } else {
+            if !printable(value) {
+                doc.problem = "line $line: field defaults require printable ASCII"
+                return
+            }
+            let style = Style { face: Face.Roman, size: 11, leading: 14 }
+            if measure(style, value) > (sheet.measure - 6) * 1000 {
+                doc.problem = "line $line: default too wide for $name"
+                return
+            }
+        }
+        doc.blocks[i].value = value.clone()
+    }
+}
+
+fn input_font() -> str {
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>"
+}
+
+fn tick_ink() -> str {
+    "q 0.09 0.37 0.40 RG 1.6 w 1 J 1 j 2 6 m 5 3 l 10 10 l S Q"
+}
+
+fn response_ink(field: Widget) -> str {
+    if field.check {
+        if field.value == "yes" { return tick_ink() }
+        return ""
+    }
+    if field.value == "" { return "" }
+    "q 0 g BT /Entry 11 Tf 3 6 Td ${literal(field.value)} Tj ET Q"
+}
+
+fn flattened_values(sheet: Paper, page: Page) -> str {
+    let out: str = ""
+    for field in page.widgets {
+        let ink = response_ink(field)
+        if ink == "" { continue }
+        let x = sheet.margin + field.left
+        let y = sheet.height - field.top - field.height
+        out.push("q 1 0 0 1 $x $y cm $ink Q\n")
+    }
+    out
+}
+
+fn has_response_text(book: Book) -> bool {
+    for p in book.pages {
+        for field in p.widgets {
+            if !field.check && field.value != "" { return true }
+        }
+    }
+    false
+}

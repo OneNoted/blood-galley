@@ -50,7 +50,7 @@ fn ranges(text: str, total: u64) -> Ranges {
 
 fn extract(book: Book, font: Embedded, selected: Ranges) -> str
     requires book.problem == "" && selected.problem == "" && selected.numbers.len() > 0 {
-    let streams = page_streams(book)
+    let streams = page_streams(book, true)
     let pages: Vec<str> = []
     for number in selected.numbers { pages.push(streams[number - 1].clone()) }
     let media = Media { width: book.sheet.width, height: book.sheet.height, navigation: false }

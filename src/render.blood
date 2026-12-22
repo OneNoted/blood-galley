@@ -10,10 +10,10 @@ fn render(book: Book) -> str requires book.problem == "" {
 
 fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
     let media = Media { width: book.sheet.width, height: book.sheet.height }
-    pdf(page_streams(book), book, font, media)
+    pdf(page_streams(book, false), book, font, media)
 }
 
-fn page_streams(book: Book) -> Vec<str> requires book.problem == "" {
+fn page_streams(book: Book, flatten: bool) -> Vec<str> requires book.problem == "" {
     let sheet = book.sheet
     let pages: Vec<str> = []
     let labels = running_labels(book)
@@ -40,6 +40,7 @@ fn page_streams(book: Book) -> Vec<str> requires book.problem == "" {
                 stream.push(paint_using(sheet, book.profile, r.text, face, r.style.size, r.x, r.y))
             }
         }
+        if flatten { stream.push(flattened_values(sheet, page)) }
         if !page.cover { stream.push(foot(book, i)) }
         pages.push(stream)
     }
