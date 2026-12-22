@@ -45,6 +45,15 @@ mise run run -- impose examples/archive.gal 16 archive-sheets.pdf
 
 [The Small Archive](examples/archive.gal) is a workshop on cataloguing a box of family papers. Its [subject index](docs/releases/v0.13.0.md) connects 36 topics and their aliases to the first match on each page.
 
+## Fit a two-sided handbill
+
+```sh
+mise run run -- build examples/broadside.gal handbill.pdf
+mise run run -- fit examples/broadside.gal 7
+```
+
+[An evening at the letterpress](examples/broadside.gal) uses balanced headlines and exact line counts. [The copyfitting guide](docs/releases/v0.14.0.md) explains how to preview alternatives and spot changes to later pages.
+
 ## Publish a field report
 
 ```sh
