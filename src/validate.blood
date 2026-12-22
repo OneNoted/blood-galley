@@ -22,7 +22,7 @@ fn validate_links(mut report: Report, book: Book) {
     let count: Vec<Paired> = []
     for n in book.notes { count.push(Paired {}) }
     for i: u64 in 0..page_count(book) {
-        let p = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
+        let p = section_page(book, i)
         for link in p.links {
             let x = book.sheet.margin + link.left
             if link.height == 0 || link.width == 0 || link.top + link.height > book.sheet.height

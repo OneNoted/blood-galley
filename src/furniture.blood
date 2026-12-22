@@ -67,7 +67,7 @@ fn running_labels(book: Book) -> Vec<str> {
     let chapter: str = ""
     let facing = book.meta.style == "book"
     for i: u64 in 0..page_count(book) {
-        let p = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
+        let p = section_page(book, i)
         if p.chapter != "" { chapter = p.chapter.clone() }
         if p.cover || p.blank || (facing && p.chapter != "") { labels.push("") }
         else if facing && i % 2 == 0 && chapter != "" { labels.push(chapter.clone()) }

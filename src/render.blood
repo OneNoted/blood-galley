@@ -18,7 +18,7 @@ fn page_streams(book: Book, flatten: bool) -> Vec<str> requires book.problem == 
     let pages: Vec<str> = []
     let labels = running_labels(book)
     for i: u64 in 0..page_count(book) {
-        let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
+        let page = section_page(book, i)
         if page.blank { pages.push(""); continue }
         let opener = page.chapter != ""
         let stream = if page.cover { "" } else { head(book, i, opener, labels[i]) }

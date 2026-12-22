@@ -12,9 +12,9 @@ copy struct Link {
     anchor: u64
 }
 
-fn word_offsets(p: Profile, sheet: Paper, run: Run, words: Vec<str>) -> Vec<u64> {
+fn advances(p: Profile, run: Run, words: Vec<str>) -> Vec<u64> {
     let offsets: Vec<u64> = []
-    let natural = (run.x - sheet.margin) * 1000
+    let natural: u64 = 0
     let gap = width_of(p, run.style, " ")
     let spacing = if run.justify { adjustment(p, run.text, run.style, run.measure, words.len()) } else { Spacing {} }
     for i: u64 in 0..words.len() {
@@ -27,7 +27,8 @@ fn word_offsets(p: Profile, sheet: Paper, run: Run, words: Vec<str>) -> Vec<u64>
 
 fn reference_hits(mut page: Page, p: Profile, sheet: Paper, b: Block, run: Run, first: u64) {
     let words = run.text.split_whitespace()
-    let offsets = word_offsets(p, sheet, run, words)
+    let offsets = advances(p, run, words)
+    for i: u64 in 0..offsets.len() { offsets[i] += (run.x - sheet.margin) * 1000 }
     hits(mut page, p, run, first, words, offsets, b.refs, Role.Heading)
     hits(mut page, p, run, first, words, offsets, b.calls, Role.Call)
 }
@@ -54,7 +55,7 @@ fn annotations(book: Book, page: u64) -> str {
 }
 
 fn page_annotations(book: Book, page: u64, fields: str) -> str {
-    let p = if page < book.front.len() { book.front[page] } else { book.pages[page - book.front.len()] }
+    let p = section_page(book, page)
     if p.links.len() == 0 && fields == "" { return "" }
     let out = "/Annots ["
     for link in p.links {

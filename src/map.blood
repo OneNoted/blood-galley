@@ -1,0 +1,88 @@
+namespace galley
+
+fn section_page(book: Book, i: u64) -> Page {
+    if i < book.front.len() { return book.front[i] }
+    book.pages[i - book.front.len()]
+}
+
+fn role_of(r: Run) -> str {
+    if r.note { return "note" }
+    if r.kind is Kind.Title { return "title" }
+    if r.kind is Kind.Chapter { return "chapter" }
+    if r.kind is Kind.Section { return "heading" }
+    if r.kind is Kind.Marker { return "marker" }
+    if r.kind is Kind.Contents { return "contents" }
+    if r.kind is Kind.Quote { return "quote" }
+    if r.kind is Kind.Table { return "table" }
+    if r.kind is Kind.Bar { return "bar" }
+    if list_item(r.kind) { return "item" }
+    if worksheet(r.kind) { return "label" }
+    "text"
+}
+
+fn map_run(book: Book, i: u64, r: Run) -> str {
+    let x = (r.x + left_edge(book, i) - book.sheet.margin) * 1000
+    let width = painted_width(book.profile, r)
+    let pieces = r.text.split_whitespace()
+    let offsets = advances(book.profile, r, pieces)
+    let out = "{\"role\":\"${role_of(r)}\",\"source\":${r.source},\"block\":${r.block},"
+    out.push("\"x\":$x,\"baseline\":${r.y * 1000},\"width\":$width,\"size\":${r.style.size * 1000},")
+    out.push("\"measure\":${r.measure * 1000},\"hyphen\":${r.cut},\"words\":[")
+    for j: u64 in 0..pieces.len() {
+        let w = width_of(book.profile, r.style, pieces[j])
+        if j != 0 { out.push(",") }
+        out.push("{\"text\":${json_string(pieces[j])},\"x\":${x + offsets[j]},\"width\":$w}")
+    }
+    out.push("]}")
+    out
+}
+
+fn map_rect(x: u64, y: u64, w: u64, h: u64) -> str {
+    "[${x * 1000},${y * 1000},${w * 1000},${h * 1000}]"
+}
+
+fn map_page(book: Book, i: u64) -> str {
+    let p = section_page(book, i)
+    let sheet = book.sheet
+    let left = left_edge(book, i)
+    let role = page_role(i < book.front.len(), p)
+    let frame = map_rect(left, sheet.top, sheet.measure, sheet.bottom - sheet.top - p.reserved)
+    let out = "{\"page\":${i + 1},\"role\":\"$role\",\"unit\":\"mpt\",\"width\":${sheet.width * 1000},"
+    out.push("\"height\":${sheet.height * 1000},\"frame\":$frame,\"runs\":[")
+    for j: u64 in 0..p.runs.len() {
+        if j != 0 { out.push(",") }
+        out.push(map_run(book, i, p.runs[j]))
+    }
+    out.push("],\"boxes\":[")
+    for j: u64 in 0..p.boxes.len() {
+        let b = p.boxes[j]
+        if j != 0 { out.push(",") }
+        let rect = map_rect(left + b.x - sheet.margin, b.y, b.width, b.height)
+        out.push("{\"source\":${b.source},\"rect\":$rect}")
+    }
+    out.push("],\"links\":[")
+    for j: u64 in 0..p.links.len() {
+        let hit = p.links[j]
+        let target = link_target(book, hit)
+        if j != 0 { out.push(",") }
+        let rect = map_rect(left + hit.left, hit.top, hit.width, hit.height)
+        out.push("{\"source\":${hit.source},\"rect\":$rect,\"target\":${target.page + 1},\"top\":${target.top * 1000}}")
+    }
+    out.push("],\"fields\":[")
+    for j: u64 in 0..p.widgets.len() {
+        let w = p.widgets[j]
+        if j != 0 { out.push(",") }
+        let rect = map_rect(left + w.left, w.top, w.width, w.height)
+        out.push("{\"source\":${w.source},\"name\":${json_string(w.name)},\"rect\":$rect}")
+    }
+    out.push("],\"headings\":[")
+    let comma = false
+    for a in book.anchors {
+        if a.page != i { continue }
+        if comma { out.push(",") }
+        out.push("{\"label\":${json_string(a.label)},\"title\":${json_string(a.title)},\"top\":${a.top * 1000}}")
+        comma = true
+    }
+    out.push("]}")
+    out
+}

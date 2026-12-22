@@ -27,7 +27,7 @@ fn plan(book: Book) -> str requires book.problem == "" {
     let next: u64 = 0
     for i: u64 in 0..pages {
         let front = i < book.front.len()
-        let p = if front { book.front[i] } else { book.pages[i - book.front.len()] }
+        let p = section_page(book, i)
         let side = if i % 2 == 0 { "recto" } else { "verso" }
         out.push("\n${i + 1} $side ${page_role(front, p)}")
         if p.blank { continue }
