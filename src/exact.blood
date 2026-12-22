@@ -1,0 +1,54 @@
+namespace galley
+
+struct Layer {
+    choices: Vec<Choice> = []
+}
+
+struct Fits {
+    problem: str = "",
+    layers: Vec<Layer> = []
+}
+
+fn fit_layers(m: Measure, maximum: u64) -> Fits {
+    if m.problem != "" { return Fits { problem: m.problem.clone() } }
+    let n = m.parts.len()
+    if maximum > 64 || n > 1024 {
+        return Fits { problem: "copyfitting supports up to 64 rows and 1024 word fragments" }
+    }
+    let result = Fits {}
+    let initial = Layer {}
+    for i: u64 in 0..n { initial.choices.push(Choice {}) }
+    initial.choices.push(Choice { valid: true })
+    result.layers.push(initial)
+    for count: u64 in 1..maximum + 1 {
+        if count > n { break }
+        let current = Layer {}
+        let found = false
+        for i: u64 in 0..n + 1 {
+            let at = if i + count <= n { choose_break(m, i, result.layers[count - 1].choices) }
+                else { Choice {} }
+            if at.valid { found = true }
+            current.choices.push(at)
+        }
+        if !found { break }
+        result.layers.push(current)
+    }
+    result
+}
+
+fn fitted_lines(m: Measure, fits: Fits, count: u64) -> Lines {
+    if fits.problem != "" { return Lines { problem: fits.problem.clone() } }
+    if count == 0 || count >= fits.layers.len() || !fits.layers[count].choices[0].valid {
+        return Lines { problem: "cannot fit exactly $count lines" }
+    }
+    let lines = Lines {}
+    let at: u64 = 0
+    let remaining = count
+    while remaining > 0 {
+        let end = fits.layers[remaining].choices[at].next
+        emit_row(mut lines, m.parts, at, end)
+        remaining -= 1
+        at = end
+    }
+    lines
+}

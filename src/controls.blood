@@ -1,6 +1,7 @@
 namespace galley
 
 copy struct Controls {
+    count: u64 = 0,
     balance: bool = false,
     first: u64 = 0,
     keep: u64 = 0,
@@ -15,7 +16,7 @@ copy struct Controls {
 
 fn control_line(text: str) -> bool {
     let key = text.split(" ")[0]
-    key == "@balance" || key == "@keep" || key == "@align" || key == "@inset" || key == "@indent" || key == "@hang"
+    key == "@lines" || key == "@balance" || key == "@keep" || key == "@align" || key == "@inset" || key == "@indent" || key == "@hang"
 }
 
 fn read_control(mut rules: Controls, b: Block, sheet: Paper) -> bool {
@@ -30,6 +31,10 @@ fn read_control(mut rules: Controls, b: Block, sheet: Paper) -> bool {
         return true
     }
     let parts = b.text.split(" ")
+    if parts[0] == "@lines" && parts.len() == 2 && rules.count == 0 {
+        rules.count = count_value(parts[1])
+        return rules.count > 0 && rules.count <= 64
+    }
     if parts[0] == "@align" && parts.len() == 2 && rules.align is Align.Default {
         rules.align = alignment(parts[1])
         return !(rules.align is Align.Default)
