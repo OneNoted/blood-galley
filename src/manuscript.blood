@@ -6,6 +6,7 @@ copy enum Kind {
 }
 
 struct Block {
+    matches: Vec<Match> = [],
     value: str = "",
     controls: Controls = Controls {},
     kind: Kind, line: u64, text: str, label: str = "",
@@ -15,6 +16,7 @@ struct Block {
 }
 
 struct Manuscript {
+    terms: Vec<Term> = [],
     referenced: bool = false,
     targets: Map<str,u64> = Map.new(),
     notes: Vec<Note> = [],
@@ -73,6 +75,16 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         if !p.embedded && !printable(text) {
             doc.problem = "line $number: expected printable ASCII"
             return doc
+        }
+        if text == "@term" || text.starts_with("@term ") {
+            if text == "@term" || label != "" || doc.blocks.len() > 0 || pending != "" {
+                doc.problem = "line $number: invalid or misplaced @term"
+                return doc
+            }
+            let pair = text.split_once(" ") ?? return doc
+            declare_term(mut doc, pair.after, number)
+            if doc.problem != "" { return doc }
+            continue
         }
         let kind = Kind.Paragraph
         if text == "---" { kind = Kind.Break }
@@ -162,5 +174,6 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     if doc.problem == "" && controlled { apply_controls(mut doc) }
     if doc.problem == "" { bind_notes(mut doc) }
     if doc.problem == "" { bind_references(mut doc) }
+    if doc.problem == "" && doc.terms.len() > 0 { bind_terms(mut doc) }
     doc
 }

@@ -1,0 +1,59 @@
+namespace galley
+
+test "term matching folds ASCII case and trims outer punctuation" {
+    assert term_key("Harbour,   ROAD.") == "harbour road"
+    assert term_word("(South-East)") == "south-east"
+    assert term_word("ship's") == "ship's"
+    assert term_word("\"Morning!\"") == "morning"
+    assert term_word("C++") == "c++"
+    assert term_word("Räka") == "räka"
+}
+
+test "subjects reject duplicates and unsearchable or late declarations" {
+    let bad = ["@term", "@term | rest", "@term a |", "@term a || b", "@term ?!", "@term One | ONE", "Late\n@term a"]
+    for s in bad { assert parse("$s\nBody").problem != "" }
+    let doc = parse("@term Cox\n@term Way\n@term cox\nBody")
+    assert doc.problem == "line 3: duplicate term cox from line 1"
+}
+
+test "overlapping phrases count once per subject and starting word" {
+    let src = "@term Lion | sea lion\n@term Sea | sea lion\n@term Sea lion\nSea lion sealion"
+    let doc = parse(src)
+    assert doc.problem == "" && doc.terms.len() == 3
+    assert doc.terms[0].name == "Lion" && doc.terms[1].name == "Sea"
+    let hits = doc.blocks[0].matches
+    assert hits.len() == 4
+    assert hits[0].subject == 2 && hits[0].word == 0
+    assert hits[1].subject == 1 && hits[1].word == 0
+    assert hits[2].subject == 0 && hits[3].subject == 0
+    assert hits[2].word == 0 && hits[3].word == 1
+}
+
+test "aliases span joined lines but never jump across paragraphs" {
+    let b = layout(parse("@term Rail | railway line\nThe\nRailway\nline turns.\n\nRailway\n\nline"))
+    assert b.subjects[0].count == 1
+    assert b.subjects[0].locations[0].source == 3
+}
+
+test "subject locations count note suffixes and skip page references" {
+    let src = "@term 1\n@term Port\n@label start\n## Port\nPort[^n]. Page [[start]].\n@note n Port."
+    let b = layout(parse(src))
+    assert b.problem == ""
+    assert b.subjects[0].count == 0 && b.subjects[1].count == 2
+}
+
+test "physical subject locations include a cover and facing-page blanks" {
+    let src = "@paper a5\n@style book\n@cover The Bay\n@term Tide | tides\n@term Foam\n@contents\n@chapter Tides\nTide and tide.\n---\nTides"
+    let b = layout(parse(src))
+    assert b.problem == ""
+    let report = subject_report(b)
+    assert report.contains("\"name\":\"Foam\",\"line\":5,\"count\":0,\"pages\":[]")
+    assert report.contains("\"page\":5,\"top\":132,\"source\":7,\"count\":3")
+    assert report.contains("\"page\":6,\"top\":60,\"source\":10,\"count\":1")
+}
+
+test "discretionary splitting records only the start of the word" {
+    let b = layout(parse("@paper a5\n@term houseboat\n@hyphen house-boat\n@inset 144 144\nhouseboat houseboat"))
+    assert b.problem == "" && b.pages[0].runs.len() == 4
+    assert b.subjects[0].count == 2 && b.subjects[0].locations[0].top == 60
+}

@@ -1,0 +1,125 @@
+namespace galley
+
+struct Term {
+    name: str,
+    key: str,
+    line: u64,
+    variants: Vec<str> = []
+}
+
+struct Variant {
+    subject: u64,
+    words: Vec<str>,
+    next: u64
+}
+
+struct Vocabulary {
+    starts: Map<str,u64> = Map.new(),
+    variants: Vec<Variant> = []
+}
+
+copy struct Match { subject: u64, word: u64, line: u64 }
+
+fn term_word(word: str) -> str {
+    let out: str = ""
+    let pending: str = ""
+    for c in word.chars() {
+        let n = c.to_u64()
+        let letter = std.text.from_scalar(c)
+        if ".,:;!?()[]{}\"'".contains(letter) {
+            if out != "" { pending.push(letter) }
+            continue
+        }
+        if pending != "" { out.push(pending); pending = "" }
+        if n >= 65 && n <= 90 { out.push(std.text.from_scalar((n + 32).to_u32())) }
+        else { out.push(letter) }
+    }
+    out
+}
+
+fn term_key(phrase: str) -> str {
+    let key: str = ""
+    for word in phrase.split_whitespace() {
+        let normalized = term_word(word)
+        if normalized == "" { return "" }
+        if key != "" { key.push(" ") }
+        key.push(normalized)
+    }
+    key
+}
+
+fn declare_term(mut doc: Manuscript, body: str, line: u64) {
+    let parts = body.split("|")
+    let name = parts[0].trim()
+    let term = Term { line: line, name: name.clone(), key: term_key(name) }
+    let seen: Map<str,bool> = Map.new()
+    for part in parts {
+        let key = term_key(part)
+        if key == "" { doc.problem = "line $line: expected a term or alias"; return }
+        if seen.contains_key(key) { doc.problem = "line $line: repeated spelling $key"; return }
+        term.variants.push(key.clone())
+        seen.insert(key.clone(), true)
+    }
+    let at = doc.terms.len()
+    doc.terms.push(term.clone())
+    while at > 0 && label_before(term.key, doc.terms[at - 1].key) {
+        doc.terms[at] = doc.terms[at - 1].clone()
+        at -= 1
+    }
+    if at > 0 && doc.terms[at - 1].key == term.key {
+        doc.problem = "line $line: duplicate term $name from line ${doc.terms[at - 1].line}"
+        return
+    }
+    doc.terms[at] = term
+}
+
+fn vocabulary(terms: Vec<Term>) -> Vocabulary {
+    let v = Vocabulary {}
+    for i: u64 in 0..terms.len() {
+        for phrase in terms[i].variants {
+            let words = phrase.split_whitespace()
+            let key = words[0]
+            let previous = v.starts.get(key) ?? 0u64
+            v.variants.push(Variant { subject: i, words: words, next: previous })
+            v.starts.insert(key.clone(), v.variants.len())
+        }
+    }
+    v
+}
+
+fn matches(words: Vec<str>, i: u64, phrase: Vec<str>) -> bool {
+    if i + phrase.len() > words.len() { return false }
+    for j: u64 in 1..phrase.len() {
+        if words[i + j] != phrase[j] { return false }
+    }
+    true
+}
+
+fn match_terms(mut b: Block, v: Vocabulary) {
+    let words = b.text.split_whitespace()
+    for call in b.calls { words[call.word] = "${call.prefix}${call.suffix}" }
+    for link in b.refs { words[link.word] = "" }
+    for j: u64 in 0..words.len() { words[j] = term_word(words[j]) }
+    for i: u64 in 0..words.len() {
+        let id = v.starts.get(words[i]) ?? continue
+        let last = v.variants.len()
+        while id != 0 {
+            let variant = v.variants[id - 1]
+            if variant.subject != last && matches(words, i, variant.words) {
+                last = variant.subject
+                b.matches.push(Match { subject: last, word: i, line: source_line(b, i) })
+            }
+            id = variant.next
+        }
+    }
+}
+
+fn bind_terms(mut doc: Manuscript) {
+    let v = vocabulary(doc.terms)
+    for i: u64 in 0..doc.blocks.len() {
+        let k = doc.blocks[i].kind
+        if prose(k) || k is Kind.Section || k is Kind.Chapter {
+            match_terms(mut doc.blocks[i], v)
+        }
+    }
+}

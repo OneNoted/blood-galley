@@ -25,6 +25,7 @@ struct Page {
 }
 
 struct Book {
+    subjects: Vec<Subject> = [],
     notes: Vec<NoteEntry> = [],
     passes: u64 = 1,
     sheet: Paper = Paper {},
@@ -48,6 +49,7 @@ fn paginate(doc: Manuscript) -> Book {
     let sheet = paper(doc.meta.paper)
     let book = Book { sheet: sheet, meta: doc.meta.clone(), profile: doc.profile.clone() }
     if doc.problem != "" { book.problem = doc.problem.clone(); return book }
+    for term in doc.terms { book.subjects.push(Subject { name: term.name.clone(), line: term.line }) }
     measure_notes(mut book, doc)
     if book.problem != "" { return book }
     let y = sheet.top
@@ -117,6 +119,7 @@ fn paginate(doc: Manuscript) -> Book {
             if y + gap + needed > body_bottom(book, y) { y = sheet.top }
             else { y += gap }
         }
+        let cursor: u64 = 0
         let at: u64 = 0
         while at < lines.rows.len() {
             let count = fragment_rows(book, lines, at, y, style.leading)
@@ -153,6 +156,7 @@ fn paginate(doc: Manuscript) -> Book {
                     kind: kind, text: lines.rows[j].clone()
                 }
                 trace_words(mut run, block, lines.starts[j])
+                register_line(mut book, block, run, lines.starts[j], mut cursor)
                 if block.refs.len() > 0 || block.calls.len() > 0 {
                     reference_hits(mut book.pages[page], doc.profile, sheet, block, run, lines.starts[j])
                 }
