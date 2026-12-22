@@ -50,8 +50,12 @@ fn hits(mut page: Page, p: Profile, run: Run, first: u64, words: Vec<str>,
 }
 
 fn annotations(book: Book, page: u64) -> str {
+    page_annotations(book, page, "")
+}
+
+fn page_annotations(book: Book, page: u64, fields: str) -> str {
     let p = if page < book.front.len() { book.front[page] } else { book.pages[page - book.front.len()] }
-    if p.links.len() == 0 { return "" }
+    if p.links.len() == 0 && fields == "" { return "" }
     let out = "/Annots ["
     for link in p.links {
         let left = left_edge(book, page) + link.left
@@ -63,6 +67,6 @@ fn annotations(book: Book, page: u64) -> str {
             else { "/BS << /S /U /W 0.6 >> /C [0.09 0.37 0.40]" }
         out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] $border /Contents $description /Dest $dest >> ")
     }
-    out.push("]")
+    out.push("$fields]")
     out
 }

@@ -39,10 +39,11 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     let kids: str = ""
     for i: u64 in 0..pages.len() { kids.push("${page_id(i)} 0 R ") }
     let outline = if media.navigation && book.anchors.len() > 0 { " /Outlines ${page_id(pages.len())} 0 R" } else { "" }
+    let forms = if media.navigation { form_refs(book) } else { FormRefs {} }
     let names = if media.navigation { named_destinations(book) } else { "" }
     let lang = if book.meta.language != "" { " /Lang ${literal(book.meta.language)}" } else { "" }
     let objects: Vec<str> = [
-        "<< /Type /Catalog /Pages 2 0 R$outline$lang$names >>",
+        "<< /Type /Catalog /Pages 2 0 R$outline$lang$names${forms.catalog} >>",
         "<< /Type /Pages /Count ${pages.len()} /Kids [$kids] >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"
@@ -51,11 +52,12 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
         let stream = pages[i]
         let heading: u64 = if book.profile.embedded { 3 } else { 4 }
         let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R >> >>"
-        let links = if media.navigation { annotations(book, i) } else { "" }
+        let links = if media.navigation { page_annotations(book, i, forms.pages[i]) } else { "" }
         objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${media.width} ${media.height}] ${trim_box(media)}$links /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
         objects.push("<< /Length ${stream.len} >>\nstream\n$stream\nendstream")
     }
     if media.navigation { add_outline(mut objects, book.anchors, book.sheet) }
+    for entry in forms.objects { objects.push(entry.clone()) }
     if book.profile.embedded { add_font(mut objects, font) }
     objects.push(info_dictionary(book.meta))
     serialize(objects)
