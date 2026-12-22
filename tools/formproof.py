@@ -1,4 +1,5 @@
 import json
+from layerproof import layerproof
 
 
 def filled_copy(folder, pdf, tree, run):
@@ -55,6 +56,7 @@ def fieldproof(folder, font, run, inspect, raster, region):
         assert data["/Rect"] == entry["rect"] and data["/F"] == 4
         boxes[entry["name"]] = entry["rect"]
     original = raster(pdf, folder / "workbook")
+    layerproof(folder, source, params, run, inspect, raster, pdf, original)
     filled = filled_copy(folder, pdf, tree, run)
     assert inspect(filled) == 12
     text = run("pdftotext", "-f", "11", "-l", "11", filled, "-")
