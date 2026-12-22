@@ -19,8 +19,8 @@ fn padded(at: u64) -> str {
     out
 }
 
-fn serialize(objects: Vec<str>) -> str {
-    let out = "%PDF-1.4\n"
+fn serialize(objects: Vec<str>, layered: bool) -> str {
+    let out = if layered { "%PDF-1.5\n" } else { "%PDF-1.4\n" }
     let refs = "0000000000 65535 f \n"
     for i: u64 in 0..objects.len() {
         refs.push("${padded(out.len)} 00000 n \n")
@@ -33,18 +33,19 @@ fn serialize(objects: Vec<str>) -> str {
     out
 }
 
-copy struct Media { width: u64, height: u64, inset: u64 = 0, navigation: bool = true }
+copy struct Media { width: u64, height: u64, inset: u64 = 0, navigation: bool = true, proof: bool = false }
 
 fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     let kids: str = ""
     for i: u64 in 0..pages.len() { kids.push("${page_id(i)} 0 R ") }
     let outline = if media.navigation && book.anchors.len() > 0 { " /Outlines ${page_id(pages.len())} 0 R" } else { "" }
     let forms = if media.navigation { form_refs(book) } else { FormRefs {} }
+    let layers = if media.proof { proof_layers(after_outline(book) + forms.objects.len()) } else { Layers {} }
     let names = if media.navigation { named_destinations(book) } else { "" }
     let lang = if book.meta.language != "" { " /Lang ${literal(book.meta.language)}" } else { "" }
     let response = if !media.navigation && has_response_text(book) { " /Entry ${input_font()}" } else { "" }
     let objects: Vec<str> = [
-        "<< /Type /Catalog /Pages 2 0 R$outline$lang$names${forms.catalog} >>",
+        "<< /Type /Catalog /Pages 2 0 R$outline$lang$names${forms.catalog}${layers.catalog} >>",
         "<< /Type /Pages /Count ${pages.len()} /Kids [$kids] >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"
@@ -52,14 +53,15 @@ fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     for i: u64 in 0..pages.len() {
         let stream = pages[i]
         let heading: u64 = if book.profile.embedded { 3 } else { 4 }
-        let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R$response >> >>"
+        let resources = "<< /Font << /Body 3 0 R /Head $heading 0 R$response${layers.face} >>${layers.resources} >>"
         let links = if media.navigation { page_annotations(book, i, forms.pages[i]) } else { "" }
         objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${media.width} ${media.height}] ${trim_box(media)}$links /Resources $resources /Contents ${page_id(i) + 1} 0 R >>")
         objects.push("<< /Length ${stream.len} >>\nstream\n$stream\nendstream")
     }
     if media.navigation { add_outline(mut objects, book.anchors, book.sheet) }
     for entry in forms.objects { objects.push(entry.clone()) }
+    for group in layers.objects { objects.push(group.clone()) }
     if book.profile.embedded { add_font(mut objects, font) }
     objects.push(info_dictionary(book.meta))
-    serialize(objects)
+    serialize(objects, media.proof)
 }

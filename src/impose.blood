@@ -1,7 +1,10 @@
 namespace galley
 
 fn points_from_microns(microns: u64) -> str {
-    let mills = (microns * 72000 + 12700) / 25400
+    decimal_points((microns * 72000 + 12700) / 25400)
+}
+
+fn decimal_points(mills: u64) -> str {
     let tail = mills % 1000
     "${mills / 1000}.${tail / 100}${tail / 10 % 10}${tail % 10}"
 }

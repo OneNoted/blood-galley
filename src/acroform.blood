@@ -30,10 +30,15 @@ fn widget_object(book: Book, i: u64, widget: Widget, root: u64, normal: u64) -> 
     out
 }
 
-fn form_refs(book: Book) -> FormRefs {
-    let result = FormRefs {}
+fn after_outline(book: Book) -> u64 {
     let root = page_id(page_count(book))
     if book.anchors.len() > 0 { root += 1 + book.anchors.len() }
+    root
+}
+
+fn form_refs(book: Book) -> FormRefs {
+    let result = FormRefs {}
+    let root = after_outline(book)
     let ids: str = ""
     for i: u64 in 0..page_count(book) {
         let local: str = ""

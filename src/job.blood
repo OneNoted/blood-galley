@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Refs, Fields, Map, Preflight, Fold, Impose, Extract, Invalid }
+copy enum Action { Check, Build, Plan, Refs, Fields, Map, Proof, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
     json: bool = false,
     strict: bool = false,
@@ -20,6 +20,10 @@ fn publication(args: Vec<str>) -> Job {
     let path = args[1]
     if cmd == "check" && n == 2 { return Job { action: Action.Check, source: path.clone() } }
     if cmd == "build" && n == 3 { return Job { action: Action.Build, source: path.clone(), output: args[2].clone() } }
+    if cmd == "proof" && (n == 3 || n == 4) {
+        let font = if n == 4 { args[3].clone() } else { "" }
+        return Job { action: Action.Proof, source: path.clone(), output: args[2].clone(), font: font }
+    }
     if cmd == "embed" && n == 4 {
         return Job { action: Action.Build, source: args[2].clone(), font: path.clone(), output: args[3].clone() }
     }
@@ -65,7 +69,7 @@ fn publication(args: Vec<str>) -> Job {
 }
 
 fn writes_pdf(job: Job) -> bool {
-    job.action is Action.Build || job.action is Action.Impose || job.action is Action.Extract
+    job.action is Action.Proof || job.action is Action.Build || job.action is Action.Impose || job.action is Action.Extract
 }
 
 fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
@@ -77,8 +81,13 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         return 2u8
     }
     if writes_pdf(job) || job.action is Action.Check || job.action is Action.Fields || job.action is Action.Map {
-        let report = structural_proof(book)
+        let report = if job.action is Action.Proof { preflight(book) } else { structural_proof(book) }
         if report.errors > 0 { std.sys.Stdio.eprintln(summary(report)); return 2u8 }
+        if job.action is Action.Proof {
+            write_pdf(job.output, proof_pdf(book, font, report))?
+            std.sys.Stdio.println(summary(report))
+            return 0u8
+        }
     }
     if job.action is Action.Map {
         for i: u64 in 0..page_count(book) { std.sys.Stdio.println(map_page(book, i)) }

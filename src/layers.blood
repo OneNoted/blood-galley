@@ -1,0 +1,40 @@
+namespace galley
+
+struct Layers {
+    catalog: str = "",
+    resources: str = "",
+    face: str = "",
+    objects: Vec<str> = []
+}
+
+fn proof_layers(start: u64) -> Layers {
+    let a = "$start 0 R"
+    let b = "${start + 1} 0 R"
+    let c = "${start + 2} 0 R"
+    let refs = "[$a $b $c]"
+    let config = "<< /Name (Proof) /BaseState /ON /Order $refs >>"
+    Layers {
+        catalog: " /PageMode /UseOC /OCProperties << /OCGs $refs /D $config >>",
+        resources: " /Properties << /Grid $a /Copy $b /Targets $c >>",
+        face: " /Proof << /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+        objects: [
+            "<< /Type /OCG /Name (Frame and baselines) >>",
+            "<< /Type /OCG /Name (Manuscript lines and warnings) >>",
+            "<< /Type /OCG /Name (Links and fields) >>"
+        ]
+    }
+}
+
+fn proof_pdf(book: Book, font: Embedded, report: Report) -> str requires book.problem == "" {
+    let media = Media { width: book.sheet.width, height: book.sheet.height, proof: true }
+    let streams = page_streams(book, false)
+    for i: u64 in 0..streams.len() {
+        let p = section_page(book, i)
+        let ink = "q\n${streams[i]}Q\n"
+        ink.push(frame_guides(book, i, p))
+        ink.push(copy_guides(book, i, p, report))
+        ink.push(target_guides(book, i, p))
+        streams[i] = ink
+    }
+    pdf(streams, book, font, media)
+}
