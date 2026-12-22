@@ -1,0 +1,166 @@
+@paper a5
+@style book
+@notes foot
+@language en
+@subject A field workbook for listening to birds
+@tie page
+@tie Station
+@tie June
+@value route Reed Walk
+@value minutes 5
+@value interrupted no
+@cover The Dawn Count
+@contents Field guide
+
+@label route
+@chapter Choose a route
+
+Before the first bus, the canal sounds twice as wide as it looks. A blackbird sings from the shed roof. Another answers from the willows. Can you hear both at once?
+
+This workbook turns a morning walk into a repeatable listening exercise. The route and numbers are a worked example. Choose three places of your own and use the cards on pages [[visit]] and [[card]] to keep a record.
+
+@label stations
+## Set three stations
+
+@hang 19
+A. The gate. Stand beside the low brick post facing the canal. The first count begins here.
+
+@hang 19
+B. The bend. Stop opposite the white shed where the towpath turns east towards the railway.
+
+@hang 19
+C. The reed bed. Face the gap between the last two willows at the water's edge.
+
+---
+@label timing
+## Give each stop five minutes
+
+Keep the same order each week. We reach the gate at six and allow ten minutes between counts.
+
+@keep next
+@align center
+Reed Walk timetable
+| Station | Start | Finish |
+| A / Gate | 06.00 | 06.05 |
+| B / Bend | 06.15 | 06.20 |
+| C / Reeds | 06.30 | 06.35 |
+
+Write down the actual start time. Listen for five minutes. Leave a blank if you skip a stop and explain the gap in the notes. Zero means you listened for the full five minutes and heard no birds.
+
+> An empty box and a zero tell different stories.
+
+If a train drowns out the birds, finish the interval and mark it as interrupted.[^train]
+
+@label voices
+@chapter Separate the voices
+
+A blackbird can give a hundred phrases and still count as one voice. Wait until two sing at once before adding a second.
+
+@label tally
+## Keep the highest number
+
+Keep the peak for each kind of bird. If two robins sing at once, enter two. If one falls silent, leave the two in place.
+
+@keep next
+A few moments from the gate on June 6
+| Minute | Sound | Keep |
+| 1 | One robin | 1 |
+| 2 | Two robins overlap | 2 |
+| 4 | One robin again | 2 |
+
+Add the peaks after five minutes. The full record appears on page [[gate]].
+
+---
+@label gate
+## Close the gate record
+
+The two robins, one blackbird and one unfamiliar call give a station total of four. Give an unfamiliar voice a short description that you can recognise again.[^unknown]
+
+| Entry | Peak voices |
+| Robin | 2 |
+| Blackbird | 1 |
+| Three falling whistles | 1 |
+| Station total | 4 |
+
+Carry the total to the visit card on page [[visit]]. Keep the detailed notes with the station card.
+
+@keep
+@indent 16
+A bird can follow the path. The blackbird at the gate might also be the one you hear at the bend. Record it again if you hear it there. Adding the three station counts tells you what you heard on the walk. It cannot tell you how many individual birds live beside the canal.
+
+@label compare
+@chapter Compare mornings
+
+Read across each row to follow a June morning from the gate to the reeds.
+
+@label weekly
+## Four visits in June
+
+| Day | Gate | Bend | Reeds | Sum |
+| 6 | 4 | 3 | 7 | 14 |
+| 13 | 6 | 4 | 9 | 19 |
+| 20 | 5 | 4 | 6 | 15 |
+| 27 | 7 | 5 | 8 | 20 |
+
+Check the first entry against page [[gate]], then add each row.
+
+Twelve intervals at five minutes each give one hour of listening.[^effort] The station totals add to 68.
+
+---
+@label plot
+## Draw the comparison
+
+@keep next
+@align center
+Sum of station counts by visit
+@bar 14 June 6
+@bar 19 June 13
+@bar 15 June 20
+@bar 20 June 27
+
+The longest bar belongs to June 27. The highest count at a single stop came on a different day. On page [[weekly]], find the morning when nine voices carried across the reed bed.
+
+@keep
+@indent 16
+At the gate the count went from four to seven. On the last morning a pair of swifts crossed the water twice. We heard them together on both passes. Two of the seven came from that pair.
+
+Try a second comparison using only the bend. Write down what changed and what stayed the same.
+
+@rule 3
+
+@label visit
+@chapter Visit card
+
+Use one copy per walk and three station cards from page [[card]]. See page [[timing]] for the timetable.
+
+@field route Route
+@field date Date and observer
+
+@field gate Gate total
+@field bend Bend total
+@field reeds Reeds total
+@field sum Sum of the three station counts
+@check complete All three intervals are complete.
+
+---
+@label card
+## Station card
+
+Use a new card at each stop. Describe the place in enough detail for a second observer to find it. See page [[stations]].
+
+@field station Station and landmark
+@field time Date and actual start time
+@field minutes Minutes spent listening
+@field voices Voices and peak counts
+@field total Station total
+@check interrupted An interruption affected this count.
+@field detail Describe the interruption or an unfamiliar voice
+
+@keep next
+@align center
+Room for a sketch or extra tally marks
+@rule 2
+
+@note train Wind and traffic can also mask calls. A tick on the card can help explain a low count.
+@note unknown Keep the description until you can name the bird. If you recognise the same call later, amend the label without adding an extra voice.
+@note effort Walking time is excluded. Four visits of 35 minutes each took two hours and twenty minutes altogether.
