@@ -262,7 +262,32 @@ def bookproof(folder, font=None):
     print(f"Verified every word, chapter destinations and blank versos over {pages} pages")
 
 
+def preflightproof(folder):
+    cmd = ["transfusion", "run", "--", "preflight"]
+    for name in ("auction", "census", "estuary", "keeper", "lantern", "pressroom"):
+        source = f"examples/{name}.gal"
+        report = json.loads(run(*cmd, source, "--strict", "--json"))
+        assert report["pages"] > 0 and report["runs"] > 0 and report["issues"] == []
+    warning = folder / "warning.gal"
+    warning.write_text("# Report\n---\n## Stranded")
+    ordinary = json.loads(run(*cmd, warning, "--json"))
+    strict = json.loads(run(*cmd, warning, "--json", "--strict", expected=4))
+    assert ordinary == strict and ordinary["warnings"] == 1 and ordinary["errors"] == 0
+    issue = strict["issues"][0]
+    assert issue["code"] == "stranded" and issue["page"] == 2 and issue["line"] == 3
+    invalid = folder / "invalid.gal"
+    token = 'W"\\' * 70
+    invalid.write_text("# Text\n" + token)
+    failure = json.loads(run(*cmd, invalid, "--json", expected=2))
+    error = failure["issues"][0]
+    assert failure["errors"] == 1 and error["line"] == 2 and token in error["message"]
+    badfont = json.loads(run(*cmd, warning, invalid, "--json", expected=2))
+    assert badfont["issues"][0]["code"] == "font"
+    print("Validated clean example manuscripts, warning gates and structured diagnostics")
+
+
 def proof(folder):
+    preflightproof(folder)
     paragraphs(folder, build, boxes)
     bookproof(folder)
     marked_sheets(folder)
