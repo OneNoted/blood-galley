@@ -1,0 +1,40 @@
+namespace galley
+
+test "strict review distinguishes warnings and structural errors" {
+    let b = layout(parse("## Alone"))
+    let report = preflight(b)
+    assert proof_status(report, true) == 4u8
+    assert proof_status(report, false) == 0u8
+    assert proof_status(preflight(layout(parse(""))), true) == 2u8
+    assert summary(report).contains("warning stranded page=1 line=1")
+    assert structural_proof(b).issues.len() == 0
+}
+
+test "editorial checks identify very short tails and isolated continuations" {
+    let src = "@paper a5\n"
+    for i: u64 in 0..27 { src.push("1234567890123456789012345678901234567890123456789012 ") }
+    src.push("\nLast.")
+    let report = summary(preflight(layout(parse(src))))
+    assert report.contains("warning short-page page=2 line=2")
+    assert report.contains("warning short-end page=2 line=3")
+}
+
+test "warn once per repeated shortened title" {
+    let source = "@paper a5\n# "
+    for i: u64 in 0..20 { source.push("West ") }
+    source.push("\n---\nPage\n---\nEnd")
+    let report = preflight(layout(parse(source)))
+    assert report.issues.len() == 1 && report.issues[0].code == "running-head"
+}
+
+test "report hyphen ladders and excessively ragged justified lines" {
+    let src = "@paper a5\n@hyphen nnnn-nnnn-nnnn-nnnn\n@inset 144 144\nnnnnnnnnnnnnnnnn"
+    assert summary(preflight(layout(parse(src)))).contains("warning ladder")
+    let loose = "@style book\n@paper a5\n${test_rows(3)}"
+    assert summary(preflight(layout(parse(loose)))).contains("warning loose")
+}
+
+test "strict flag works with a font and repeated switches fail" {
+    assert publication(["preflight", "book", "--strict", "font"]).strict
+    assert publication(["preflight", "book", "--strict", "--strict"]).action is Action.Invalid
+}

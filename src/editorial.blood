@@ -1,0 +1,65 @@
+namespace galley
+
+fn review_line(mut report: Report, book: Book, i: u64, r: Run) {
+    if !prose(r.kind) || r.rows < 2 { return }
+    let width = width_of(book.profile, r.style, r.text)
+    let target = r.measure * 1000
+    if r.row + 1 == r.rows && !r.text.contains(" ") && width * 6 < target {
+        issue(mut report, "short-end", "one short word ends the paragraph", i + 1, r.source, false)
+    }
+    if r.justify && width * 8 < target * 7 {
+        let spaces = (r.text.split_whitespace().len() - 1) * width_of(book.profile, r.style, " ")
+        if too_loose(target - width, spaces) {
+            issue(mut report, "loose", "line left ragged to avoid wide spaces", i + 1, r.source, false)
+        }
+    }
+}
+
+fn review_page(mut report: Report, book: Book, i: u64, p: Page) {
+    if p.blank || p.cover || p.runs.len() == 0 { return }
+    let streak: u64 = 0
+    let body: u64 = 0
+    let last: u64 = 0
+    for j: u64 in 0..p.runs.len() {
+        let r = p.runs[j]
+        if r.note { continue }
+        review_line(mut report, book, i, r)
+        if r.row == 0 || !r.cut { streak = 0 }
+        if r.cut { streak += 1 }
+        if streak == 3 {
+            issue(mut report, "ladder", "three consecutive lines end in discretionary hyphens", i + 1, r.source, false)
+        }
+        body += 1
+        last = j
+    }
+    let end = p.runs[last]
+    if end.kind is Kind.Section || end.kind is Kind.Chapter {
+        issue(mut report, "stranded", "page ends with a heading", i + 1, end.source, false)
+    }
+    let first = p.runs[0]
+    if body <= 2 && first.row > 0 && prose(first.kind) && p.reserved == 0 {
+        issue(mut report, "short-page", "only a paragraph continuation occupies this page", i + 1, first.source, false)
+    }
+}
+
+fn preflight(book: Book) -> Report {
+    let report = structural_proof(book)
+    if report.errors != 0 { return report }
+    let labels = running_labels(book)
+    let seen: Map<str,bool> = Map.new()
+    for i: u64 in 0..labels.len() {
+        let text = labels[i]
+        if text != "" && !seen.contains_key(text) && running_head(book, text) != text {
+            issue(mut report, "running-head", "running title shortened at a word boundary", i + 1, 0, false)
+            seen.insert(text.clone(), true)
+        }
+    }
+    for i: u64 in 0..book.pages.len() { review_page(mut report, book, i + book.front.len(), book.pages[i]) }
+    report
+}
+
+fn proof_status(report: Report, strict: bool) -> u8 {
+    if report.errors > 0 { return 2u8 }
+    if strict && report.issues.len() > 0 { return 4u8 }
+    0u8
+}

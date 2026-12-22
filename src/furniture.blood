@@ -60,3 +60,23 @@ fn foot(book: Book, i: u64) -> str {
     out.push(paint_using(book.sheet, book.profile, text, "Head", 9, x, book.sheet.bottom + 32))
     out
 }
+
+fn running_labels(book: Book) -> Vec<str> {
+    let labels: Vec<str> = []
+    let title: str = ""
+    let chapter: str = ""
+    let facing = book.meta.style == "book"
+    for i: u64 in 0..page_count(book) {
+        let p = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
+        if p.chapter != "" { chapter = p.chapter.clone() }
+        if p.cover || p.blank || (facing && p.chapter != "") { labels.push("") }
+        else if facing && i % 2 == 0 && chapter != "" { labels.push(chapter.clone()) }
+        else { labels.push(title.clone()) }
+        if title == "" {
+            for r in p.runs {
+                if r.kind is Kind.Title { title = book.meta.title.clone(); break }
+            }
+        }
+    }
+    labels
+}

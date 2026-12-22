@@ -16,21 +16,17 @@ fn render_using(book: Book, font: Embedded) -> str requires book.problem == "" {
 fn page_streams(book: Book) -> Vec<str> requires book.problem == "" {
     let sheet = book.sheet
     let pages: Vec<str> = []
-    let label: str = ""
-    let chapter: str = ""
+    let labels = running_labels(book)
     for i: u64 in 0..page_count(book) {
         let page = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
         if page.blank { pages.push(""); continue }
         let opener = page.chapter != ""
-        if opener { chapter = page.chapter.clone() }
-        let alternate = book.meta.style == "book" && i % 2 == 0 && chapter != ""
-        let stream = if page.cover { "" } else { head(book, i, opener, if alternate { chapter } else { label }) }
+        let stream = if page.cover { "" } else { head(book, i, opener, labels[i]) }
         for rect in page.boxes {
             stream.push("${rect.fill} rg ${rect.x} ${sheet.height - rect.y - rect.height} ${rect.width} ${rect.height} re f\n")
         }
         for j: u64 in 0..page.runs.len() {
             let r = page.runs[j]
-            if r.kind is Kind.Title && label == "" { label = book.meta.title.clone() }
             let face = if r.style.face is Face.Bold { "Head" } else { "Body" }
             if r.kind is Kind.Quote {
                 stream.push("0.81 0.29 0.14 rg ${sheet.margin} ${sheet.height - 5 - r.y} 3 23 re f\n")

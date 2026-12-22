@@ -2,6 +2,7 @@ namespace galley
 
 copy enum Action { Check, Build, Plan, Refs, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
+    strict: bool = false,
     action: Action = Action.Invalid,
     source: str = "",
     font: str = "",
@@ -21,8 +22,14 @@ fn publication(args: Vec<str>) -> Job {
     if cmd == "embed" && n == 4 {
         return Job { action: Action.Build, source: args[2].clone(), font: path.clone(), output: args[3].clone() }
     }
-    if cmd == "preflight" && n <= 3 {
-        return Job { action: Action.Preflight, source: path.clone(), font: if n == 3 { args[2].clone() } else { "" } }
+    if cmd == "preflight" {
+        let check = Job { action: Action.Preflight, source: path.clone() }
+        for i: u64 in 2..n {
+            if args[i] == "--strict" && !check.strict { check.strict = true }
+            else if !args[i].starts_with("--") && check.font == "" { check.font = args[i].clone() }
+            else { return Job {} }
+        }
+        return check
     }
     if (cmd == "plan" || cmd == "refs") && n <= 3 {
         let action = if cmd == "plan" { Action.Plan } else { Action.Refs }
@@ -63,15 +70,14 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
     if job.action is Action.Preflight {
         let report = preflight(book)
         std.sys.Stdio.println(summary(report))
-        if report.errors > 0 { return 2u8 }
-        return 0u8
+        return proof_status(report, job.strict)
     }
     if book.problem != "" {
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
         return 2u8
     }
     if writes_pdf(job) || job.action is Action.Check {
-        let report = preflight(book)
+        let report = structural_proof(book)
         if report.errors > 0 { std.sys.Stdio.eprintln(summary(report)); return 2u8 }
     }
     if job.action is Action.Refs { std.sys.Stdio.println(reference_report(book)); return 0u8 }
