@@ -1,7 +1,17 @@
 namespace galley
 
-struct Dictionary { active: bool = false, patterns: Map<str,str> = Map.new() }
-struct Piece { text: str, word: u64, width: u64, internal: bool }
+struct Dictionary {
+    active: bool = false,
+    patterns: Map<str,str> = Map.new(),
+    ties: Map<str,bool> = Map.new()
+}
+struct Piece { text: str, word: u64, width: u64, internal: bool, tied: bool = false }
+
+fn add_tie(mut dict: Dictionary, text: str) -> bool {
+    if text == "" || text.contains(" ") || dict.ties.contains_key(text) { return false }
+    dict.ties.insert(text.clone(), true)
+    true
+}
 
 fn add_pattern(mut dict: Dictionary, text: str) -> bool {
     let chunks = text.split("-")
@@ -41,9 +51,10 @@ fn pieces(p: Profile, style: Style, dict: Dictionary, words: Vec<str>) -> Vec<Pi
     let result: Vec<Piece> = []
     for i: u64 in 0..words.len() {
         let word = words[i]
-        let marked = pattern(dict, word)
+        let tied = i + 1 < words.len() && dict.ties.contains_key(word)
+        let marked = if tied { "" } else { pattern(dict, word) }
         if marked == "" {
-            result.push(Piece { text: word.clone(), word: i, width: width_of(p, style, word), internal: false })
+            result.push(Piece { text: word.clone(), word: i, width: width_of(p, style, word), internal: false, tied: tied })
             continue
         }
         let parts = marked.split("-")

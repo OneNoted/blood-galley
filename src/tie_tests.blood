@@ -1,0 +1,25 @@
+namespace galley
+
+test "tied words move together and retain their searchable gap" {
+    let source = "@paper a5\n@tie page\n@label here\n## Bay\n@inset 144 144\n11 page [[here]]"
+    let b = layout(parse(source))
+    let runs = b.pages[0].runs
+    assert b.problem == "" && runs[1].text == "11" && runs[2].text == "page 1"
+    assert b.pages[0].links[0].top == runs[2].y - 12
+    assert render(b).contains("(page 1) Tj")
+}
+
+test "chains can force an unbreakable phrase error" {
+    let source = "@paper a5\n@tie Dr.\n@tie A.\n@inset 144 144\nDr. A. Finch"
+    assert layout(parse(source)).problem.contains("tied words")
+    assert parse("@tie page\n@tie page\nText").problem != ""
+    assert parse("@tie two words\nText").problem != ""
+}
+
+test "a tie suppresses hyphenation in the prefix and has no effect at paragraph end" {
+    let dict = Dictionary {}
+    assert add_pattern(mut dict, "house-boat") && add_tie(mut dict, "houseboat")
+    assert compose_words(Profile {}, "houseboat 1", normal(), 32, 32, false, dict).problem != ""
+    let final = compose_words(Profile {}, "houseboat", normal(), 32, 32, false, dict)
+    assert final.rows.len() == 2 && final.cuts[0]
+}

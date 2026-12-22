@@ -63,6 +63,7 @@ fn compose_words(profile: Profile, text: str, style: Style, first: u64, points: 
             let adjust = justify && !final
             let limit = if adjust { width + spaces / 5 } else { width }
             if used > limit { break }
+            if parts[j].tied { continue }
             let cut = parts[j].internal
             let length = used + if cut { dash } else { 0 }
             if length > limit || cost[j + 1] == unreachable { continue }
@@ -77,6 +78,12 @@ fn compose_words(profile: Profile, text: str, style: Style, first: u64, points: 
         }
     }
     if cost[0] == unreachable {
+        for part in parts {
+            if part.tied {
+                lines.problem = "cannot fit paragraph with tied words after ${part.text}"
+                return lines
+            }
+        }
         lines.problem = "cannot fit words within paragraph indents"
         return lines
     }
