@@ -1,0 +1,190 @@
+@paper a5
+@style book
+@cover The Small Archive
+@language en
+@subject A workshop for cataloguing a box of family papers
+@notes end Notes on the examples
+@tie page
+@tie Box
+@tie Folder
+@index find Subject index
+@term Addresses | address
+@term Album
+@term Back | backs
+@term Box | boxes
+@term Caption | captions
+@term Card | cards
+@term Catalogue
+@term Codes | code
+@term Copy | copies
+@term Correspondence | letter | letters
+@term Date | dates
+@term Drawer
+@term Envelope | envelopes
+@term Family
+@term Folder | folders
+@term Handwriting
+@term Identifier | identifiers
+@term Inventory
+@term Label | labels
+@term Ledger
+@term Loan | loans
+@term Location | locations
+@term Map | maps
+@term Names | name
+@term Order
+@term Photograph | photographs | photo | photos
+@term Postcard | postcards
+@term Question | questions
+@term Receipt | receipts
+@term Reference
+@term Register
+@term Return | returned
+@term Search
+@term Stamp | stamps
+@term Street | streets
+@term Title | titles
+@contents Workshop
+
+@label start
+@chapter Open the box
+
+A blue box comes down from the top of a wardrobe. It holds thirteen photographs, four letters and a folded map. The map shows a road that stops where the river bends. On the back of a photograph someone has written "Last day at the yard."
+
+Three questions are already on the table. Which yard? Whose handwriting? Where does the road go now?
+
+Draw a plan before anyone answers. Mark the front of the box with an arrow. Show where each paper lies. A sketch can recover the order after lunch.[^order]
+
+@keep
+@indent 16
+Give the box a code. Our family calls this one B01. Write the code on a card, put it beside the box and take a photograph. Make an inventory on page [[inventory]]. Return to any topic with the index on page [[find]].
+
+---
+@label inventory
+## Make an inventory
+
+Count the papers first. If two photos share an album or envelope, record both. List the container separately.
+
+| Position | Papers | Count |
+| Top | Photographs | 13 |
+| Middle | Letters | 4 |
+| Bottom | Map | 1 |
+
+A receipt falls from the map. Add it to the inventory. Keep the two together. We have nineteen papers.
+
+@keep next
+@align center
+Try a group from your own box
+@field group Position and description
+@field quantity Number of papers
+@field container Envelope, album or other container
+@check recorded The sketch and inventory agree.
+
+@label register
+@chapter Give each paper a name
+
+A catalogue needs a way to distinguish one view of a street from the next. Use a short identifier for each paper. Keep it even if the paper moves to another folder.
+
+Use codes 001 to 013 for the photographs and 014 to 017 for the letters. The map is 018 and the receipt is 019. Begin each code with B01 and a dash.[^prefix]
+
+@keep next
+@align center
+Three entries from the register
+| Identifier | Title | Location |
+| B01-008 | Last day at the yard | Folder A |
+| B01-018 | Road to the river | Folder C |
+| B01-019 | Timber receipt | Folder C |
+
+Label each folder. Page [[card]] shows the card for B01-008.
+
+---
+@label card
+## Describe what you see
+
+@align center
+B01-008
+
+> Last day at the yard
+
+Four people stand by a brick wall. A sign reads "Dock Street". We see three bicycles and a cart.
+
+The caption gives us the title. A stamp on the back names a studio and gives a date. It may mark a later copy.[^date]
+
+@keep next
+@align center
+A card for another paper
+@field number Identifier
+@field title Title and its source
+@field date Date and evidence
+@field detail One detail another reader might search for
+@field place Current location
+
+@label search
+@chapter Follow a clue
+
+The handwriting on the photograph resembles that in the second letter. The letter gives an address on Dock Street and mentions a timber yard near the ferry.
+
+A search for Dock Street finds three cards.
+
++ B01-008. The sign appears just above the cart.
++ B01-015. A return address fills the top corner.
++ B01-019. The receipt gives a delivery address.
+
+The folded map still shows no street names. Its pencil line ends at a dark square by the river. Is that the yard?
+
+@keep
+@indent 16
+Write the question on a card. List each identifier. Put it in a drawer beside the register. A visitor can now check your reasoning without opening the box.
+
+---
+@label streets
+## Look under another name
+
+A cousin sends a postcard. She remembers the street as Ferry Lane. Add that name to the search card. Include her name and the date of the message.
+
+The next visitor may remember only the ferry. File a card under Ferry Lane with a reference to Dock Street. One address now has two routes through the drawer.
+
+@keep
+@hang 22
+Try it. Choose a place in your own papers. Write the first name you would look for and another name someone else might use. Ask a second reader to find the same paper from either card.
+
+@field first First search term
+@field other Another name
+@field answer Identifier found
+@check found Both searches reach the same paper.
+
+@label loan
+@chapter Lend a copy
+
+A cousin wants to show the photograph at a family supper. She needs a copy of the back as well as the front. Make the pair, check the caption and write the identifier on the envelope.
+
+Use a loan ledger in the drawer to record who took the copies, when to expect a return and which views went out. Keep the loan open until both come back.
+
+| Paper | Out | Back | Views |
+| B01-008 | 6 May | 8 May | 2 |
+| B01-015 | 9 May | Open | 1 |
+| B01-018 | 9 May | 10 May | 1 |
+
+On the evening of 10 May, one view is still away. Turn to page [[search]] and find the detail that made this letter worth borrowing.
+
+---
+@label close
+## Close the box
+
+Ask a friend to find the map and its receipt. If either has moved, correct the location in the register.
+
+Use the inventory on page [[inventory]] to check the nineteen identifiers from page [[register]]. Give the new postcard number 020. Record when it joined the family papers.
+
+@keep next
+@align center
+A final check
+@check matches The register agrees with the folder labels.
+@check loans Every open loan has a name and a date.
+@check map The sketch shows the current order.
+@check questions Open questions have their own cards.
+@field next Next free identifier
+@field review Checked by and date
+
+@note order A sketch can preserve a clue that disappears during sorting. Two loose photographs facing each other may once have shared a page in an album.
+@note prefix The prefix records the box where a paper first entered the catalogue. If you move a photograph from B01 to B02, change the location on its card and leave the identifier alone.
+@note date A photograph can have several dates. The scene, the print and a later caption may belong to three different years. Keep the evidence for each date beside it.

@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from formproof import fieldproof
+from indexproof import indexproof
 from paragraphproof import paragraphs
 
 
@@ -217,6 +218,7 @@ def notesproof(folder, font=None):
 def bookproof(folder, font=None):
     notesproof(folder, font)
     fieldproof(folder, font, run, inspect, raster, region)
+    indexproof(folder, font, run, inspect, boxes)
     citationproof(folder, font)
     source = Path("examples/keeper.gal")
     pdf = folder / "keeper.pdf"
