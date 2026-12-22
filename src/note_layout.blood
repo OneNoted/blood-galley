@@ -41,9 +41,9 @@ fn place_note(mut page: Page, entry: NoteEntry, sheet: Paper, top: u64) {
         role: Role.Back, anchor: entry.index, top: top,
         left: 0, width: entry.width, height: style.size + 3
     })
-    page.runs.push(Run { source: entry.source, kind: Kind.Marker, x: sheet.margin, y: y, style: note_marker(), text: entry.marker.clone() })
+    page.runs.push(Run { note: true, source: entry.source, kind: Kind.Marker, x: sheet.margin, y: y, style: note_marker(), text: entry.marker.clone() })
     for row in entry.lines {
-        page.runs.push(Run { source: entry.source, kind: Kind.Note, x: sheet.margin + 32, y: y, style: style, text: row.clone() })
+        page.runs.push(Run { note: true, source: entry.source, kind: Kind.Note, x: sheet.margin + 32, y: y, style: style, text: row.clone() })
         y += style.leading
     }
 }

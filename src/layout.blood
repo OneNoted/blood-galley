@@ -1,6 +1,7 @@
 namespace galley
 
 struct Run {
+    note: bool = false,
     source: u64 = 0,
     block: u64 = 0,
     row: u64 = 0,

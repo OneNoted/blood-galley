@@ -52,6 +52,7 @@ fn proof_page(mut report: Report, book: Book, i: u64, p: Page) {
             issue(mut report, "blank", "unexpected material on a blank page", i + 1, 0, true)
         }
     }
+    validate_reservation(mut report, book.sheet, i, p)
     report.runs += p.runs.len()
     report.links += p.links.len()
     for r in p.runs { proof_run(mut report, book, i, r) }
@@ -68,6 +69,8 @@ fn preflight(book: Book) -> Report {
         issue(mut report, "layout", book.problem, 0, 0, true)
         return report
     }
+    validate_anchors(mut report, book)
+    validate_links(mut report, book)
     for i: u64 in 0..book.front.len() { proof_page(mut report, book, i, book.front[i]) }
     for i: u64 in 0..book.pages.len() { proof_page(mut report, book, book.front.len() + i, book.pages[i]) }
     report

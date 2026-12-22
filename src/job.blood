@@ -70,6 +70,10 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
         return 2u8
     }
+    if writes_pdf(job) || job.action is Action.Check {
+        let report = preflight(book)
+        if report.errors > 0 { std.sys.Stdio.eprintln(summary(report)); return 2u8 }
+    }
     if job.action is Action.Refs { std.sys.Stdio.println(reference_report(book)); return 0u8 }
     if job.action is Action.Plan { std.sys.Stdio.println(plan(book)); return 0u8 }
     if job.action is Action.Extract {

@@ -1,0 +1,84 @@
+namespace galley
+
+copy struct Paired { calls: u64 = 0, entries: u64 = 0 }
+
+fn validate_anchors(mut report: Report, book: Book) {
+    for a in book.anchors {
+        if a.page >= page_count(book) || a.page < book.front.len() {
+            issue(mut report, "destination", "heading points outside the body", a.page + 1, 0, true)
+            continue
+        }
+        let p = book.pages[a.page - book.front.len()]
+        if p.blank || a.top < book.sheet.top || a.top >= book.sheet.bottom {
+            issue(mut report, "destination", "heading has no printable target", a.page + 1, 0, true)
+        }
+        if book.meta.style == "book" && a.chapter && a.page % 2 == 1 {
+            issue(mut report, "recto", "chapter begins on the back of a leaf", a.page + 1, 0, true)
+        }
+    }
+}
+
+fn validate_links(mut report: Report, book: Book) {
+    let count: Vec<Paired> = []
+    for n in book.notes { count.push(Paired {}) }
+    for i: u64 in 0..page_count(book) {
+        let p = if i < book.front.len() { book.front[i] } else { book.pages[i - book.front.len()] }
+        for link in p.links {
+            let x = book.sheet.margin + link.left
+            if link.height == 0 || link.width == 0 || link.top + link.height > book.sheet.height
+                || !within_trim(book, i, x, link.width * 1000) {
+                issue(mut report, "link-area", "empty or clipped link", i + 1, link.source, true)
+            }
+            if link.role is Role.Heading {
+                if link.anchor >= book.anchors.len() {
+                    issue(mut report, "link-target", "missing heading", i + 1, link.source, true)
+                }
+                continue
+            }
+            let id = link.anchor
+            if id >= book.notes.len() {
+                issue(mut report, "link-target", "missing note", i + 1, link.source, true)
+                continue
+            }
+            let entry = book.notes[id]
+            let call = link.role is Role.Call
+            let here = if call { entry.call_at } else { entry.note_at }
+            if here.page != i || here.top != link.top {
+                issue(mut report, "return", "note link does not return to its source", i + 1, link.source, true)
+            }
+            if call { count[id].calls += 1 } else { count[id].entries += 1 }
+        }
+    }
+    for i: u64 in 0..count.len() {
+        let n = book.notes[i]
+        if count[i].calls != 1 || count[i].entries != 1 {
+            issue(mut report, "note-pair", "expected one call and one entry for ${n.marker}", 0, n.source, true)
+        }
+        if book.meta.notes == "foot" && n.call_at.page != n.note_at.page {
+            issue(mut report, "note-page", "footnote separated from call", n.call_at.page + 1, n.source, true)
+        }
+    }
+}
+
+fn validate_reservation(mut report: Report, sheet: Paper, i: u64, p: Page) {
+    if p.reserved == 0 { return }
+    if p.reserved > sheet.bottom - sheet.top {
+        issue(mut report, "reserve", "footnotes exceed page", i + 1, 0, true)
+        return
+    }
+    let bottom = sheet.bottom - p.reserved
+    for r in p.runs {
+        if r.note {
+            if r.y < bottom + r.style.size || r.y > sheet.bottom {
+                issue(mut report, "reserve", "note outside reserved area", i + 1, r.source, true)
+            }
+        } else if r.y > bottom {
+            issue(mut report, "collision", "text in the footnote area", i + 1, r.source, true)
+        }
+    }
+    for b in p.boxes {
+        if b.source != 0 && b.y + b.height > bottom {
+            issue(mut report, "collision", "graphic in the footnote area", i + 1, b.source, true)
+        }
+    }
+}
