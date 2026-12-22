@@ -2,7 +2,7 @@ namespace galley
 
 copy enum Kind {
     Title, Chapter, Section, Label, Paragraph, Quote, Break,
-    Bullet, Ordered, Marker, Table, Bar, Contents, Note, Control
+    Bullet, Ordered, Marker, Table, Bar, Contents, Note, Control, Field, Check, Rule
 }
 
 struct Block {
@@ -44,6 +44,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
     let words: u64 = 0
     let first: u64 = 0
     let number: u64 = 0
+    let fields: Map<str,u64> = Map.new()
     let controlled = false
     let headings: u64 = 0
     let label: str = ""
@@ -67,6 +68,9 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         else if text == "@contents" || text.starts_with("@contents ") { kind = Kind.Contents }
         else if text.starts_with("|") { kind = Kind.Table }
         else if text.starts_with("@") && control_line(text) { kind = Kind.Control }
+        else if text.starts_with("@field ") { kind = Kind.Field }
+        else if text.starts_with("@check ") { kind = Kind.Check }
+        else if text.starts_with("@rule ") { kind = Kind.Rule }
         else if text.starts_with("@note ") { kind = Kind.Note }
         else if text.starts_with("@label ") { kind = Kind.Label }
         else if text.starts_with("@chapter ") { kind = Kind.Chapter }
@@ -76,7 +80,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
         else if text.starts_with("> ") { kind = Kind.Quote }
         else if text.starts_with("- ") { kind = Kind.Bullet }
         else if text.starts_with("+ ") { kind = Kind.Ordered }
-        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" || text == "@note" || text == "@label" || text == "@chapter" || text == "@bar" {
+        else if text == "#" || text == "##" || text == ">" || text == "+" || text == "-" || text == "@field" || text == "@check" || text == "@rule" || text == "@note" || text == "@label" || text == "@chapter" || text == "@bar" {
             doc.problem = "line $number: missing text after $text"
             return doc
         }
@@ -113,6 +117,11 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
             }
             if text != "" {
                 let body = if kind is Kind.Break { "" } else if kind is Kind.Table { text.clone() } else { (text.split_once(" ") ?? return doc).after }
+                if kind is Kind.Field || kind is Kind.Check {
+                    read_widget(mut doc, mut fields, kind, body, number)
+                    if doc.problem != "" { return doc }
+                    continue
+                }
                 if kind is Kind.Note {
                     define_note(mut doc, body, number)
                     if doc.problem != "" { return doc }

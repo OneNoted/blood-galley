@@ -12,6 +12,7 @@ struct Run {
     x: u64, y: u64, style: Style, kind: Kind, text: str
 }
 struct Page {
+    widgets: Vec<Widget> = [],
     cover: bool = false,
     chapter: str = "",
     blank: bool = false,
@@ -61,6 +62,11 @@ fn paginate(doc: Manuscript) -> Book {
         in_list = item
         ordinal = if kind is Kind.Ordered { ordinal + 1 } else { 0 }
         if kind is Kind.Break { y = sheet.top; continue }
+        if worksheet(kind) {
+            place_prompt(mut book, mut y, block)
+            if book.problem != "" { return book }
+            continue
+        }
         if kind is Kind.Bar {
             let chart = chart_rows(doc, i)
             if chart.problem != "" { book.problem = chart.problem.clone(); return book }

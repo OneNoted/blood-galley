@@ -75,9 +75,9 @@ fn apply_controls(mut doc: Manuscript) {
         if !blocks[i].controls.next { continue }
         if i + 1 < blocks.len() {
             let kind = blocks[i + 1].kind
-            if prose(kind) || kind is Kind.Bar || kind is Kind.Table { continue }
+            if prose(kind) || worksheet(kind) || kind is Kind.Bar || kind is Kind.Table { continue }
         }
-        doc.problem = "line ${blocks[i].controls.keep}: @keep next requires subsequent prose, table or chart"
+        doc.problem = "line ${blocks[i].controls.keep}: @keep next requires subsequent prose, worksheet, table or chart"
         return
     }
     doc.blocks = blocks

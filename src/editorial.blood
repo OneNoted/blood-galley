@@ -33,7 +33,11 @@ fn review_page(mut report: Report, book: Book, i: u64, p: Page) {
         last = j
     }
     let end = p.runs[last]
-    if end.kind is Kind.Section || end.kind is Kind.Chapter {
+    let after = false
+    for b in p.boxes {
+        if b.source > end.source && b.y > end.y { after = true }
+    }
+    if !after && (end.kind is Kind.Section || end.kind is Kind.Chapter) {
         issue(mut report, "stranded", "page ends with a heading", i + 1, end.source, false)
     }
     let first = p.runs[0]
