@@ -12,7 +12,7 @@ fn alignment(name: str) -> Align {
 }
 
 fn justified(doc: Manuscript, b: Block) -> bool {
-    if !(b.kind is Kind.Paragraph) { return false }
+    if b.controls.balance || !(b.kind is Kind.Paragraph) { return false }
     if b.controls.align is Align.Default { return doc.meta.style == "book" }
     b.controls.align is Align.Justify
 }

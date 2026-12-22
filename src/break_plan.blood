@@ -1,0 +1,107 @@
+namespace galley
+
+struct Measure {
+    parts: Vec<Piece> = [],
+    gap: u64 = 0,
+    dash: u64 = 0,
+    first: u64 = 0,
+    rest: u64 = 0,
+    justify: bool = false,
+    balance: bool = false,
+    problem: str = ""
+}
+
+copy struct Choice {
+    valid: bool = false,
+    cost: u64 = 0,
+    rows: u64 = 0,
+    next: u64 = 0
+}
+
+fn prepare_lines(profile: Profile, text: str, style: Style, first: u64, rest: u64,
+    justify: bool, balance: bool, dict: Dictionary) -> Measure {
+    if first == 0 || first > 10000 || rest == 0 || rest > 10000 || !covered(profile, text) {
+        return Measure { problem: "invalid measure or text" }
+    }
+    let maximum = if first > rest { first } else { rest }
+    let words = text.split_whitespace()
+    let parts = pieces(profile, style, dict, words)
+    for part in parts {
+        if part.width > maximum * 1000 {
+            return Measure { problem: "word exceeds $maximum pt: ${words[part.word]}" }
+        }
+    }
+    Measure {
+        parts: parts, gap: width_of(profile, style, " "),
+        dash: if dict.active { width_of(profile, style, "-") } else { 0 },
+        first: first * 1000, rest: rest * 1000, justify: justify, balance: balance
+    }
+}
+
+fn choose_break(m: Measure, i: u64, suffix: Vec<Choice>) -> Choice {
+    let width = if i == 0 { m.first } else { m.rest }
+    let prior = i > 0 && m.parts[i - 1].internal
+    let used: u64 = 0
+    let spaces: u64 = 0
+    let best = Choice {}
+    for j: u64 in i..m.parts.len() {
+        if j != i && !m.parts[j - 1].internal { used += m.gap; spaces += m.gap }
+        used += m.parts[j].width
+        let final = j + 1 == m.parts.len()
+        let adjust = m.justify && !final
+        let limit = if adjust { width + spaces / 5 } else { width }
+        if used > limit { break }
+        if m.parts[j].tied { continue }
+        let cut = m.parts[j].internal
+        let length = used + if cut { m.dash } else { 0 }
+        let after = suffix[j + 1]
+        if length > limit || !after.valid { continue }
+        let loss = if adjust { spacing_loss(length, width, spaces) }
+            else { demerits(width - length, width, final && !m.balance, m.parts[i].word == m.parts[j].word) }
+        if cut { loss += if prior { 170000 } else { 30000 } }
+        let total = loss + after.cost
+        let count = after.rows + 1
+        let take = if m.balance && best.valid && count != best.rows { count < best.rows }
+            else { !best.valid || total <= best.cost }
+        if take { best = Choice { valid: true, cost: total, rows: count, next: j + 1 } }
+    }
+    best
+}
+
+fn emit_row(mut lines: Lines, parts: Vec<Piece>, at: u64, end: u64) {
+    let row: str = ""
+    for j: u64 in at..end {
+        if j != at && !parts[j - 1].internal { row.push(" ") }
+        row.push(parts[j].text)
+    }
+    let cut = parts[end - 1].internal
+    if cut { row.push("-") }
+    lines.starts.push(parts[at].word)
+    lines.cuts.push(cut)
+    lines.rows.push(row)
+}
+
+fn optimal(m: Measure) -> Lines {
+    if m.problem != "" { return Lines { problem: m.problem.clone() } }
+    let choices: Vec<Choice> = []
+    for part in m.parts { choices.push(Choice {}) }
+    choices.push(Choice { valid: true })
+    for k: u64 in 0..m.parts.len() {
+        let i = m.parts.len() - 1 - k
+        choices[i] = choose_break(m, i, choices)
+    }
+    if !choices[0].valid {
+        for part in m.parts {
+            if part.tied { return Lines { problem: "cannot fit paragraph with tied words after ${part.text}" } }
+        }
+        return Lines { problem: "cannot fit words within paragraph indents" }
+    }
+    let at: u64 = 0
+    let lines = Lines {}
+    while at < m.parts.len() {
+        let end = choices[at].next
+        emit_row(mut lines, m.parts, at, end)
+        at = end
+    }
+    lines
+}

@@ -1,6 +1,7 @@
 namespace galley
 
 copy struct Controls {
+    balance: bool = false,
     first: u64 = 0,
     keep: u64 = 0,
     next: bool = false,
@@ -14,7 +15,7 @@ copy struct Controls {
 
 fn control_line(text: str) -> bool {
     let key = text.split(" ")[0]
-    key == "@keep" || key == "@align" || key == "@inset" || key == "@indent" || key == "@hang"
+    key == "@balance" || key == "@keep" || key == "@align" || key == "@inset" || key == "@indent" || key == "@hang"
 }
 
 fn read_control(mut rules: Controls, b: Block, sheet: Paper) -> bool {
@@ -22,6 +23,10 @@ fn read_control(mut rules: Controls, b: Block, sheet: Paper) -> bool {
     if (b.text == "@keep" || b.text == "@keep next") && rules.keep == 0 {
         rules.next = b.text == "@keep next"
         rules.keep = b.line
+        return true
+    }
+    if b.text == "@balance" && !rules.balance {
+        rules.balance = true
         return true
     }
     let parts = b.text.split(" ")
@@ -54,12 +59,17 @@ fn apply_controls(mut doc: Manuscript) {
         }
         let b = block.clone()
         if rules.first != 0 {
-            if !(block.kind is Kind.Paragraph) && (rules.inset || rules.indent != 0 || !(rules.align is Align.Default)) {
-                doc.problem = "line ${rules.first}: alignment and indents require a paragraph"
+            let heading = heading_kind(block.kind) || block.kind is Kind.Chapter
+            if !prose(block.kind) && (!heading || rules.keep != 0) {
+                doc.problem = "line ${rules.first}: incompatible block after control"
                 return
             }
-            if !prose(block.kind) {
-                doc.problem = "line ${rules.keep}: @keep requires a paragraph, quote or list item"
+            if !(block.kind is Kind.Paragraph) && (rules.inset || rules.indent != 0 || (!heading && !(rules.align is Align.Default))) {
+                doc.problem = "line ${rules.first}: alignment or indentation requires a paragraph"
+                return
+            }
+            if rules.align is Align.Justify && (rules.balance || heading) {
+                doc.problem = "line ${rules.first}: cannot justify headings or balanced text"
                 return
             }
             b.controls = rules
