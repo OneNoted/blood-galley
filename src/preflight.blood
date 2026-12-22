@@ -66,7 +66,7 @@ fn proof_page(mut report: Report, book: Book, i: u64, p: Page) {
 fn structural_proof(book: Book) -> Report {
     let report = Report { pages: page_count(book), notes: book.notes.len() }
     if book.problem != "" {
-        issue(mut report, "layout", book.problem, 0, 0, true)
+        issue(mut report, "layout", book.problem, 0, error_line(book.problem), true)
         return report
     }
     validate_anchors(mut report, book)

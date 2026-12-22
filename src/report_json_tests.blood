@@ -1,0 +1,20 @@
+namespace galley
+
+test "JSON escapes control characters and retains Unicode" {
+    assert json_string("Å\n\"\\") == "\"Å\\u000A\\\"\\\\\""
+}
+
+test "reports retain numeric locations and a machine-readable severity" {
+    let report = preflight(layout(parse("# Start\nText [[lost]]")))
+    let text = json_report(report)
+    assert text.contains("\"errors\":1,\"warnings\":0")
+    assert text.contains("\"severity\":\"error\",\"code\":\"layout\",\"page\":0,\"line\":2")
+    assert error_line("font error") == 0
+    assert error_line("line 11: problem") == 11
+}
+
+test "preflight options may follow the input in any order" {
+    let a = publication(["preflight", "book", "--strict", "font", "--json"])
+    assert a.json && a.strict && a.font == "font"
+    assert publication(["preflight", "book", "--json", "--json"]).action is Action.Invalid
+}

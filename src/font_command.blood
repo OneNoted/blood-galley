@@ -33,25 +33,23 @@ fn font_document(job: Job) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std
     let input = std.sys.Fs.read(job.font)?
     let data = input.view_of()
     let f = inspect_font(data)
-    if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
+    if f.problem != "" { return fail_job(job, "font", f.problem) }
     let text = std.sys.Fs.read_text(job.source)?
     let doc = parse_with(text, Profile { embedded: true })
-    if doc.problem != "" { std.sys.Stdio.eprintln(doc.problem); return 2u8 }
+    if doc.problem != "" { return fail_job(job, "layout", doc.problem) }
     let repertoire = visible_charset(doc)
     let s = select_glyphs(data, f, repertoire)
-    if s.problem != "" { std.sys.Stdio.eprintln(s.problem); return 2u8 }
+    if s.problem != "" { return fail_job(job, "font", s.problem) }
     let p = profile(data, f, s)
     doc.profile = p.clone()
     let book = layout(doc)
     if !covered_pages(p, book.pages) || !covered_pages(p, book.front) {
-        std.sys.Stdio.eprintln("font cannot encode all generated text")
-        return 2u8
+        return fail_job(job, "font", "font cannot encode all generated text")
     }
-    if book.problem != "" { std.sys.Stdio.eprintln(book.problem); return 2u8 }
+    if book.problem != "" { return fail_job(job, "layout", book.problem) }
     let bytes = subset(data, f, s)
     if !consistent(bytes.view_of(), s) {
-        std.sys.Stdio.eprintln("failed subset validation")
-        return 2u8
+        return fail_job(job, "font", "failed subset validation")
     }
     let font = if writes_pdf(job) { embed(data, f, s, p, bytes.view_of()) } else { Embedded {} }
     return publish(job, book, font)?

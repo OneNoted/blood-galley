@@ -2,6 +2,7 @@ namespace galley
 
 copy enum Action { Check, Build, Plan, Refs, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
+    json: bool = false,
     strict: bool = false,
     action: Action = Action.Invalid,
     source: str = "",
@@ -25,7 +26,8 @@ fn publication(args: Vec<str>) -> Job {
     if cmd == "preflight" {
         let check = Job { action: Action.Preflight, source: path.clone() }
         for i: u64 in 2..n {
-            if args[i] == "--strict" && !check.strict { check.strict = true }
+            if args[i] == "--json" && !check.json { check.json = true }
+            else if args[i] == "--strict" && !check.strict { check.strict = true }
             else if !args[i].starts_with("--") && check.font == "" { check.font = args[i].clone() }
             else { return Job {} }
         }
@@ -68,9 +70,7 @@ fn writes_pdf(job: Job) -> bool {
 
 fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
     if job.action is Action.Preflight {
-        let report = preflight(book)
-        std.sys.Stdio.println(summary(report))
-        return proof_status(report, job.strict)
+        return send_proof(job, preflight(book))
     }
     if book.problem != "" {
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
