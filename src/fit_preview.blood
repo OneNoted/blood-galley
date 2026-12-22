@@ -21,7 +21,24 @@ fn natural_rows(book: Book, source: u64) -> u64 {
     0
 }
 
-fn preview_book(book: Book, source: u64, count: u64) -> str {
+fn shifted_headings(original: Vec<Anchor>, revised: Vec<Anchor>) -> str {
+    if original.len() != revised.len() { return "null" }
+    let out = "["
+    let comma = false
+    for i: u64 in 0..original.len() {
+        let before = original[i]
+        let after = revised[i]
+        if before.page == after.page { continue }
+        if comma { out.push(",") }
+        out.push("{\"label\":${json_string(before.label)},\"title\":${json_string(before.title)},")
+        out.push("\"from\":${before.page + 1},\"to\":${after.page + 1}}")
+        comma = true
+    }
+    out.push("]")
+    out
+}
+
+fn preview_book(book: Book, source: u64, count: u64, baseline: Vec<Anchor>) -> str {
     let report = preflight(book)
     let out = "{\"lines\":$count,\"review\":${json_report(report)},\"rows\":["
     let comma = false
@@ -36,7 +53,8 @@ fn preview_book(book: Book, source: u64, count: u64) -> str {
             }
         }
     }
-    out.push("]}")
+    let moved = if report.errors == 0 { shifted_headings(baseline, book.anchors) } else { "null" }
+    out.push("],\"moved\":$moved}")
     out
 }
 
@@ -57,14 +75,14 @@ fn preview_counts(doc: Manuscript, line: u64) -> Preview {
     let low = if count > 2 { count - 2 } else { 1 }
     let high = if count > 62 { 64 } else { count + 2 }
     let out = "{\"source\":$source,\"requested\":$requested,\"balanced\":${doc.blocks[i].controls.balance},"
-    out.push("\"automatic\":${preview_book(natural, source, count)},\"choices\":[")
+    out.push("\"automatic\":${preview_book(natural, source, count, natural.anchors)},\"choices\":[")
     let comma = false
     for target: u64 in 1..65 {
         if (target < low || target > high) && target != requested { continue }
         if comma { out.push(",") }
         draft.blocks[i].controls.count = target
         let book = layout(draft)
-        out.push(preview_book(book, source, target))
+        out.push(preview_book(book, source, target, natural.anchors))
         comma = true
     }
     out.push("]}")
