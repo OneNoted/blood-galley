@@ -51,6 +51,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
     std.sys.Stdio.println("  build INPUT OUTPUT.pdf")
     std.sys.Stdio.println("  proof INPUT OUTPUT.pdf [FONT.ttf]")
     std.sys.Stdio.println("  check INPUT")
+    std.sys.Stdio.println("  locate INPUT PAGE X Y [FONT.ttf]")
     std.sys.Stdio.println("  map INPUT [FONT.ttf]")
     std.sys.Stdio.println("  fields INPUT [FONT.ttf]")
     std.sys.Stdio.println("  refs INPUT [FONT.ttf]")

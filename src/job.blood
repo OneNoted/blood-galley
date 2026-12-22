@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Refs, Fields, Map, Proof, Preflight, Fold, Impose, Extract, Invalid }
+copy enum Action { Check, Build, Plan, Refs, Fields, Map, Locate, Proof, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
     json: bool = false,
     strict: bool = false,
@@ -9,6 +9,7 @@ struct Job {
     font: str = "",
     output: str = "",
     selection: str = "",
+    spot: Spot = Spot {},
     size: u64 = 0
 }
 
@@ -20,6 +21,11 @@ fn publication(args: Vec<str>) -> Job {
     let path = args[1]
     if cmd == "check" && n == 2 { return Job { action: Action.Check, source: path.clone() } }
     if cmd == "build" && n == 3 { return Job { action: Action.Build, source: path.clone(), output: args[2].clone() } }
+    if cmd == "locate" && (n == 5 || n == 6) {
+        let spot = Spot { page: count_value(args[2]), x: millipoints(args[3]), y: millipoints(args[4]) }
+        let font = if n == 6 { args[5].clone() } else { "" }
+        return Job { action: Action.Locate, source: path.clone(), spot: spot, font: font }
+    }
     if cmd == "proof" && (n == 3 || n == 4) {
         let font = if n == 4 { args[3].clone() } else { "" }
         return Job { action: Action.Proof, source: path.clone(), output: args[2].clone(), font: font }
@@ -80,7 +86,8 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
         return 2u8
     }
-    if writes_pdf(job) || job.action is Action.Check || job.action is Action.Fields || job.action is Action.Map {
+    let inspect = job.action is Action.Check || job.action is Action.Fields || job.action is Action.Map || job.action is Action.Locate
+    if writes_pdf(job) || inspect {
         let report = if job.action is Action.Proof { preflight(book) } else { structural_proof(book) }
         if report.errors > 0 { std.sys.Stdio.eprintln(summary(report)); return 2u8 }
         if job.action is Action.Proof {
@@ -88,6 +95,12 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
             std.sys.Stdio.println(summary(report))
             return 0u8
         }
+    }
+    if job.action is Action.Locate {
+        let problem = spot_problem(book, job.spot)
+        if problem != "" { std.sys.Stdio.eprintln(problem); return 2u8 }
+        std.sys.Stdio.println(locate(book, job.spot))
+        return 0u8
     }
     if job.action is Action.Map {
         for i: u64 in 0..page_count(book) { std.sys.Stdio.println(map_page(book, i)) }

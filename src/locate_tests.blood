@@ -1,0 +1,40 @@
+namespace galley
+
+test "point syntax and bounds are strict on a half open page" {
+    let book = layout(parse("@paper a5\nA"))
+    let job = publication(["locate", "input", "1", "419.999", "594.2", "font"])
+    assert job.action is Action.Locate && job.font == "font"
+    assert job.spot.y == 594200 && job.spot.x == 419999
+    assert spot_problem(book, job.spot) == ""
+    let invalid = ["420", "-1", "0.", "1.0000", ".5", "0.5x", "0.0.0", "99999999999999"]
+    for token in invalid {
+        assert spot_problem(book, Spot { page: 1, x: millipoints(token) }) != ""
+    }
+    assert spot_problem(book, Spot { page: 2 }) != ""
+}
+
+test "point lookup separates mirrored words, interword space and margin" {
+    let b = layout(parse("@style book\n@paper a5\nPage\n---\n1 2"))
+    let s = Spot { page: 2, x: 39999, y: 68000 }
+    assert locate(b, s).contains("\"kind\":\"paper\"")
+    s.x = 40000
+    assert locate(b, s).contains("\"source\":5,\"word\":\"1\"")
+    s.x = 46000
+    assert locate(b, s).contains("\"word\":null")
+    s.x = 49000
+    assert locate(b, s).contains("\"word\":\"2\"")
+}
+
+test "active targets take precedence over their visual contents" {
+    let b = layout(parse("@label a\n## Heading\n[[a]]\n@check ok Done"))
+    let hit = b.pages[0].links[0]
+    let s = Spot { page: 1, x: (70 + hit.left) * 1000, y: (hit.top + 5) * 1000 }
+    assert locate(b, s).contains("\"kind\":\"link\"")
+    s.y = (b.pages[0].widgets[0].top + 1) * 1000
+    assert locate(b, s).contains("\"kind\":\"field\",\"source\":4,\"name\":\"ok\"")
+}
+
+test "a ruled writing line is mapped to the rule directive" {
+    let b = layout(parse("@rule 2"))
+    assert locate(b, Spot { page: 1, x: 150000, y: 95500 }).contains("\"kind\":\"box\",\"source\":1")
+}
