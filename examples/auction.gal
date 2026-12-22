@@ -1,0 +1,38 @@
+@paper a5
+@split 3 2
+@tie Lot
+@hyphen tele-scope
+@hyphen obser-va-tory
+@subject Observatory sale catalogue
+
+# The Dome Sale
+@inset 12 12
+@align center
+Saturday, 14 October at noon
+
+@align justify
+@indent 16
+After sixty years of watching the sky from the old water tower, the observatory is moving to the hills. Three pieces from the original workshop will be sold to pay for a new stair. Buyers may inspect the equipment from ten on the morning of the sale.
+
+## Catalogue
+@keep
+@hang 30
+Lot 1. Brass telescope with a sliding hood and three eyepieces. The wooden case carries a pencilled map of the winter sky.
+
+@keep
+@hang 30
+Lot 2. Clockwork drive for the telescope in Lot 1. Includes the original weight, chain and winding key.
+
+@keep
+@hang 30
+Lot 3. Oak observing chair with a sliding seat. The chalk marks on the frame show the heights preferred by five observers.
+
+@keep next
+@align center
+Opening bids in pounds
+@bar 90 Telescope
+@bar 45 Clock drive
+@bar 20 Chair
+
+@align right
+Viewing by the north stair

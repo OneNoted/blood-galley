@@ -84,3 +84,11 @@ mise run run -- build examples/lantern.gal lantern.pdf
 ```
 
 [The Lantern Room](examples/lantern.gal) uses six footnotes and a pair of page references. The [notes guide](docs/releases/v0.8.0.md) covers authoring, layout limits, endnotes and custom headings.
+
+## Control paragraph flow
+
+```sh
+mise run run -- build examples/auction.gal sale.pdf
+```
+
+[The Dome Sale](examples/auction.gal) sets a narrow auction catalogue with first-line and hanging indents. See [paragraph and page controls](docs/releases/v0.9.0.md) for precise break restrictions, local alignment and author-supplied hyphenation.
