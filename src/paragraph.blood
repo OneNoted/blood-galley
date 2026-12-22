@@ -1,0 +1,35 @@
+namespace galley
+
+copy enum Align { Default, Left, Right, Center, Justify }
+copy struct Frame { left: u64, measure: u64 }
+
+fn alignment(name: str) -> Align {
+    if name == "left" { return Align.Left }
+    if name == "right" { return Align.Right }
+    if name == "center" { return Align.Center }
+    if name == "justify" { return Align.Justify }
+    Align.Default
+}
+
+fn justified(doc: Manuscript, b: Block) -> bool {
+    if !(b.kind is Kind.Paragraph) { return false }
+    if b.controls.align is Align.Default { return doc.meta.style == "book" }
+    b.controls.align is Align.Justify
+}
+
+fn frame(sheet: Paper, b: Block) -> Frame {
+    if b.kind is Kind.Quote { return Frame { left: 24, measure: sheet.measure - 48 } }
+    if list_item(b.kind) { return Frame { left: 24, measure: sheet.measure - 24 } }
+    let rules = b.controls
+    Frame { left: rules.left, measure: sheet.measure - rules.left - rules.right }
+}
+
+fn line_inset(p: Profile, b: Block, box: Frame, text: str) -> u64 {
+    let alignment = b.controls.align
+    if alignment is Align.Center || alignment is Align.Right {
+        let room = box.measure * 1000 - width_of(p, typography(b.kind), text)
+        if alignment is Align.Center { return box.left + room / 2000 }
+        return box.left + room / 1000
+    }
+    box.left
+}

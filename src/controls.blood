@@ -1,22 +1,56 @@
 namespace galley
 
-copy struct Controls { keep: u64 = 0, next: bool = false }
+copy struct Controls {
+    first: u64 = 0,
+    keep: u64 = 0,
+    next: bool = false,
+    align: Align = Align.Default,
+    inset: bool = false,
+    left: u64 = 0,
+    right: u64 = 0
+}
+
+fn control_line(text: str) -> bool {
+    let key = text.split(" ")[0]
+    key == "@keep" || key == "@align" || key == "@inset"
+}
+
+fn read_control(mut rules: Controls, b: Block, sheet: Paper) -> bool {
+    if rules.first == 0 { rules.first = b.line }
+    if (b.text == "@keep" || b.text == "@keep next") && rules.keep == 0 {
+        rules.next = b.text == "@keep next"
+        rules.keep = b.line
+        return true
+    }
+    let parts = b.text.split(" ")
+    if parts[0] == "@align" && parts.len() == 2 && rules.align is Align.Default {
+        rules.align = alignment(parts[1])
+        return !(rules.align is Align.Default)
+    }
+    if parts[0] == "@inset" && parts.len() == 3 && !rules.inset {
+        rules.left = count_value(parts[1])
+        rules.right = count_value(parts[2])
+        rules.inset = true
+        return rules.left + rules.right + 36 <= sheet.measure
+    }
+    false
+}
 
 fn apply_controls(mut doc: Manuscript) {
     let rules = Controls {}
     let blocks: Vec<Block> = []
     for block in doc.blocks {
         if block.kind is Kind.Control {
-            if (block.text == "@keep" || block.text == "@keep next") && rules.keep == 0 {
-                rules.next = block.text == "@keep next"
-                rules.keep = block.line
-                continue
-            }
+            if read_control(mut rules, block, paper(doc.meta.paper)) { continue }
             doc.problem = "line ${block.line}: invalid or duplicate control ${block.text}"
             return
         }
         let b = block.clone()
-        if rules.keep != 0 {
+        if rules.first != 0 {
+            if !(block.kind is Kind.Paragraph) && (rules.inset || !(rules.align is Align.Default)) {
+                doc.problem = "line ${rules.first}: alignment and insets require a paragraph"
+                return
+            }
             if !prose(block.kind) {
                 doc.problem = "line ${rules.keep}: @keep requires a paragraph, quote or list item"
                 return
@@ -26,8 +60,8 @@ fn apply_controls(mut doc: Manuscript) {
         }
         blocks.push(b)
     }
-    if rules.keep != 0 {
-        doc.problem = "line ${rules.keep}: @keep needs a following block"
+    if rules.first != 0 {
+        doc.problem = "line ${rules.first}: control needs a following block"
         return
     }
     for i: u64 in 0..blocks.len() {

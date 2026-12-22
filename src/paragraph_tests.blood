@@ -1,0 +1,30 @@
+namespace galley
+
+test "center and right align within the narrowed frame and reset" {
+    let source = "@paper a5\n@align center\n@inset 20 24\n@keep\n1234\n@align right\n1234\n\n1234"
+    let runs = layout(parse(source)).pages[0].runs
+    assert runs[0].x == 196 && runs[0].measure == 280
+    assert runs[1].x == 348 && runs[2].x == 48
+}
+
+test "paragraph alignment changes link positions without touching later words" {
+    let source = "@label home\n## Home\n@align right\n@inset 40 20\n[[home]]"
+    let book = layout(parse(source))
+    let hit = book.pages[0].links[0]
+    assert hit.left == 429 && hit.width == 6
+    assert annotations(book, 0).contains("/Rect [499")
+}
+
+test "narrow justified paragraphs compose and paint to the same measure" {
+    let b = layout(parse("@paper a5\n@inset 140 140\n@align justify\n1 2 3 4 5 6 7 8"))
+    let run = b.pages[0].runs[0]
+    assert run.justify && run.measure == 44
+    assert render(b).contains(line_operator(Profile {}, run.text, run.style, 44))
+    let doc = parse("@style book\n@align left\nText")
+    assert !justified(doc, doc.blocks[0])
+}
+
+test "reject conflicting controls or empty frames before measuring" {
+    let bad: Vec<str> = ["@inset 200 200", "@align side", "@inset A 4", "@align right\n@align left", "@inset 0 0\n- Item"]
+    for s in bad { assert parse("@paper a5\n$s\nText").problem != "" }
+}

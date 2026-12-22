@@ -16,7 +16,7 @@ fn word_offsets(p: Profile, sheet: Paper, run: Run, words: Vec<str>) -> Vec<u64>
     let offsets: Vec<u64> = []
     let natural = (run.x - sheet.margin) * 1000
     let gap = width_of(p, run.style, " ")
-    let spacing = if run.justify { adjustment(p, run.text, run.style, sheet.measure, words.len()) } else { Spacing {} }
+    let spacing = if run.justify { adjustment(p, run.text, run.style, run.measure, words.len()) } else { Spacing {} }
     for i: u64 in 0..words.len() {
         let movement = accumulated(spacing, i) * run.style.size
         offsets.push(if spacing.shrink { natural - movement } else { natural + movement })

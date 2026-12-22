@@ -53,8 +53,8 @@ fn line_operator(p: Profile, text: str, style: Style, points: u64) -> str {
 }
 
 fn block_lines(doc: Manuscript, b: Block, sheet: Paper) -> Lines {
-    let justify = doc.meta.style == "book" && b.kind is Kind.Paragraph
-    let lines = compose(doc.profile, b.text, typography(b.kind), text_measure(sheet, b.kind), justify)
+    let justify = justified(doc, b)
+    let lines = compose(doc.profile, b.text, typography(b.kind), frame(sheet, b).measure, justify)
     if doc.meta.notes == "foot" && lines.problem == "" { attach_notes(mut lines, b) }
     lines
 }

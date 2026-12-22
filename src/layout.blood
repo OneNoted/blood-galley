@@ -1,6 +1,6 @@
 namespace galley
 
-struct Run { justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
+struct Run { measure: u64 = 0, justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page {
     cover: bool = false,
     chapter: str = "",
@@ -68,7 +68,7 @@ fn paginate(doc: Manuscript) -> Book {
             continue
         }
         let style = typography(kind)
-        let inset: u64 = if kind is Kind.Quote || item { 24 } else { 0 }
+        let box = frame(sheet, block)
         let lines = block_lines(doc, block, sheet)
         if lines.problem != "" {
             book.problem = "line ${block.line}: ${lines.problem}"
@@ -130,8 +130,9 @@ fn paginate(doc: Manuscript) -> Book {
             }
             for j: u64 in at..at + count {
                 let run = Run {
-                    justify: doc.meta.style == "book" && kind is Kind.Paragraph && j + 1 < lines.rows.len(),
-                    x: sheet.margin + inset, y: y + style.size, style: style,
+                    measure: box.measure, justify: justified(doc, block) && j + 1 < lines.rows.len(),
+                    x: sheet.margin + line_inset(doc.profile, block, box, lines.rows[j]),
+                    y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
                 }
                 if block.refs.len() > 0 || block.calls.len() > 0 {
@@ -149,10 +150,4 @@ fn paginate(doc: Manuscript) -> Book {
     if book.problem == "" { front_matter(mut book, doc.toc) }
     if book.problem == "" { connect_notes(mut book) }
     book
-}
-
-fn text_measure(sheet: Paper, kind: Kind) -> u64 {
-    if kind is Kind.Quote { return sheet.measure - 48 }
-    if kind is Kind.Ordered || kind is Kind.Bullet { return sheet.measure - 24 }
-    sheet.measure
 }

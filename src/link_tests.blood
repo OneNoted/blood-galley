@@ -11,9 +11,10 @@ test "PDF hit boxes exclude punctuation and include the mirrored list offset" {
 }
 
 test "cumulative offsets follow PDF rounding in both directions" {
-    let run = Run { x: 70, y: 80, text: "1 2 3", style: normal(), kind: Kind.Paragraph, justify: true }
+    let run = Run { measure: 25, x: 70, y: 80, text: "1 2 3", style: normal(), kind: Kind.Paragraph, justify: true }
     let words = run.text.split_whitespace()
     let wider = word_offsets(Profile {}, Paper { measure: 25 }, run, words)
+    run.measure = 23
     let tighter = word_offsets(Profile {}, Paper { measure: 23 }, run, words)
     assert wider[1] == 9492 && wider[2] == 18996
     assert tighter[1] == 8496 && tighter[2] == 16992
