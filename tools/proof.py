@@ -5,6 +5,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from paragraphproof import paragraphs
+
 
 def run(*args, expected=0):
     p = subprocess.run(args, capture_output=True)
@@ -261,6 +263,7 @@ def bookproof(folder, font=None):
 
 
 def proof(folder):
+    paragraphs(folder, build, boxes)
     bookproof(folder)
     marked_sheets(folder)
     source = "examples/estuary.gal"
