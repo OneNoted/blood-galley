@@ -28,3 +28,30 @@ test "reject conflicting controls or empty frames before measuring" {
     let bad: Vec<str> = ["@inset 200 200", "@align side", "@inset A 4", "@align right\n@align left", "@inset 0 0\n- Item"]
     for s in bad { assert parse("@paper a5\n$s\nText").problem != "" }
 }
+
+test "the first line and continuation lines have independent widths" {
+    let source = "@paper a5\n@inset 90 114\n@indent 60\n1111111111 2222222222 333333"
+    let runs = layout(parse(source)).pages[0].runs
+    assert runs.len() == 2 && runs[0].x == 198 && runs[0].measure == 60
+    assert runs[1].x == 138 && runs[1].measure == 120
+}
+
+test "a long token can fit a wider first row but not a narrow continuation" {
+    let lines = compose_shape(Profile {}, "0000000000 1 2", normal(), 60, 24, false)
+    assert lines.problem == "" && lines.rows.len() == 2
+    assert compose_shape(Profile {}, "12 0000000000", normal(), 60, 24, false).problem != ""
+    assert compose_shape(Profile {}, "0000000000 12", normal(), 24, 60, false).problem != ""
+}
+
+test "hanging indentation persists across an automatic page turn" {
+    let b = layout(parse("@paper a5\n@hang 30\n${test_rows(30)}"))
+    assert b.pages[0].runs[0].x == 48 && b.pages[0].runs[1].x == 78
+    assert b.pages[1].runs[0].x == 78 && b.pages[1].runs[0].measure == 294
+}
+
+test "indents and insets share a single measure budget" {
+    assert parse("@paper a5\n@indent 40\n@inset 140 140\nText").problem != ""
+    assert parse("@paper a5\n@inset 140 140\n@hang 40\nText").problem != ""
+    assert parse("@hang 2\n@indent 3\nText").problem != ""
+    assert parse("@hang 0\nText").problem != ""
+}

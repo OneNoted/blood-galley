@@ -17,11 +17,13 @@ fn justified(doc: Manuscript, b: Block) -> bool {
     b.controls.align is Align.Justify
 }
 
-fn frame(sheet: Paper, b: Block) -> Frame {
+fn frame(sheet: Paper, b: Block, first: bool) -> Frame {
     if b.kind is Kind.Quote { return Frame { left: 24, measure: sheet.measure - 48 } }
     if list_item(b.kind) { return Frame { left: 24, measure: sheet.measure - 24 } }
     let rules = b.controls
-    Frame { left: rules.left, measure: sheet.measure - rules.left - rules.right }
+    let indent = if first != rules.hanging { rules.indent } else { 0 }
+    let left = rules.left + indent
+    Frame { left: left, measure: sheet.measure - left - rules.right }
 }
 
 fn line_inset(p: Profile, b: Block, box: Frame, text: str) -> u64 {

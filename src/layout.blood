@@ -68,7 +68,6 @@ fn paginate(doc: Manuscript) -> Book {
             continue
         }
         let style = typography(kind)
-        let box = frame(sheet, block)
         let lines = block_lines(doc, block, sheet)
         if lines.problem != "" {
             book.problem = "line ${block.line}: ${lines.problem}"
@@ -129,6 +128,7 @@ fn paginate(doc: Manuscript) -> Book {
                 })
             }
             for j: u64 in at..at + count {
+                let box = frame(sheet, block, j == 0)
                 let run = Run {
                     measure: box.measure, justify: justified(doc, block) && j + 1 < lines.rows.len(),
                     x: sheet.margin + line_inset(doc.profile, block, box, lines.rows[j]),

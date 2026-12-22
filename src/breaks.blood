@@ -20,12 +20,17 @@ fn break_lines(profile: Profile, text: str, style: Style, points: u64) -> Lines 
 }
 
 fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool) -> Lines {
+    compose_shape(profile, text, style, points, points, justify)
+}
+
+fn compose_shape(profile: Profile, text: str, style: Style, first: u64, points: u64, justify: bool) -> Lines {
     let lines = Lines {}
-    if points == 0 || points > 10000 || !covered(profile, text) {
+    if first == 0 || first > 10000 || points == 0 || points > 10000 || !covered(profile, text) {
         lines.problem = "invalid measure or text"
         return lines
     }
-    let width = points * 1000
+    let maximum = if first > points { first } else { points }
+    let unreachable = 18446744073709551615u64
     let gap = width_of(profile, style, " ")
     let words = text.split_whitespace()
     let widths: Vec<u64> = []
@@ -33,17 +38,18 @@ fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool
     let next: Vec<u64> = []
     for i: u64 in 0..words.len() {
         let w = width_of(profile, style, words[i])
-        if w > width {
-            lines.problem = "word exceeds $points pt: ${words[i]}"
+        if w > maximum * 1000 {
+            lines.problem = "word exceeds $maximum pt: ${words[i]}"
             return lines
         }
         widths.push(w)
-        cost.push(18446744073709551615u64)
+        cost.push(unreachable)
         next.push(i + 1)
     }
     cost.push(0u64)
     for k: u64 in 0..words.len() {
         let i = words.len() - 1 - k
+        let width = if i == 0 { first * 1000 } else { points * 1000 }
         let used: u64 = 0
         for j: u64 in i..words.len() {
             if j != i { used += gap }
@@ -52,6 +58,7 @@ fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool
             let adjust = justify && !final
             let spaces = gap * (j - i)
             if used > width && (!adjust || (used - width) * 5 > spaces) { break }
+            if cost[j + 1] == unreachable { continue }
             let loss = if adjust { spacing_loss(used, width, spaces) }
                 else { demerits(width - used, width, final, j == i) }
             let total = loss + cost[j + 1]
@@ -60,6 +67,10 @@ fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool
                 next[i] = j + 1
             }
         }
+    }
+    if cost[0] == unreachable {
+        lines.problem = "cannot fit words within paragraph indents"
+        return lines
     }
     let at: u64 = 0
     while at < words.len() {
