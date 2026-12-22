@@ -14,7 +14,7 @@ fn json_string(text: str) -> str {
 
 fn json_report(report: Report) -> str {
     let out = "{\"pages\":${report.pages},\"blanks\":${report.blanks},\"runs\":${report.runs},"
-    out.push("\"notes\":${report.notes},\"links\":${report.links},\"errors\":${report.errors},")
+    out.push("\"fields\":${report.fields},\"notes\":${report.notes},\"links\":${report.links},\"errors\":${report.errors},")
     out.push("\"warnings\":${report.issues.len() - report.errors},\"issues\":[")
     for i: u64 in 0..report.issues.len() {
         let item = report.issues[i]

@@ -1,0 +1,25 @@
+namespace galley
+
+test "field schema reports the actual PDF rectangle on a mirrored verso" {
+    let b = layout(parse("@paper a5\n@style book\n@value wet yes\nStart\n---\n@check wet Rain"))
+    let text = field_schema(b)
+    assert text == "[{\"name\":\"wet\",\"type\":\"checkbox\",\"label\":\"Rain\",\"default\":true,\"line\":6,\"page\":2,\"rect\":[40,522,52,534]}]"
+    assert preflight(b).fields == 1
+    assert field_schema(layout(parse("Text"))) == "[]"
+}
+
+test "preflight rejects duplicate, overlapping or clipped fields" {
+    let b = layout(parse("@field first First\n@field second Second"))
+    assert preflight(b).errors == 0
+    b.pages[0].widgets[1].top = b.pages[0].widgets[0].top
+    b.pages[0].widgets[1].name = "first"
+    b.pages[0].widgets[0].width = 500
+    let report = preflight(b)
+    assert report.errors == 3 && summary(report).contains("field-overlap")
+}
+
+test "a link cannot share a click target with an input widget" {
+    let b = layout(parse("@label a\n## Start\nSee [[a]].\n@field next Next"))
+    b.pages[0].widgets[0].top = b.pages[0].links[0].top
+    assert summary(preflight(b)).contains("field-link")
+}

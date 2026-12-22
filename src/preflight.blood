@@ -7,6 +7,7 @@ struct Report {
     notes: u64 = 0,
     runs: u64 = 0,
     links: u64 = 0,
+    fields: u64 = 0,
     errors: u64 = 0,
     issues: Vec<Issue> = []
 }
@@ -69,6 +70,7 @@ fn structural_proof(book: Book) -> Report {
         issue(mut report, "layout", book.problem, 0, error_line(book.problem), true)
         return report
     }
+    validate_fields(mut report, book)
     validate_anchors(mut report, book)
     validate_links(mut report, book)
     for i: u64 in 0..book.front.len() { proof_page(mut report, book, i, book.front[i]) }
@@ -78,7 +80,7 @@ fn structural_proof(book: Book) -> Report {
 
 fn summary(report: Report) -> str {
     let out = "pages=${report.pages} blanks=${report.blanks} runs=${report.runs} notes=${report.notes} links=${report.links}"
-    out.push(" errors=${report.errors} warnings=${report.issues.len() - report.errors}")
+    out.push(" fields=${report.fields} errors=${report.errors} warnings=${report.issues.len() - report.errors}")
     for item in report.issues {
         let severity = if item.fatal { "error" } else { "warning" }
         out.push("\n$severity ${item.code}")

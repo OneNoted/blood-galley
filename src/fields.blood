@@ -1,0 +1,64 @@
+namespace galley
+
+fn widget_rect(book: Book, i: u64, w: Widget, separator: str) -> str {
+    let x = left_edge(book, i) + w.left
+    let y = book.sheet.height - w.top
+    "[$x$separator${y - w.height}$separator${x + w.width}$separator$y]"
+}
+
+fn field_schema(book: Book) -> str requires book.problem == "" {
+    let out = "["
+    let first = true
+    for i: u64 in 0..book.pages.len() {
+        let index = i + book.front.len()
+        for w in book.pages[i].widgets {
+            if !first { out.push(",") }
+            first = false
+            let kind = if w.check { "checkbox" } else { "text" }
+            let value = if !w.check { json_string(w.value) } else if w.value == "yes" { "true" } else { "false" }
+            out.push("{\"name\":${json_string(w.name)},\"type\":\"$kind\",\"label\":${json_string(w.label)},")
+            out.push("\"default\":$value,\"line\":${w.source},\"page\":${index + 1},")
+            let rect = widget_rect(book, index, w, ",")
+            out.push("\"rect\":$rect}")
+        }
+    }
+    out.push("]")
+    out
+}
+
+fn overlap(x: u64, width: u64, y: u64, height: u64, field: Widget) -> bool {
+    x < field.left + field.width && field.left < x + width &&
+        y < field.top + field.height && field.top < y + height
+}
+
+fn validate_fields(mut report: Report, book: Book) {
+    let names: Map<str,bool> = Map.new()
+    let sheet = book.sheet
+    for i: u64 in 0..book.pages.len() {
+        let p = book.pages[i]
+        let n = i + book.front.len() + 1
+        for j: u64 in 0..p.widgets.len() {
+            let w = p.widgets[j]
+            report.fields += 1
+            if !identifier(w.name) || names.contains_key(w.name) {
+                issue(mut report, "field-name", "invalid or repeated name ${w.name}", n, w.source, true)
+            }
+            names.insert(w.name.clone(), true)
+            if w.top < sheet.top || w.width == 0 || w.height == 0 ||
+                w.left + w.width > sheet.measure || w.top + w.height + p.reserved > sheet.bottom {
+                issue(mut report, "field-area", "field outside body frame", n, w.source, true)
+            }
+            for k: u64 in 0..j {
+                let other = p.widgets[k]
+                if overlap(other.left, other.width, other.top, other.height, w) {
+                    issue(mut report, "field-overlap", "field overlaps ${other.name}", n, w.source, true)
+                }
+            }
+            for hit in p.links {
+                if overlap(hit.left, hit.width, hit.top, hit.height, w) {
+                    issue(mut report, "field-link", "field overlaps a link", n, w.source, true)
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Refs, Preflight, Fold, Impose, Extract, Invalid }
+copy enum Action { Check, Build, Plan, Refs, Fields, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
     json: bool = false,
     strict: bool = false,
@@ -33,8 +33,8 @@ fn publication(args: Vec<str>) -> Job {
         }
         return check
     }
-    if (cmd == "plan" || cmd == "refs") && n <= 3 {
-        let action = if cmd == "plan" { Action.Plan } else { Action.Refs }
+    if (cmd == "plan" || cmd == "refs" || cmd == "fields") && n <= 3 {
+        let action = if cmd == "plan" { Action.Plan } else if cmd == "refs" { Action.Refs } else { Action.Fields }
         return Job { action: action, source: path.clone(), font: if n == 3 { args[2].clone() } else { "" } }
     }
     if cmd == "fold" && (n == 3 || n == 4) {
@@ -76,10 +76,11 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
         return 2u8
     }
-    if writes_pdf(job) || job.action is Action.Check {
+    if writes_pdf(job) || job.action is Action.Check || job.action is Action.Fields {
         let report = structural_proof(book)
         if report.errors > 0 { std.sys.Stdio.eprintln(summary(report)); return 2u8 }
     }
+    if job.action is Action.Fields { std.sys.Stdio.println(field_schema(book)); return 0u8 }
     if job.action is Action.Refs { std.sys.Stdio.println(reference_report(book)); return 0u8 }
     if job.action is Action.Plan { std.sys.Stdio.println(plan(book)); return 0u8 }
     if job.action is Action.Extract {

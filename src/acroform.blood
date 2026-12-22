@@ -8,9 +8,7 @@ fn appearance(ink: str, width: u64, height: u64) -> str {
 }
 
 fn widget_object(book: Book, i: u64, widget: Widget, root: u64, normal: u64) -> str {
-    let x = left_edge(book, i) + widget.left
-    let y = book.sheet.height - widget.top
-    let rect = "[$x ${y - widget.height} ${x + widget.width} $y]"
+    let rect = widget_rect(book, i, widget, " ")
     let out = "<< /Type /Annot /Subtype /Widget /F 4 /P ${page_id(i)} 0 R /Rect $rect /Border [0 0 0]"
     out.push(" /T ${literal(widget.name)} /TU ${pdf_string(widget.label)}")
     if widget.check {
