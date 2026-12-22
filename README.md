@@ -12,6 +12,19 @@ mise run test
 mise run run -- --help
 ```
 
+## Try a complete publication
+
+[The Dawn Count](examples/dawn.gal) is a twelve-page A5 workbook. It combines a linked guide, worked tables, a chart, footnotes and two reusable observation cards. The first PDF has 14 fillable fields. The second pairs the pages for duplex printing on three A4 sheets. The final command produces two loose cards.
+
+```sh
+mise run run -- preflight examples/dawn.gal --strict
+mise run run -- build examples/dawn.gal dawn.pdf
+mise run run -- impose examples/dawn.gal 12 dawn-sheets.pdf
+mise run run -- extract examples/dawn.gal 11-12 cards.pdf
+```
+
+[The workbook guide](docs/releases/v0.11.0.md) covers form fields, paper defaults and how to inspect the field schema.
+
 ## Publish a field report
 
 ```sh
