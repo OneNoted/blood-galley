@@ -268,6 +268,20 @@ def bookproof(folder, font=None):
     print(f"Verified every word, chapter destinations and blank versos over {pages} pages")
 
 
+def referenceproof(folder):
+    guide = Path("docs/reference.md").read_text()
+    examples = re.findall(r"```text\n(.*?)```", guide, re.S)
+    assert len(examples) >= 2
+    for i, example in enumerate(examples):
+        manuscript = folder / f"reference-{i}.gal"
+        pdf = manuscript.with_suffix(".pdf")
+        manuscript.write_text(example)
+        data = run("transfusion", "run", "--", "preflight", manuscript, "--strict", "--json")
+        build(manuscript, pdf)
+        assert inspect(pdf) == json.loads(data)["pages"]
+    print(f"Built and checked {len(examples)} examples from the reference")
+
+
 def preflightproof(folder):
     cmd = ["transfusion", "run", "--", "preflight"]
     for name in ("auction", "census", "dawn", "estuary", "keeper", "lantern", "pressroom"):
@@ -293,6 +307,7 @@ def preflightproof(folder):
 
 
 def proof(folder):
+    referenceproof(folder)
     preflightproof(folder)
     paragraphs(folder, build, boxes)
     bookproof(folder)

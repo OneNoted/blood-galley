@@ -2,6 +2,8 @@
 
 Typeset a manuscript and produce paginated, searchable PDF documents using Blood.
 
+[Manuscript syntax and command reference](docs/reference.md)
+
 ## Build
 
 Install [mise](https://mise.jdx.dev/). It builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter once and shares it between projects.
