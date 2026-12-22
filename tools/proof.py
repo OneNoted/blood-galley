@@ -5,6 +5,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from formproof import fieldproof
 from paragraphproof import paragraphs
 
 
@@ -215,6 +216,7 @@ def notesproof(folder, font=None):
 
 def bookproof(folder, font=None):
     notesproof(folder, font)
+    fieldproof(folder, font, run, inspect, raster, region)
     citationproof(folder, font)
     source = Path("examples/keeper.gal")
     pdf = folder / "keeper.pdf"
@@ -264,7 +266,7 @@ def bookproof(folder, font=None):
 
 def preflightproof(folder):
     cmd = ["transfusion", "run", "--", "preflight"]
-    for name in ("auction", "census", "estuary", "keeper", "lantern", "pressroom"):
+    for name in ("auction", "census", "dawn", "estuary", "keeper", "lantern", "pressroom"):
         source = f"examples/{name}.gal"
         report = json.loads(run(*cmd, source, "--strict", "--json"))
         assert report["pages"] > 0 and report["runs"] > 0 and report["issues"] == []
