@@ -1,6 +1,6 @@
 namespace galley
 
-struct Lines { notes: Vec<LineNote> = [], starts: Vec<u64> = [], rows: Vec<str> = [], problem: str = "" }
+struct Lines { cuts: Vec<bool> = [], notes: Vec<LineNote> = [], starts: Vec<u64> = [], rows: Vec<str> = [], problem: str = "" }
 
 fn demerits(slack: u64, width: u64, final: bool, single: bool) -> u64 {
     let fraction = slack * 1000 / width
@@ -24,6 +24,10 @@ fn compose(profile: Profile, text: str, style: Style, points: u64, justify: bool
 }
 
 fn compose_shape(profile: Profile, text: str, style: Style, first: u64, points: u64, justify: bool) -> Lines {
+    compose_words(profile, text, style, first, points, justify, Dictionary {})
+}
+
+fn compose_words(profile: Profile, text: str, style: Style, first: u64, points: u64, justify: bool, dict: Dictionary) -> Lines {
     let lines = Lines {}
     if first == 0 || first > 10000 || points == 0 || points > 10000 || !covered(profile, text) {
         lines.problem = "invalid measure or text"
@@ -32,35 +36,39 @@ fn compose_shape(profile: Profile, text: str, style: Style, first: u64, points: 
     let maximum = if first > points { first } else { points }
     let unreachable = 18446744073709551615u64
     let gap = width_of(profile, style, " ")
+    let dash = if dict.active { width_of(profile, style, "-") } else { 0 }
     let words = text.split_whitespace()
-    let widths: Vec<u64> = []
+    let parts = pieces(profile, style, dict, words)
     let cost: Vec<u64> = []
     let next: Vec<u64> = []
-    for i: u64 in 0..words.len() {
-        let w = width_of(profile, style, words[i])
-        if w > maximum * 1000 {
-            lines.problem = "word exceeds $maximum pt: ${words[i]}"
+    for part in parts {
+        if part.width > maximum * 1000 {
+            lines.problem = "word exceeds $maximum pt: ${words[part.word]}"
             return lines
         }
-        widths.push(w)
         cost.push(unreachable)
-        next.push(i + 1)
+        next.push(0u64)
     }
     cost.push(0u64)
-    for k: u64 in 0..words.len() {
-        let i = words.len() - 1 - k
+    for k: u64 in 0..parts.len() {
+        let i = parts.len() - 1 - k
         let width = if i == 0 { first * 1000 } else { points * 1000 }
+        let prior = i > 0 && parts[i - 1].internal
         let used: u64 = 0
-        for j: u64 in i..words.len() {
-            if j != i { used += gap }
-            used += widths[j]
-            let final = j + 1 == words.len()
+        let spaces: u64 = 0
+        for j: u64 in i..parts.len() {
+            if j != i && !parts[j - 1].internal { used += gap; spaces += gap }
+            used += parts[j].width
+            let final = j + 1 == parts.len()
             let adjust = justify && !final
-            let spaces = gap * (j - i)
-            if used > width && (!adjust || (used - width) * 5 > spaces) { break }
-            if cost[j + 1] == unreachable { continue }
-            let loss = if adjust { spacing_loss(used, width, spaces) }
-                else { demerits(width - used, width, final, j == i) }
+            let limit = if adjust { width + spaces / 5 } else { width }
+            if used > limit { break }
+            let cut = parts[j].internal
+            let length = used + if cut { dash } else { 0 }
+            if length > limit || cost[j + 1] == unreachable { continue }
+            let loss = if adjust { spacing_loss(length, width, spaces) }
+                else { demerits(width - length, width, final, parts[i].word == parts[j].word) }
+            if cut { loss += if prior { 170000 } else { 30000 } }
             let total = loss + cost[j + 1]
             if total <= cost[i] {
                 cost[i] = total
@@ -73,13 +81,16 @@ fn compose_shape(profile: Profile, text: str, style: Style, first: u64, points: 
         return lines
     }
     let at: u64 = 0
-    while at < words.len() {
+    while at < parts.len() {
         let row: str = ""
         for j: u64 in at..next[at] {
-            if j != at { row.push(" ") }
-            row.push(words[j])
+            if j != at && !parts[j - 1].internal { row.push(" ") }
+            row.push(parts[j].text)
         }
-        lines.starts.push(at)
+        let cut = parts[next[at] - 1].internal
+        if cut { row.push("-") }
+        lines.starts.push(parts[at].word)
+        lines.cuts.push(cut)
         lines.rows.push(row)
         at = next[at]
     }

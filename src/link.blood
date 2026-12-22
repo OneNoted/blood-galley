@@ -25,13 +25,11 @@ fn word_offsets(p: Profile, sheet: Paper, run: Run, words: Vec<str>) -> Vec<u64>
     offsets
 }
 
-fn reference_hits(mut page: Page, p: Profile, sheet: Paper, b: Block, run: Run, first: u64) -> u64 {
+fn reference_hits(mut page: Page, p: Profile, sheet: Paper, b: Block, run: Run, first: u64) {
     let words = run.text.split_whitespace()
-    let end = first + words.len()
     let offsets = word_offsets(p, sheet, run, words)
     hits(mut page, p, run, first, words, offsets, b.refs, Role.Heading)
     hits(mut page, p, run, first, words, offsets, b.calls, Role.Call)
-    end
 }
 
 fn hits(mut page: Page, p: Profile, run: Run, first: u64, words: Vec<str>,

@@ -1,6 +1,6 @@
 namespace galley
 
-struct Run { measure: u64 = 0, justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
+struct Run { cut: bool = false, measure: u64 = 0, justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
 struct Page {
     cover: bool = false,
     chapter: str = "",
@@ -100,7 +100,6 @@ fn paginate(doc: Manuscript) -> Book {
             if y + gap + needed > body_bottom(book, y) { y = sheet.top }
             else { y += gap }
         }
-        let word: u64 = 0
         let at: u64 = 0
         while at < lines.rows.len() {
             let count = fragment_rows(book, lines, at, y, style.leading)
@@ -130,13 +129,13 @@ fn paginate(doc: Manuscript) -> Book {
             for j: u64 in at..at + count {
                 let box = frame(sheet, block, j == 0)
                 let run = Run {
-                    measure: box.measure, justify: justified(doc, block) && j + 1 < lines.rows.len(),
+                    cut: lines.cuts[j], measure: box.measure, justify: justified(doc, block) && j + 1 < lines.rows.len(),
                     x: sheet.margin + line_inset(doc.profile, block, box, lines.rows[j]),
                     y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
                 }
                 if block.refs.len() > 0 || block.calls.len() > 0 {
-                    word = reference_hits(mut book.pages[page], doc.profile, sheet, block, run, word)
+                    reference_hits(mut book.pages[page], doc.profile, sheet, block, run, lines.starts[j])
                 }
                 book.pages[page].runs.push(run)
                 y += style.leading

@@ -56,7 +56,8 @@ fn block_lines(doc: Manuscript, b: Block, sheet: Paper) -> Lines {
     let justify = justified(doc, b)
     let first = frame(sheet, b, true).measure
     let rest = frame(sheet, b, false).measure
-    let lines = compose_shape(doc.profile, b.text, typography(b.kind), first, rest, justify)
+    let dict = if prose(b.kind) { doc.meta.dict } else { Dictionary {} }
+    let lines = compose_words(doc.profile, b.text, typography(b.kind), first, rest, justify, dict)
     if doc.meta.notes == "foot" && lines.problem == "" { attach_notes(mut lines, b) }
     lines
 }

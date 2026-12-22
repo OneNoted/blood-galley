@@ -1,0 +1,58 @@
+namespace galley
+
+struct Dictionary { active: bool = false, patterns: Map<str,str> = Map.new() }
+struct Piece { text: str, word: u64, width: u64, internal: bool }
+
+fn add_pattern(mut dict: Dictionary, text: str) -> bool {
+    let chunks = text.split("-")
+    if chunks.len() < 2 { return false }
+    let key: str = ""
+    for chunk in chunks {
+        if chunk == "" { return false }
+        for c in chunk.chars() {
+            let code = c.to_u64()
+            if code > 127 { continue }
+            if code >= 97 && code <= 122 { continue }
+            if code >= 65 && code <= 90 { continue }
+            return false
+        }
+        key.push(chunk)
+    }
+    if dict.patterns.contains_key(key) { return false }
+    dict.patterns.insert(key, text.clone())
+    dict.active = true
+    true
+}
+
+fn pattern(dict: Dictionary, word: str) -> str {
+    if !dict.active { return "" }
+    if dict.patterns.contains_key(word) { return dict.patterns.get(word) ?? "" }
+    let marks: Vec<str> = [".", ",", "!", "?", ":", ";"]
+    for mark in marks {
+        let pair = word.split_once(mark) ?? continue
+        if pair.after != "" { continue }
+        let entry = dict.patterns.get(pair.before) ?? return ""
+        return "$entry$mark"
+    }
+    ""
+}
+
+fn pieces(p: Profile, style: Style, dict: Dictionary, words: Vec<str>) -> Vec<Piece> {
+    let result: Vec<Piece> = []
+    for i: u64 in 0..words.len() {
+        let word = words[i]
+        let marked = pattern(dict, word)
+        if marked == "" {
+            result.push(Piece { text: word.clone(), word: i, width: width_of(p, style, word), internal: false })
+            continue
+        }
+        let parts = marked.split("-")
+        for j: u64 in 0..parts.len() {
+            result.push(Piece {
+                text: parts[j].clone(), word: i, width: width_of(p, style, parts[j]),
+                internal: j + 1 < parts.len()
+            })
+        }
+    }
+    result
+}
