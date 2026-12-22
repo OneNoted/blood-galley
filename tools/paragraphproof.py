@@ -20,7 +20,7 @@ def loss(row, measure, final, justify):
     return (600000 if justify else 0) + (slack // measure) ** 2
 
 
-def optimum(text, first, rest, justify):
+def optimum(text, first, rest, justify, count=None, balanced=False):
     cuts = [(i, i + 1, "") for i, c in enumerate(text) if c == " " and text[:i].split()[-1] != "77"]
     if "nnnnnnnn" in text:
         start = text.index("nnnnnnnn")
@@ -30,12 +30,14 @@ def optimum(text, first, rest, justify):
     for mask in product((False, True), repeat=len(cuts)):
         edges = [edge for edge, on in zip(cuts, mask) if on]
         edges.append((len(text), len(text), ""))
+        if count is not None and count != len(edges):
+            continue
         rows = []
         total = 0
         previous = 0
         for end, after, suffix in edges:
             row = text[previous:end] + suffix
-            bad = loss(row, rest if rows else first, end == len(text), justify)
+            bad = loss(row, rest if rows else first, end == len(text) and not balanced, justify)
             if bad is None:
                 break
             total += bad
@@ -44,15 +46,15 @@ def optimum(text, first, rest, justify):
             rows.append(row)
             previous = after
         else:
-            candidates.append((total, [-end for end, _, _ in edges], rows))
-    return min(candidates)[2] if candidates else []
+            candidates.append((len(rows) if balanced else 0, total, [-end for end, _, _ in edges], rows))
+    return min(candidates)[-1] if candidates else []
 
 
 def paragraphs(folder, build, boxes):
     rng = Random(2701)
     source = ["@paper a5", "@hyphen nnn-nn-nnn", "@tie 77"]
     wanted = []
-    while len(wanted) < 48:
+    while len(wanted) < 96:
         index = len(wanted)
         parts = [str(i + 1) * rng.randint(1, 5) for i in range(7)]
         parts[2] = "nnnnnnnn"
@@ -61,14 +63,20 @@ def paragraphs(folder, build, boxes):
         text = " ".join(parts)
         first = rng.randint(36, 90)
         rest = rng.randint(36, 90)
-        justify = index % 2 == 0
-        rows = optimum(text, first, rest, justify)
+        balanced = index >= 48 and index % 3 != 0
+        count = rng.randint(2, 7) if index >= 48 and index % 3 != 1 else None
+        justify = index % 2 == 0 and not balanced
+        rows = optimum(text, first, rest, justify, count, balanced)
         if not rows:
             continue
         width = max(first, rest)
         source.extend(["---", f"@inset 90 {234 - width}"])
         if first != rest:
             source.append(("@indent " if first < rest else "@hang ") + str(abs(first - rest)))
+        if balanced:
+            source.append("@balance")
+        if count is not None:
+            source.append(f"@lines {count}")
         if justify:
             source.append("@align justify")
         source.append(text)
@@ -92,4 +100,4 @@ def paragraphs(folder, build, boxes):
             assert abs(float(items[0].attrib["xMin"]) - x) < .02
             assert float(items[-1].attrib["xMax"]) <= 138 + max(first, rest) + .02
         assert composed == expected, (composed, expected)
-    print("Matched 48 paragraph layouts to exhaustive partitions including discretionary breaks and ties")
+    print("Matched 96 paragraph layouts to exhaustive partitions with line counts, balance, ties and discretionary breaks")

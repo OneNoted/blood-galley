@@ -1,0 +1,60 @@
+@paper a5
+@subject Programme for a neighbourhood print workshop
+@language en
+@balance
+@lines 2
+@align center
+# An evening at the letterpress
+
+@align center
+THURSDAY     /     18.00 TO 20.00
+
+@balance
+@align center
+@lines 2
+@inset 30 30
+Bring a line of verse and leave with a small edition of your own.
+
+@align center
+## One line, six copies
+
+@balance
+@lines 3
+@align center
+Choose a drawer of type. Set your line from left to right with each letter upside down. Trade proofs with a neighbour before the final run.
+
+@align center
+## The old ticket office
+
+@balance
+@align center
+@lines 2
+Find the blue door beside the clock tower. The step-free entrance faces the canal.
+
+@keep next
+@align center
+Turn over for the timetable and a space to try your line.
+
+@align center
+*   *   *
+
+---
+@balance
+@align center
+## At the composing stick
+
+| Time | Activity |
+| 18.00 | Choose a face and size |
+| 18.20 | Set a line |
+| 18.50 | Take the first proof |
+| 19.10 | Check spacing and spelling |
+| 19.30 | Print six copies |
+
+@balance
+@lines 2
+@align center
+Try your line here. Leave room for a title or a name underneath it.
+
+@field line Text
+@field credit Name or title
+@check ready My neighbour has checked the proof.
