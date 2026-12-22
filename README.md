@@ -92,3 +92,12 @@ mise run run -- build examples/auction.gal sale.pdf
 ```
 
 [The Dome Sale](examples/auction.gal) sets a narrow auction catalogue with first-line and hanging indents. See [paragraph and page controls](docs/releases/v0.9.0.md) for precise break restrictions, local alignment and author-supplied hyphenation.
+
+## Preflight a print run
+
+```sh
+mise run run -- preflight examples/pressroom.gal --strict
+mise run run -- preflight examples/archipelago.gal "$GALLEY_FONT" --json
+```
+
+[Preflight and editorial checks](docs/releases/v0.10.0.md) covers the report, status codes, source locations and the scope of each check. Every PDF writer now verifies the layout before opening a file.
