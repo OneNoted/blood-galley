@@ -59,7 +59,7 @@ def indexproof(folder, font, run, inspect, boxes):
         assert link["/Contents"] == f"u:{name}, {page}"
         assert link["/Dest"] == [ids[page - 1], "/XYZ", None, 619 - top, None]
         x, y, right, high = link["/Rect"]
-        matching = [w.text for w in labels if x <= float(w.attrib["xMin"]) < right
-                    and y <= 595 - float(w.attrib["yMin"]) < high]
+        matching = [w.text for w in labels if x <= float(w.attrib["xMin"]) < float(w.attrib["xMax"]) <= right
+                    and y <= 595 - (float(w.attrib["yMin"]) + float(w.attrib["yMax"])) / 2 < high]
         assert matching == [str(page)], (name, page, matching)
     print("Matched the archive to independent subject counts and all 88 printed index links")
