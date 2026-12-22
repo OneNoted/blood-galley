@@ -35,6 +35,16 @@ mise run run -- map examples/dawn.gal > dawn.jsonl
 
 [The proof guide](docs/releases/v0.12.0.md) covers layer controls, warning marks and mapping a point on screen to the manuscript line.
 
+## Add a subject index
+
+```sh
+mise run run -- build examples/archive.gal archive.pdf
+mise run run -- subjects examples/archive.gal
+mise run run -- impose examples/archive.gal 16 archive-sheets.pdf
+```
+
+[The Small Archive](examples/archive.gal) is a workshop on cataloguing a box of family papers. Its [subject index](docs/releases/v0.13.0.md) connects 36 topics and their aliases to the first match on each page.
+
 ## Publish a field report
 
 ```sh
