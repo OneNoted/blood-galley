@@ -25,3 +25,11 @@ test "plain editions retain a compact object tree" {
     assert !specimen().contains("/AcroForm")
     assert form_refs(layout(parse("@rule 2"))).objects.len() == 0
 }
+
+test "replaceable text appears only inside the editable appearance boundary" {
+    let b = layout(parse("@value site West\n@field site Where\n@field when Time"))
+    let forms = form_refs(b)
+    assert forms.objects[4].contains("/Tx BMC\nq 0 g BT /Entry 11 Tf 3 6 Td (West) Tj ET Q\nEMC")
+    assert forms.objects[1].contains("/Tx BMC\n\nEMC")
+    assert !extract(b, Embedded {}, ranges("1", 1)).contains("/Tx BMC")
+}
