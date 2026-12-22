@@ -42,6 +42,7 @@ fn font_document(job: Job) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std
     if s.problem != "" { return fail_job(job, "font", s.problem) }
     let p = profile(data, f, s)
     doc.profile = p.clone()
+    if job.action is Action.Fit { return print_preview(job, doc) }
     let book = layout(doc)
     if !covered_pages(p, book.pages) || !covered_pages(p, book.front) {
         return fail_job(job, "font", "font cannot encode all generated text")

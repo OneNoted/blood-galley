@@ -45,12 +45,15 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
     if !(job.action is Action.Invalid) {
         if job.font != "" { return font_document(job)? }
         let source = std.sys.Fs.read_text(job.source)?
-        return publish(job, layout(parse(source)), Embedded {})?
+        let doc = parse(source)
+        if job.action is Action.Fit { return print_preview(job, doc) }
+        return publish(job, layout(doc), Embedded {})?
     }
     std.sys.Stdio.println("usage: galley COMMAND ...")
     std.sys.Stdio.println("  build INPUT OUTPUT.pdf")
     std.sys.Stdio.println("  proof INPUT OUTPUT.pdf [FONT.ttf]")
     std.sys.Stdio.println("  check INPUT")
+    std.sys.Stdio.println("  fit INPUT LINE [FONT.ttf]")
     std.sys.Stdio.println("  locate INPUT PAGE X Y [FONT.ttf]")
     std.sys.Stdio.println("  map INPUT [FONT.ttf]")
     std.sys.Stdio.println("  fields INPUT [FONT.ttf]")

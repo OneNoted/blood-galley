@@ -1,0 +1,30 @@
+namespace galley
+
+test "fit on a continuation previews the whole block without mutating controls" {
+    let d = parse("@lines 8\nOne two\nthree four")
+    let p = preview_counts(d, 3)
+    assert p.problem == "" && p.json.contains("\"source\":2,\"requested\":8")
+    assert p.json.contains("cannot fit exactly 8 lines")
+    assert p.json.contains("\"automatic\":{\"lines\":1")
+    assert p.json.contains("\"lines\":3,\"review\":{\"pages\":1")
+    assert d.blocks[0].controls.count == 8
+}
+
+test "preview recomposes page turns and reports their downstream effects" {
+    let src = "@paper a5\n${test_rows(26)}\n\n@keep\nFirst second third"
+    let p = preview_counts(parse(src), 5)
+    assert p.problem == ""
+    assert p.json.contains("\"lines\":1,\"review\":{\"pages\":1")
+    assert p.json.contains("\"lines\":2,\"review\":{\"pages\":2")
+    assert p.json.contains("\"rows\":[{\"page\":2,\"run\":")
+}
+
+test "preview rejects non-text and unknown lines" {
+    let doc = parse("@field name Label\n\n## Heading")
+    assert preview_counts(doc, 1).problem != ""
+    assert preview_counts(doc, 2).problem != ""
+    assert preview_counts(doc, 4).problem != ""
+    let job = publication(["fit", "file", "3", "face"])
+    assert job.action is Action.Fit && job.line == 3 && job.font == "face"
+    assert !writes_pdf(job)
+}

@@ -1,6 +1,6 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Refs, Subjects, Fields, Map, Locate, Proof, Preflight, Fold, Impose, Extract, Invalid }
+copy enum Action { Check, Build, Plan, Refs, Subjects, Fields, Map, Locate, Fit, Proof, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
     json: bool = false,
     strict: bool = false,
@@ -10,6 +10,7 @@ struct Job {
     output: str = "",
     selection: str = "",
     spot: Spot = Spot {},
+    line: u64 = 0,
     size: u64 = 0
 }
 
@@ -21,6 +22,10 @@ fn publication(args: Vec<str>) -> Job {
     let path = args[1]
     if cmd == "check" && n == 2 { return Job { action: Action.Check, source: path.clone() } }
     if cmd == "build" && n == 3 { return Job { action: Action.Build, source: path.clone(), output: args[2].clone() } }
+    if cmd == "fit" && (n == 3 || n == 4) {
+        let font = if n == 4 { args[3].clone() } else { "" }
+        return Job { action: Action.Fit, source: path.clone(), line: count_value(args[2]), font: font }
+    }
     if cmd == "locate" && (n == 5 || n == 6) {
         let spot = Spot { page: count_value(args[2]), x: millipoints(args[3]), y: millipoints(args[4]) }
         let font = if n == 6 { args[5].clone() } else { "" }
