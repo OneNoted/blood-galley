@@ -1,6 +1,6 @@
 namespace galley
 
-struct Bar { name: str, value: u64 }
+struct Bar { source: u64 = 0, name: str, value: u64 }
 struct Chart { bars: Vec<Bar> = [], maximum: u64 = 0, label: u64 = 0, problem: str = "" }
 
 fn count_value(text: str) -> u64 {
@@ -33,7 +33,7 @@ fn chart_rows(doc: Manuscript, first: u64) -> Chart {
             chart.problem = "line ${b.line}: chart exceeds page height"
             return chart
         }
-        chart.bars.push(Bar { name: pair.after.clone(), value: value })
+        chart.bars.push(Bar { source: b.line, name: pair.after.clone(), value: value })
         if value > chart.maximum { chart.maximum = value }
         if width > chart.label { chart.label = width }
     }
@@ -52,16 +52,18 @@ fn place_chart(mut book: Book, mut y: u64, chart: Chart) {
     for i: u64 in 0..chart.bars.len() {
         let bar = chart.bars[i]
         book.pages[page].runs.push(Run {
+            source: bar.source,
             x: sheet.margin, y: y + 16, kind: Kind.Bar, style: cell_style(false), text: bar.name.clone()
         })
-        book.pages[page].boxes.push(Box { x: x, y: y + 6, width: span, height: 12, fill: "0.91 0.94 0.94" })
+        book.pages[page].boxes.push(Box { source: bar.source, x: x, y: y + 6, width: span, height: 12, fill: "0.91 0.94 0.94" })
         if bar.value > 0 {
             let width = (span * bar.value + chart.maximum / 2) / chart.maximum
             let ink = if bar.value == chart.maximum { "0.80 0.27 0.12" } else { "0.09 0.37 0.40" }
-            book.pages[page].boxes.push(Box { x: x, y: y + 6, width: width, height: 12, fill: ink })
+            book.pages[page].boxes.push(Box { source: bar.source, x: x, y: y + 6, width: width, height: 12, fill: ink })
         }
         let label = "${bar.value}"
         book.pages[page].runs.push(Run {
+            source: bar.source,
             x: sheet.margin + sheet.measure - width_of(book.profile, style, label) / 1000, y: y + 16,
             kind: Kind.Bar, style: style, text: label
         })

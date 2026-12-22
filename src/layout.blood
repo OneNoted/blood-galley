@@ -1,6 +1,15 @@
 namespace galley
 
-struct Run { cut: bool = false, measure: u64 = 0, justify: bool = false, x: u64, y: u64, style: Style, kind: Kind, text: str }
+struct Run {
+    source: u64 = 0,
+    block: u64 = 0,
+    row: u64 = 0,
+    rows: u64 = 0,
+    cut: bool = false,
+    measure: u64 = 0,
+    justify: bool = false,
+    x: u64, y: u64, style: Style, kind: Kind, text: str
+}
 struct Page {
     cover: bool = false,
     chapter: str = "",
@@ -122,14 +131,15 @@ fn paginate(doc: Manuscript) -> Book {
                 let marker = Style { face: Face.Bold, size: 10, leading: 17 }
                 let width = width_of(doc.profile, marker, mark) / 1000
                 book.pages[page].runs.push(Run {
-                    x: sheet.margin + 16 - width, y: y + style.size, style: marker,
+                    source: block.line, x: sheet.margin + 16 - width, y: y + style.size, style: marker,
                     kind: Kind.Marker, text: mark
                 })
             }
             for j: u64 in at..at + count {
                 let box = frame(sheet, block, j == 0)
                 let run = Run {
-                    cut: lines.cuts[j], measure: box.measure, justify: justified(doc, block) && j + 1 < lines.rows.len(),
+                    source: source_line(block, lines.starts[j]), block: block.line,
+                    row: j, rows: lines.rows.len(), cut: lines.cuts[j], measure: box.measure, justify: justified(doc, block) && j + 1 < lines.rows.len(),
                     x: sheet.margin + line_inset(doc.profile, block, box, lines.rows[j]),
                     y: y + style.size, style: style,
                     kind: kind, text: lines.rows[j].clone()
