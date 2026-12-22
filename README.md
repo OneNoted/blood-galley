@@ -25,6 +25,16 @@ mise run run -- extract examples/dawn.gal 11-12 cards.pdf
 
 [The workbook guide](docs/releases/v0.11.0.md) covers form fields, paper defaults and how to inspect the field schema.
 
+## Review edits on a proof
+
+```sh
+mise run run -- proof examples/dawn.gal corrections.pdf
+mise run run -- locate examples/dawn.gal 5 100 149.7
+mise run run -- map examples/dawn.gal > dawn.jsonl
+```
+
+[The proof guide](docs/releases/v0.12.0.md) covers layer controls, warning marks and mapping a point on screen to the manuscript line.
+
 ## Publish a field report
 
 ```sh
