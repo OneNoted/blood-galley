@@ -206,12 +206,7 @@ export PATH="$PWD/galley:$PATH"</pre>
   </article>
   <article>
     <div class="typed">
-<pre class="shell">curl -fsSLO \
-  https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-sh install.sh
-export PATH="$HOME/.blood/bin:$PATH"
-
-git clone https://github.com/OneNoted/blood-galley
+<pre class="shell">git clone https://github.com/OneNoted/blood-galley
 cd blood-galley
 blood pkg fetch
 mkdir -p build
@@ -220,7 +215,7 @@ export PATH="$PWD/build:$PATH"</pre>
     </div>
     <div class="said">
       <h3>Or build it</h3>
-      <p>Galley is written in <a href="https://blood-lang.org">Blood</a> and needs nothing else, apart from the Clang that Blood itself asks for.</p>
+      <p>Galley is written in Blood. Install the compiler from <a href="https://blood-lang.org">blood-lang.org</a> first. It needs Clang, and Galley needs nothing more.</p>
     </div>
   </article>
   <article>
