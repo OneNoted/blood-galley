@@ -20,7 +20,7 @@ test "every command answers for a good manuscript" {
             assert command(line) == 0
         }
         let out = std.sys.Stdio.Capture.stdout_text()?
-        assert out.starts_with("walk.gal: 1 page, 0 notes, 1 link, 1 field, no warnings\n{\"pages\":1") && out.contains("labels=1 citations=1") && out.contains("\"kind\":\"run\"")
+        assert out.starts_with("walk.gal: 1 page, 1 link, 1 field, no warnings\n{\"pages\":1") && out.contains("labels=1 citations=1") && out.contains("\"kind\":\"run\"")
     }
 }
 
