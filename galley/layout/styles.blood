@@ -13,6 +13,7 @@ priv const TITLE: galley.text.Style = galley.text.Style { face: .Bold, size: 32,
 priv const CHAPTER: galley.text.Style = galley.text.Style { face: .Bold, size: 26, leading: 32 }
 
 priv const RULE_HEIGHT: u64 = 22
+priv const BULLET: u32 = 0x2022
 priv const CONTINUED: str = "Contents (continued)"
 
 priv fn style_of(kind: Kind) -> galley.text.Style {

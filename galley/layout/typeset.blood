@@ -231,7 +231,10 @@ priv fn mark_start(mut book: Book, faces: galley.text.Faces, block: Block, page:
             let chapter = block.kind is .Chapter(_)
             book.anchors.push(Anchor { title: block.text(), label: label.clone(), chapter, page, top })
         }
-        .Bullet => mark_item(mut book.pages[page], faces, "-", top, block.line)
+        .Bullet => {
+            let mark = if faces.covers(BULLET) { std.text.from_scalar(BULLET) } else { "-" }
+            mark_item(mut book.pages[page], faces, mark, top, block.line)
+        }
         .Number { number } => mark_item(mut book.pages[page], faces, "$number.", top, block.line)
         _ => {}
     }

@@ -14,11 +14,11 @@ priv fn read_back(file: [u8]) -> (pdf.CheckSummary, str) fails { pdf.Error, std.
 }
 
 test "an independent reader finds every page and its text in every edition" {
-    let book = set("@style book\n@value who Mira\n@cover Tides\n@contents\n@label a\n@chapter Low (water)\nSee [[a]].[^n]\n@note n A dock.\n@field who Name\n@check ok Done")?
+    let book = set("@style book\n@value who Mira\n@cover Tides\n@contents\n@label a\n@chapter Low (water)\nSee [[a]]. Dock[^n]\n@note n A dock.\n@field who Name\n@check ok Done")?
     let count = book.pages.len()
     for file in [book.to_pdf(), book.to_proof()] {
         let (summary, text) = read_back(file)?
-        assert summary.pages == count && text.contains("Low (water)") && text.contains("See 5.[1]")
+        assert summary.pages == count && text.contains("Low (water)") && text.contains("See 5. Dock[1]")
     }
     let (flat, text) = read_back(book.extract([1, 5]))?
     assert flat.pages == 2 && text.contains("Mira") && text.contains("Tides")
@@ -57,11 +57,11 @@ test "furniture mirrors on facing pages" {
     assert ink(report, 1, false).contains("70 796 Td (A trip)") && ink(report, 1, false).contains("(2  /  2)")
 }
 
-test "justified lines spread whole units and plain lines stay whole" {
-    let book = set("@paper a5\n@inset 140 159\n@align justify\n1 2 3 4 5 6")?
-    assert ink(book, 0, false).contains("[(1 ) -41 (2 ) -42 (3)] TJ") && ink(book, 0, false).contains("(4 5 6) Tj")
-    let tight = set("@paper a5\n@inset 140 161\n@align justify\n1 2 3 4 5 6")?
-    assert ink(tight, 0, false).contains("[(1 ) 42 (2 ) 42 (3)] TJ")
+test "justified lines spread whole units and the last line stays whole" {
+    let wide = ink(set("@paper a5\n@inset 144 144\n@align justify\n1 2 3 4 5 6")?, 0, false)
+    assert wide.contains("[(1 ) -83 (2 ) -83 (3 ) -84 (4)] TJ") && wide.contains("(5 6) Tj")
+    let tight = ink(set("@paper a5\n@inset 142 142\n@align justify\n1 2 3 4 5 6 7 8")?, 0, false)
+    assert tight.contains("[(1 ) 41 (2 ) 42 (3 ) 42 (4 ) 42 (5)] TJ") && tight.contains("(6 7 8) Tj")
 }
 
 test "field values can be edited on screen and are ink on paper" {

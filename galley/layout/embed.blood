@@ -8,5 +8,6 @@ pub fn Manuscript.embed(m: Manuscript, face: galley.truetype.Face) -> galley.tex
         }
         chars.push(sample.char)
     }
+    if face.glyph(BULLET).is_some() { chars.push(BULLET) }
     .Embedded(try { face.subset(chars)? } catch { problem => fail .Font(problem) })
 }

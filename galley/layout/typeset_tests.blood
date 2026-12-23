@@ -36,7 +36,7 @@ test "a heading stays with the paragraph, chart or table below it" {
 test "list items hang and numbering starts again after a paragraph" {
     let book = set("+ First\n+ Second\nInterlude\n+ Third\n- Last")?
     let runs = book.pages[0].runs
-    assert page_texts(book, 0) == ["1.", "First", "2.", "Second", "Interlude", "1.", "Third", "-", "Last"]
+    assert page_texts(book, 0) == ["1.", "First", "2.", "Second", "Interlude", "1.", "Third", "•", "Last"]
     assert runs[0].baseline == runs[1].baseline && runs[1].x == 24 && runs[3].baseline - runs[1].baseline == 21
 }
 

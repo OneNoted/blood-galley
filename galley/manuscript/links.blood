@@ -43,7 +43,10 @@ priv fn bind_words(mut p: Parser) fails { Error } {
 priv fn bind_call(p: Parser, mut word: Word, mut called: Vec<Note>, mut used: Set<u64>) fails { Error } {
     let head = word.text.split_once("[^") ?? return
     let tail = head.after.split_once("]") ?? fail .Line { line: word.line, message: "missing ] in ${word.text}" }
-    if !is_identifier(tail.before) || tail.after.contains("[^") || word.text.contains("[[") {
+    if word.text.contains("[[") || tail.after.contains("[^") {
+        fail .Line { line: word.line, message: "put each note call and page reference in a word of its own, not ${word.text}" }
+    }
+    if !is_identifier(tail.before) {
         fail .Line { line: word.line, message: "malformed note call ${word.text}" }
     }
     let .Some(id) = p.notes.lookup(tail.before) else { fail .Line { line: word.line, message: "unknown note ${tail.before}" } }
