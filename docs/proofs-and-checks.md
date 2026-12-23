@@ -13,7 +13,7 @@ A mistake in the manuscript stops every command. It names the line, and no file 
 
 ```sh
 $ galley build walk.gal
-walk.gal:3: unknown page label quay
+walk.gal:6: unknown page label paht
 ```
 
 A warning is a place to look at. The PDF is written anyway.

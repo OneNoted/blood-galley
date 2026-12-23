@@ -197,7 +197,8 @@ function set() {
   showProblems(report)
   sheets.classList.toggle('stale', !answer.pdf)
   if (!answer.pdf) {
-    facts.textContent = 'These are the last pages that worked'
+    if (!pages.length) sheets.replaceChildren()
+    facts.textContent = pages.length ? 'These are the last pages that worked' : 'The pages appear once the mistake is gone'
     return
   }
   pages = openPdf(answer.pdf).pages
