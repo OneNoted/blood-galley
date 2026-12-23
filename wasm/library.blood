@@ -1,0 +1,44 @@
+namespace galley.wasm
+
+priv const PROOF: u32 = 1
+priv const SHEETS: u32 = 2
+priv const SIGNATURE: u64 = 16
+
+priv fn typeset(manuscript: [u8], font: [u8]) -> galley.Book fails { galley.Error } {
+    let parsed = galley.Manuscript.from_utf8(manuscript)?
+    if font.is_empty() { return parsed.typeset(.Standard)? }
+    let face = try { galley.truetype.Face.parse(font.to_vec())? } catch { problem => fail .Font(problem) }
+    parsed.typeset(parsed.embed(face)?)?
+}
+
+priv fn deliver(answer: [u8], mut out: [u8]) -> i32 {
+    if answer.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, answer) }
+    answer.len().to_i32()
+}
+
+priv fn refuse(error: galley.Error, mut out: [u8]) -> i32 {
+    0 - deliver(std.json.encode(galley.Report.refusal(error)), mut out)
+}
+
+priv fn build(manuscript: [u8], font: [u8], edition: u32, mut out: [u8]) -> i32 {
+    let file = try {
+        let book = typeset(manuscript, font)?
+        match edition {
+            PROOF => book.to_proof()
+            SHEETS => book.impose(book.gather(SIGNATURE)?)
+            _ => book.to_pdf()
+        }
+    } catch { error => return refuse(error, mut out) }
+    deliver(file, mut out)
+}
+
+priv fn check(manuscript: [u8], font: [u8], mut out: [u8]) -> i32 {
+    let report = try { typeset(manuscript, font)?.review() } catch { error => return refuse(error, mut out) }
+    deliver(std.json.encode(report), mut out)
+}
+
+priv fn map(manuscript: [u8], font: [u8], mut out: [u8]) -> i32 {
+    let book = try { typeset(manuscript, font)? } catch { error => return refuse(error, mut out) }
+    let pages = [book.map(i) for i in 0..book.pages.len()]
+    deliver(std.json.encode(pages), mut out)
+}

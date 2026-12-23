@@ -1,0 +1,29 @@
+namespace galley.wasm
+
+priv fn text(out: [u8], size: i32) -> str { std.text.from_utf8_lossy(out[..size.to_u64()]) }
+
+test "a manuscript comes back as a PDF in every edition" {
+    let out: Vec<u8> = Vec.filled(100_000, 0)
+    for edition in [0u32, PROOF, SHEETS] {
+        let size = build("# Hello\nWorld", "", edition, mut out)
+        assert size > 0 && text(out, size).starts_with("%PDF-")
+    }
+}
+
+test "a problem comes back as a report with its line" {
+    let out: Vec<u8> = Vec.filled(1000, 0)
+    let size = build("Text\n[[lost]]", "", 0, mut out)
+    assert size < 0 && text(out, 0 - size).contains("\"line\":2,\"message\":\"unknown page label lost\"")
+    assert map("", "", mut out) < 0 && check(b"\xFF", "", mut out) < 0 && build("A", "no font", 0, mut out) < 0
+}
+
+test "a short buffer is left alone and told the size it needs" {
+    let short: Vec<u8> = Vec.filled(4, 7)
+    let size = check("Text", "", mut short)
+    assert size > 4 && short == [7, 7, 7, 7]
+    let long: Vec<u8> = Vec.filled(size.to_u64(), 0)
+    assert check("Text", "", mut long) == size && text(long, size).starts_with("{\"pages\":1")
+    let pages: Vec<u8> = Vec.filled(10_000, 0)
+    let written = map("Text", "", mut pages)
+    assert text(pages, written).starts_with("[{\"page\":1,\"role\":\"body\"")
+}

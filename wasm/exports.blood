@@ -1,0 +1,12 @@
+namespace galley.wasm
+
+@export("galley_build")
+pub fn galley_build(manuscript: [u8], font: [u8], edition: u32, mut out: [u8]) -> i32 {
+    build(manuscript, font, edition, mut out)
+}
+
+@export("galley_check")
+pub fn galley_check(manuscript: [u8], font: [u8], mut out: [u8]) -> i32 { check(manuscript, font, mut out) }
+
+@export("galley_map")
+pub fn galley_map(manuscript: [u8], font: [u8], mut out: [u8]) -> i32 { map(manuscript, font, mut out) }
