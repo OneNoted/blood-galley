@@ -40,7 +40,7 @@ pub fn Dictionary.hyphenate(mut d: Dictionary, pattern: str) -> bool {
 
 priv fn Dictionary.split(d: Dictionary, word: str) -> Vec<str> {
     if d.syllables.get_cloned(word) is .Some(found) { return found }
-    let end = std.text.rskip_bytes(word, 0, { byte => ".,!?:;".contains(std.text.from_scalar(byte.to_u32())) })
+    let end = std.text.rskip_bytes(word, word.len(), { byte => ".,!?:;".contains(std.text.from_scalar(byte.to_u32())) })
     if end + 1 != word.len() { return [] }
     let parts = d.syllables.get_cloned(word[..end]) ?? return []
     parts[parts.len() - 1].push(word[end..])

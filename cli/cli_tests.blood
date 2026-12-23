@@ -48,7 +48,7 @@ test "a PDF is replaced and any other file is left alone" {
         assert command("build a.gal out.pdf") == 0 && std.sys.Fs.read("out.pdf")? != first
         assert command("build a.gal a.gal") == 1 && std.sys.Fs.read_text("a.gal")? == "Two"
         assert std.sys.Stdio.Capture.stderr_text()?.contains("a.gal: already exists and is another kind of file")
-        assert command("build a.gal -") == 0 && std.sys.Stdio.Capture.stdout_text()?.starts_with("%PDF-")
+        assert command("build a.gal -") == 0 && std.sys.Stdio.Capture.stdout_bytes().view_of().starts_with("%PDF-")
     }
 }
 
@@ -66,9 +66,9 @@ test "fonts are inspected, subset and embedded" {
     }
 }
 
-test "text that is not UTF-8 is named with its byte" {
+test "text that is not UTF-8 is named with its line" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
-        std.sys.Fs.write("latin.gal", b"caf\xE9 au lait")?
-        assert command("check latin.gal") == 1 && std.sys.Stdio.Capture.stderr_text()? == "latin.gal: not UTF-8 text at byte 3\n"
+        std.sys.Fs.write("latin.gal", b"Un\ncaf\xE9 au lait")?
+        assert command("check latin.gal") == 1 && std.sys.Stdio.Capture.stderr_text()? == "latin.gal:2: the text is not valid UTF-8\n"
     }
 }

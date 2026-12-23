@@ -36,6 +36,12 @@ test "blank lines and notes do not split a table, a chart or a numbered list" {
     assert m.blocks[3].kind is .Number { number: 2 } && m.blocks[5].kind is .Number { number: 1 }
 }
 
+test "a marker right below prose, a table or a chart starts its own block" {
+    let m = Manuscript.parse("Text\n---\n| A | B |\n| 1 | 2 |\n@label a\n## One\n@bar 1 x\n@label b\n@chapter Two\nText\n@keep\nText")?
+    assert kinds(m) == "p|tSbCpp"
+    assert m.blocks[3].kind is .Section { label: .Some(a) } && a == "a" && m.blocks[5].kind is .Chapter { label: .Some(b) } && b == "b"
+}
+
 test "an empty or unfinished manuscript is refused at its line" {
     assert refusal("\n ") == "line 1: the manuscript is empty"
     assert refusal("---\n---") == "line 1: the manuscript has only page breaks"

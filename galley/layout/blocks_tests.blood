@@ -20,7 +20,7 @@ test "tables that cannot be set name the line at fault" {
     assert refusal("| A | B |\n|1|2|3|") == "line 2: expected 2 cells like the heading, found 3"
     assert refusal("|x|y|\n|x|").starts_with("line 2")
     assert refusal("| A | |\n| 1 | 2 |") == "line 1: empty column heading"
-    let word = std.text.repeat("W", 40)
+    let word = std.text.repeat("W", 60)
     assert refusal("| $word | b |\n| 1 | 2 |").contains("the table needs at least")
 }
 

@@ -3,7 +3,6 @@ namespace galley_cli
 priv enum Failure {
     Manuscript { path: str, error: galley.Error }
     File { path: str, kind: std.sys.IoKind }
-    Encoding { path: str, at: u64 }
     Occupied { path: str }
 }
 
@@ -13,27 +12,23 @@ impl std.Show for Failure {
             .Manuscript { path, error: .Line { line, message } } => "$path:$line: $message"
             .Manuscript { path, error } => "$path: $error"
             .File { path, kind } => "$path: $kind"
-            .Encoding { path, at } => "$path: not UTF-8 text at byte $at"
             .Occupied { path } => "$path: already exists and is another kind of file, choose a different name"
         })
     }
 }
 
-priv fn read_text(path: str) -> str needs { std.sys.Fs } fails { Failure } {
-    try { std.sys.Fs.read_text(path)? } catch {
-        std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind }
-        std.Malformed { at } => fail .Encoding { path: path.clone(), at }
-    }
+priv fn read_file(path: str) -> Vec<u8> needs { std.sys.Fs } fails { Failure } {
+    try { std.sys.Fs.read(path)? } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
 }
 
 priv fn open_face(path: str) -> galley.truetype.Face needs { std.sys.Fs } fails { Failure } {
-    let data = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
+    let data = read_file(path)?
     try { galley.truetype.Face.parse(move data)? } catch { problem => fail .Manuscript { path: path.clone(), error: .Font(problem) } }
 }
 
 priv fn open_manuscript(path: str, font: Option<str>) -> (galley.Manuscript, galley.text.Faces) needs { std.sys.Fs } fails { Failure } {
-    let text = read_text(path)?
-    let manuscript = try { galley.Manuscript.parse(text)? } catch { error => fail .Manuscript { path: path.clone(), error } }
+    let bytes = read_file(path)?
+    let manuscript = try { galley.Manuscript.from_utf8(bytes)? } catch { error => fail .Manuscript { path: path.clone(), error } }
     let .Some(file) = font else { return (manuscript, .Standard) }
     let face = open_face(file)?
     let faces = try { manuscript.embed(face)? } catch { error => fail .Manuscript { path: path.clone(), error } }

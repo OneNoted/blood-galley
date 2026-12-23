@@ -214,7 +214,7 @@ priv fn show(view: View, manuscript: str, font: Option<str>) needs { std.sys.Fs,
 priv fn subset(face: str, text: str, output: str) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
     let parsed = open_face(face)?
     let chars: Vec<u32> = []
-    for char in read_text(text)?.chars() {
+    for char in std.text.from_utf8_lossy(read_file(text)?).chars() {
         let code: u32 = char
         if code >= 32 { chars.push(code) }
     }
