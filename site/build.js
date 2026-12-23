@@ -9,7 +9,7 @@ const wasm = new Response(Bun.file(`${target}/galley.wasm`), { headers: { 'conte
 const galley = await load(wasm)
 
 const example = (name) => Bun.file(`${root}/examples/${name}.gal`).text()
-const escape = (text) => text.replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)
+const escape = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`)
 
 const MARGIN = 4
 const span = (range) => {
@@ -26,6 +26,22 @@ async function pagesOf(name, edition = editions.reading) {
 async function svg(page, { top = 0, bottom = page.height, label } = {}) {
   const view = `viewBox="0 ${top} ${page.width} ${bottom - top}" width="${page.width}" height="${bottom - top}"`
   return `<svg xmlns="http://www.w3.org/2000/svg" ${view} role="group" aria-label="${label}">${await page.paint({ links: false })}</svg>`
+}
+
+const drawnLine = /<text class="\w+" x="([\d.]+)" y="([\d.]+)"[^>]*>(.*?)<\/text>/g
+
+async function compare(name) {
+  const source = await example(name)
+  const { pages, report } = galley.map(source)
+  if (report) return
+  for (const page of openPdf(galley.build(source).pdf).pages) {
+    const found = (await page.paint()).matchAll(drawnLine)
+    const drawn = new Set(Array.from(found, ([, x, y, line]) => `${x} ${y} ${line.replace(/<[^>]+>/g, '')}`))
+    for (const { x, baseline, words } of pages[page.number - 1].runs) {
+      const line = `${x / 1000} ${baseline / 1000} ${escape(words.map((word) => word.text).join(' '))}`
+      if (!drawn.has(line)) throw new Error(`${name}, page ${page.number}: the preview lacks "${line}"`)
+    }
+  }
 }
 
 const fragments = {
@@ -78,7 +94,9 @@ async function fill(html) {
 await mkdir(`${target}/examples`, { recursive: true })
 await cp(`${root}/wasm/galley.js`, `${target}/galley.js`)
 for (const name of await readdir(`${root}/examples`)) {
-  if (name.endsWith('.gal')) await cp(`${root}/examples/${name}`, `${target}/examples/${name}`)
+  if (!name.endsWith('.gal')) continue
+  await compare(name.slice(0, -4))
+  await cp(`${root}/examples/${name}`, `${target}/examples/${name}`)
 }
 for (const name of await readdir(`${root}/site`)) {
   if (name === 'build.js' || name === 'index.html') continue

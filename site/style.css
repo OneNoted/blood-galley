@@ -337,6 +337,11 @@ select {
   line-height: 1.5;
 }
 
+.problems > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .problems button {
   padding: 0;
   border: 0;

@@ -112,7 +112,7 @@ async function paint(sheet) {
   if (sheet.key === key) return
   sheet.key = key
   const marks = await page.paint()
-  if (sheet.page !== page) return
+  if (sheet.key !== key) return
   const size = `viewBox="0 0 ${page.width} ${page.height}"`
   sheet.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" ${size}><g class="here"></g>${marks}</svg>`
   drawings.set(sheet, sheet.firstChild)
