@@ -54,6 +54,18 @@ test "a problem prints its place and leaves no file" {
     }
 }
 
+test "chosen sheets and pages keep their numbers" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("a.gal", std.text.repeat("Page\n---\n", 9))?
+        assert command("impose a.gal --signature 8 --sheets 2-3 --plan") == 0
+        let head = "pages=9 sheets=2 signatures=2 padding=3 stock=1190x842pt\n"
+        assert std.sys.Stdio.Capture.stdout_text()? == "${head}2 signature=1 depth=1 front=6|3 back=4|5\n3 signature=2 depth=0 front=pad|9 back=pad|pad\n"
+        assert command("impose a.gal some.pdf --sheets last") == 0 && command("build a.gal cut.pdf --pages 2,4-5") == 0
+        let errors = std.sys.Stdio.Capture.stderr_text()?
+        assert errors == "some.pdf: 1 sheet, print on both sides and flip on the short edge\ncut.pdf: 3 pages\n"
+    }
+}
+
 test "a PDF is replaced and any other file is left alone" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.write_text("a.gal", "One")?

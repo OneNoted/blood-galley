@@ -4,7 +4,7 @@ namespace galley
 pub struct Spread { pub left: Option<u64>, pub right: Option<u64> }
 
 @derive(Eq)
-pub struct Sheet { pub signature: u64, pub depth: u64, pub front: Spread, pub back: Spread }
+pub struct Sheet { pub number: u64, pub signature: u64, pub depth: u64, pub front: Spread, pub back: Spread }
 
 @derive(Copy)
 priv struct Media { width: u64, height: u64, inset: u64 }
@@ -26,7 +26,7 @@ priv fn gather_pages(pages: u64, size: u64) -> Vec<Sheet> fails { Error } {
             let outer = first + 2 * depth
             let inner = last - 2 * depth
             sheets.push(Sheet {
-                signature: i + 1, depth,
+                number: sheets.len() + 1, signature: i + 1, depth,
                 front: Spread { left: panel(pages, inner), right: panel(pages, outer) },
                 back: Spread { left: panel(pages, outer + 1), right: panel(pages, inner - 1) },
             })
@@ -48,18 +48,20 @@ pub fn Book.impose(book: Book, sheets: [Sheet]) -> Vec<u8> {
     let media = stock(book)
     let sides: Vec<galley.pdf.Canvas> = []
     for sheet in sheets {
-        for spread in [sheet.front, sheet.back] {
-            let side = galley.pdf.Canvas.new(media.height)
-            if media.inset > 0 { draw_press_marks(mut side, media) }
-            let creep = thousandths(book.creep * sheet.depth)
-            let left = media.inset
-            let right = media.inset + book.paper.width
-            draw_panel(mut side, book, pages, spread.left, left, left * 1000 + creep, media.inset)
-            draw_panel(mut side, book, pages, spread.right, right, right * 1000 - creep, media.inset)
-            sides.push(side)
-        }
+        for spread in [sheet.front, sheet.back] { sides.push(draw_side(book, pages, media, spread, sheet.depth)) }
     }
     paper_edition(book, sides, media)
+}
+
+priv fn draw_side(book: Book, pages: [galley.pdf.Canvas], media: Media, spread: Spread, depth: u64) -> galley.pdf.Canvas {
+    let side = galley.pdf.Canvas.new(media.height)
+    if media.inset > 0 { draw_press_marks(mut side, media) }
+    let creep = thousandths(book.creep * depth)
+    let left = media.inset
+    let right = media.inset + book.paper.width
+    draw_panel(mut side, book, pages, spread.left, left, left * 1000 + creep, media.inset)
+    draw_panel(mut side, book, pages, spread.right, right, right * 1000 - creep, media.inset)
+    side
 }
 
 priv fn thousandths(micrometres: u64) -> u64 { (micrometres * 72000 + 12700) / 25400 }
@@ -97,9 +99,8 @@ pub fn Book.folding_plan(book: Book, sheets: [Sheet]) -> str {
     }
     let out = "pages=${book.pages.len()} sheets=${sheets.len()} signatures=${signatures.len()} padding=$blanks"
     out.push(" stock=${media.width}x${media.height}pt")
-    for i in 0..sheets.len() {
-        let sheet = sheets[i]
-        out.push("\n${i + 1} signature=${sheet.signature} depth=${sheet.depth} ")
+    for sheet in sheets {
+        out.push("\n${sheet.number} signature=${sheet.signature} depth=${sheet.depth} ")
         if book.creep > 0 { out.push("shift=${galley.pdf.points(thousandths(sheet.depth * book.creep))}pt ") }
         out.push("front=${spread_label(book, sheet.front)} back=${spread_label(book, sheet.back)}")
     }
