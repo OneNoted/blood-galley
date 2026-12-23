@@ -116,7 +116,10 @@ test "a proof draws its layers in physical coordinates and flags warnings" {
     let alone = set("@paper a5\n## Alone")?
     let flagged = std.text.from_utf8_lossy(mark_up(alone, 0, galley.pdf.Canvas.new(595), alone.review()).bytes())
     assert flagged.contains("(PROOF  1/1  body)") && flagged.contains("(!2)") && flagged.contains("WARNINGS  1")
-    assert source_of(alone.to_proof()).contains("/OCGs [")
+    assert flagged.contains("BT /Proof 7 Tf 34 517 Td (!2) Tj") && source_of(alone.to_proof()).contains("/OCGs [")
+    let index = set("@term Ash\n@term Birch\n@index trees\nAsh, birch.")?
+    let beside = std.text.from_utf8_lossy(mark_up(index, 1, galley.pdf.Canvas.new(842), Report {}).bytes())
+    assert beside.contains("(3) Tj") && beside.contains("(1) Tj") && !beside.contains("(2) Tj")
 }
 
 test "an embedded face is subset, mapped back to text and used for every width" {
@@ -129,8 +132,10 @@ test "an embedded face is subset, mapped back to text and used for every width" 
     book.faces = faces
     let file = source_of(book.to_pdf())
     for part in [
-        "/BaseFont /GALLEY+Embedded /Encoding /Identity-H", "/W [1 [750 750 750]]", "/Ascent 750 /Descent -256",
+        "/BaseFont /GALLEY+SampleOne /Encoding /Identity-H", "/W [1 [750 750 750]]", "/Ascent 750 /Descent -256",
     ] { assert file.contains(part) }
+    let shared = [galley.truetype.Glyph { char, id: 7, advance: 500 } for char in [0x20u32, 0xA0]]
+    assert glyph_ids(shared) == [0, 0, 0, 7, 0, 7] && unicode_map(shared).contains("<0001> <0020>\n<0002> <00A0>")
     let map = unicode_map([galley.truetype.Glyph { char: 0x1F600, id: 1, advance: 0 }; 101])
     assert map.contains("100 beginbfchar\n<0001> <D83DDE00>") && map.contains("1 beginbfchar\n<0065>")
 }

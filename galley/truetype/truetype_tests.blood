@@ -28,6 +28,12 @@ pub fn sample_digits(units: u64) -> Vec<u8> {
     build_font(chars, units, 0, 1)
 }
 
+priv fn sample_names() -> std.bytes.Bytes {
+    let out = words([0, 2, 30, 3, 1, 0x409, 4, 10, 0, 3, 1, 0x409, 6, 24, 10])
+    for char in "Wrong(Sample) One".chars() { out.push_u16_be(char.to_u16()) }
+    out
+}
+
 priv fn build_font(chars: [Glyph], units: u64, permissions: u64, composite_of: u64) -> Vec<u8> {
     let outlines = [words([]), square(), composite(composite_of), square()]
     let glyf = std.bytes.Bytes.new()
@@ -51,7 +57,7 @@ priv fn build_font(chars: [Glyph], units: u64, permissions: u64, composite_of: u
         Part { tag: "OS/2", data: os2 }, Part { tag: "cmap", data: write_character_map(chars) },
         Part { tag: "glyf", data: glyf }, Part { tag: "head", data: head }, Part { tag: "hhea", data: hhea },
         Part { tag: "hmtx", data: words([600, 1, 1500, 2, 3, 0xFFFE]) }, Part { tag: "loca", data: loca },
-        Part { tag: "maxp", data: maxp },
+        Part { tag: "maxp", data: maxp }, Part { tag: "name", data: sample_names() },
     ]
     assemble(parts).into_vec()
 }

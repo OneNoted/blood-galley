@@ -29,10 +29,7 @@ priv fn add_embedded(mut w: galley.pdf.Writer, subset: galley.truetype.Subset) -
     let heights = "/Ascent ${metrics.ascent} /Descent ${metrics.descent} /CapHeight ${metrics.cap_height}"
     let shape = "/FontBBox [$bounds] $heights /Flags 4 /ItalicAngle 0 /StemV 80"
     let descriptor = w.add("<< /Type /FontDescriptor /FontName /$name $shape /FontFile2 $file >>")
-    let glyphs = std.bytes.Bytes.new()
-    glyphs.push_u16_be(0)
-    for glyph in subset.glyphs { glyphs.push_u16_be(glyph.id.to_u16()) }
-    let map = w.stream("", glyphs)
+    let map = w.stream("", glyph_ids(subset.glyphs))
     let widths = std.text.join(["${glyph.advance}" for glyph in subset.glyphs], " ")
     let system = "<< /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
     let glyph_data = "/FontDescriptor $descriptor /CIDToGIDMap $map /W [1 [$widths]]"
@@ -40,6 +37,13 @@ priv fn add_embedded(mut w: galley.pdf.Writer, subset: galley.truetype.Subset) -
     let unicode = w.stream("", unicode_map(subset.glyphs))
     let encoding = "/Encoding /Identity-H /DescendantFonts [$descendant] /ToUnicode $unicode"
     w.add("<< /Type /Font /Subtype /Type0 /BaseFont /$name $encoding >>")
+}
+
+priv fn glyph_ids(glyphs: [galley.truetype.Glyph]) -> std.bytes.Bytes {
+    let ids = std.bytes.Bytes.new()
+    ids.push_u16_be(0)
+    for glyph in glyphs { ids.push_u16_be(glyph.id.to_u16()) }
+    ids
 }
 
 priv const BLOCK: u64 = 100
