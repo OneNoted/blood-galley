@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 enum Action { Check, Build, Plan, Refs, Subjects, Fields, Map, Locate, Fit, Proof, Preflight, Fold, Impose, Extract, Invalid }

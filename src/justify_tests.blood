@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "space adjustment distributes residual units and preserves encoded spaces" {
     assert line_operator(Profile {}, "1 2 3", normal(), 25) == "[(1 ) -41 (2 ) -42 (3)] TJ"

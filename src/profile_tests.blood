@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn test_face() -> Profile {
     let p = Profile { embedded: true }

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn normal() -> Style { Style { face: Face.Roman, size: 12, leading: 17 } }
 

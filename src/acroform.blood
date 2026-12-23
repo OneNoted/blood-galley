@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct FormRefs { catalog: str = "", pages: Vec<str> = [], objects: Vec<str> = [] }
 

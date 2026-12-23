@@ -1,0 +1,169 @@
+namespace galley.truetype
+
+priv const CHECKSUM: u64 = 0xB1B0AFBA
+priv const WRAP: u64 = 0x1_0000_0000
+priv const MAX_NESTING: u64 = 32
+
+@derive(Copy, Eq)
+pub struct Glyph { pub char: u32, pub id: u64, pub advance: u64 }
+
+pub struct Subset {
+    pub name: str
+    pub metrics: Metrics
+    pub glyphs: Vec<Glyph>
+    pub outlines: u64
+    pub file: std.bytes.Bytes
+    priv places: Map<u32, u64>
+}
+
+pub fn Subset.place_of(s: Subset, char: u32) -> Option<u64> { s.places.lookup(char) }
+
+pub fn Subset.advance_of(s: Subset, char: u32) -> u64 {
+    if s.places.lookup(char) is .Some(place) { s.glyphs[place].advance } else { 0 }
+}
+
+@derive(Copy)
+priv enum Visit { Open, Done { id: u64 } }
+
+priv struct Closure { order: Vec<u64> = [], visits: Map<u64, Visit> = Map.new() }
+
+priv fn include(mut closure: Closure, face: Face, glyph: u64, depth: u64) -> u64 fails { Error } {
+    match closure.visits.lookup(glyph) {
+        .Some(.Done { id }) => return id
+        .Some(.Open) => fail .BadOutline { glyph }
+        .None => {}
+    }
+    if depth > MAX_NESTING || glyph >= face.glyphs { fail .BadOutline { glyph } }
+    let outline = outline(face, glyph)?
+    let .Some(places) = component_places(outline) else { fail .BadOutline { glyph } }
+    let id = closure.order.len()
+    closure.order.push(glyph)
+    closure.visits.insert(glyph, .Open)
+    for place in places { include(mut closure, face, u16_at(outline, place), depth + 1)? }
+    closure.visits.insert(glyph, .Done { id })
+    id
+}
+
+pub fn Face.subset(face: Face, chars: [u32]) -> Subset fails { Error } {
+    let wanted = chars.to_vec()
+    wanted.sort()
+    wanted.dedup()
+    let closure = Closure {}
+    include(mut closure, face, 0, 0)?
+    let glyphs: Vec<Glyph> = []
+    let places: Map<u32, u64> = Map.new()
+    for char in wanted {
+        let .Some(glyph) = face.glyph(char) else { fail .MissingCharacter { char } }
+        let id = include(mut closure, face, glyph, 0)?
+        let (advance, _) = metric_record(face, glyph)
+        places.insert(char, glyphs.len())
+        glyphs.push(Glyph { char, id, advance: (advance * 1000 + face.units / 2) / face.units })
+    }
+    Subset {
+        name: postscript_name(face), metrics: face_metrics(face),
+        outlines: closure.order.len(), file: write_font(face, closure, glyphs)?, glyphs, places,
+    }
+}
+
+priv struct Outlines {
+    glyf: std.bytes.Bytes = std.bytes.Bytes.new()
+    loca: std.bytes.Bytes = std.bytes.Bytes.new()
+    hmtx: std.bytes.Bytes = std.bytes.Bytes.new()
+}
+
+priv fn copy_outlines(face: Face, closure: Closure) -> Outlines fails { Error } {
+    let out = Outlines {}
+    for glyph in closure.order {
+        let start = out.glyf.len()
+        out.loca.push_u32_be(start.to_u32())
+        let outline = outline(face, glyph)?
+        out.glyf.push_bytes(outline)
+        for place in component_places(outline) ?? [] {
+            if closure.visits.lookup(u16_at(outline, place)) is .Some(.Done { id }) {
+                out.glyf.put_u16_be(start + place, id.to_u16())
+            }
+        }
+        pad(mut out.glyf)
+        let (advance, bearing) = metric_record(face, glyph)
+        out.hmtx.push_u16_be(advance.to_u16())
+        out.hmtx.push_u16_be(bearing.to_u16())
+    }
+    out.loca.push_u32_be(out.glyf.len().to_u32())
+    out
+}
+
+priv fn pad(mut out: std.bytes.Bytes) { out.resize((out.len() + 3) / 4 * 4, 0) }
+
+priv fn checksum(data: [u8]) -> u64 {
+    let sum: u64 = 0
+    for i in 0..data.len() / 4 { sum = (sum + u32_at(data, i * 4)) % WRAP }
+    let tail: u64 = 0
+    for i in data.len() / 4 * 4..(data.len() + 3) / 4 * 4 {
+        tail = tail * 256 + if i < data.len() { data[i].to_u64() } else { 0 }
+    }
+    (sum + tail) % WRAP
+}
+
+priv struct Part { tag: str, data: std.bytes.Bytes }
+
+priv fn write_font(face: Face, closure: Closure, glyphs: [Glyph]) -> std.bytes.Bytes fails { Error } {
+    let outlines = copy_outlines(face, closure)?
+    let count = closure.order.len().to_u16()
+    let tags: Vec<str> = [
+        "OS/2", "cmap", "cvt ", "fpgm", "gasp", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "name", "post", "prep",
+    ]
+    let parts: Vec<Part> = []
+    for tag in tags {
+        let table = find_table(face.data, tag)
+        if table.size == 0 || (tag == "post" && table.size < 32) { continue }
+        let data = std.bytes.Bytes.new()
+        match tag {
+            "glyf" => data.push_bytes(outlines.glyf)
+            "loca" => data.push_bytes(outlines.loca)
+            "hmtx" => data.push_bytes(outlines.hmtx)
+            "cmap" => data = write_character_map(glyphs)
+            "post" => data.push_bytes(face.data[table.at..table.at + 32])
+            _ => data.push_bytes(face.data[table.at..table.at + table.size])
+        }
+        match tag {
+            "post" => data.put_u32_be(0, 0x30000)
+            "hhea" => data.put_u16_be(34, count)
+            "maxp" => data.put_u16_be(4, count)
+            "head" => {
+                data.put_u32_be(8, 0)
+                data.put_u16_be(50, 1)
+            }
+            "OS/2" if table.size >= 68 && !glyphs.is_empty() => {
+                data.put_u16_be(64, std.num.min(glyphs[0].char, 0xFFFF).to_u16())
+                data.put_u16_be(66, std.num.min(glyphs[glyphs.len() - 1].char, 0xFFFF).to_u16())
+            }
+            _ => {}
+        }
+        parts.push(Part { tag: tag.clone(), data })
+    }
+    assemble(parts)
+}
+
+priv fn assemble(parts: [Part]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_u32_be(0x10000)
+    out.push_u16_be(parts.len().to_u16())
+    push_search_fields(mut out, parts.len(), 16)
+    let offset = 12 + 16 * parts.len()
+    let adjustment: u64 = 0
+    for part in parts {
+        if part.tag == "head" { adjustment = offset + 8 }
+        out.push_str(part.tag)
+        out.push_u32_be(checksum(part.data).to_u32())
+        out.push_u32_be(offset.to_u32())
+        out.push_u32_be(part.data.len().to_u32())
+        offset += (part.data.len() + 3) / 4 * 4
+    }
+    for part in parts {
+        out.push_bytes(part.data)
+        pad(mut out)
+    }
+    let sum = checksum(out)
+    out.put_u32_be(adjustment, ((CHECKSUM + WRAP - sum) % WRAP).to_u32())
+    out
+}

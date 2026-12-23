@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "term matching folds ASCII case and trims outer punctuation" {
     assert term_key("Harbour,   ROAD.") == "harbour road"

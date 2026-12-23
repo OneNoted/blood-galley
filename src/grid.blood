@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Box { source: u64 = 0, x: u64, y: u64, width: u64, height: u64, fill: str }
 struct GridRow { cells: Vec<Lines> = [], height: u64 = 0 }

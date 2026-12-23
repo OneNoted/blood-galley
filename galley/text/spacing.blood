@@ -1,0 +1,41 @@
+namespace galley.text
+
+@derive(Copy)
+pub struct Placed { pub x: u64, pub width: u64 }
+
+@derive(Copy)
+priv struct Spacing { units: u64 = 0, gaps: u64 = 1, tighter: bool = false }
+
+priv fn too_loose(extra: u64, spaces: u64) -> bool { extra * 5 > spaces * 4 }
+
+pub fn Faces.is_loose(faces: Faces, style: Style, slack: u64, words: u64) -> bool {
+    too_loose(slack, faces.width(style, " ") * (words - 1))
+}
+
+priv fn Spacing.fill(natural: u64, measure: u64, spaces: u64, gaps: u64, size: u64) -> Spacing {
+    if gaps == 0 || natural == measure { return Spacing {} }
+    if natural > measure {
+        return Spacing { units: (natural - measure + size - 1) / size, gaps, tighter: true }
+    }
+    if too_loose(measure - natural, spaces) { return Spacing {} }
+    Spacing { units: (measure - natural) / size, gaps }
+}
+
+pub fn Faces.place(faces: Faces, style: Style, words: [str], measure: Option<u64>) -> Vec<Placed> {
+    let space = faces.width(style, " ")
+    let placed: Vec<Placed> = []
+    let x: u64 = 0
+    for word in words {
+        let width = faces.width(style, word)
+        placed.push(Placed { x, width })
+        x += width + space
+    }
+    let .Some(points) = measure else { return placed }
+    let gaps = words.len() - 1
+    let spacing = Spacing.fill(x - space, points * 1000, space * gaps, gaps, style.size)
+    for i in 0..placed.len() {
+        let moved = spacing.units * i / spacing.gaps * style.size
+        if spacing.tighter { placed[i].x -= moved } else { placed[i].x += moved }
+    }
+    placed
+}

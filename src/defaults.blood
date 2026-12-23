@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Answer { line: u64, text: str }
 

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "join physical lines until structural markers" {
     let doc = parse("# Report\r\n\nFirst   day\n of spring.\n## Birds\n> Flight.\n---\nEnd")

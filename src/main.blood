@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn specimen() -> str {
     render(layout(parse("# Galley\nA specimen of searchable text.")))

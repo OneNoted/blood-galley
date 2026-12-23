@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "labels name heading ordinals and retain physical targets after front matter" {
     let source = "@style book\n@contents\n## Foreword\n@label dock-1\n@chapter Landing\n@label Ferry_2\n## Landing"

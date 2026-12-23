@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "fit on a continuation previews the whole block without mutating controls" {
     let d = parse("@lines 8\nOne two\nthree four")

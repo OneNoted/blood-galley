@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "nest the inner sheet under the outer one in an eight page signature" {
     let run = gather(8, 16)

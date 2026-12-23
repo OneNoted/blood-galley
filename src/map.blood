@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn section_page(book: Book, i: u64) -> view Page {
     if i < book.front.len() { return book.front[i] }

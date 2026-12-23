@@ -1,6 +1,6 @@
 Package {
-    name: "galley"
-    version: "0.14.0"
+    name: "galley-cli"
+    version: "0.15.0"
     src: "src"
-    entry: "galley.main"
+    entry: "galley_cli.main"
 }

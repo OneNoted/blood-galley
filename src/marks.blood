@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn stock(book: Book) -> Media {
     let edge: u64 = if book.meta.crop { 18 } else { 0 }

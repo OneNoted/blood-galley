@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "size columns by word and phrase widths" {
     let doc = parse("| Day | Description |\n| 12 | Walk the north bank at noon |")

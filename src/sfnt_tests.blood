@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "directory reads big endian offsets and rejects truncated tables" {
     let data = std.bytes.Bytes.new()

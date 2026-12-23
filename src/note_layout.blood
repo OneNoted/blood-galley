@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct NoteEntry {
     lines: Vec<str>, height: u64, marker: str,

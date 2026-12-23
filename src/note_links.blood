@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 struct Location { page: u64 = 0, top: u64 = 0 }

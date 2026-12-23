@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn widget_rect(book: Book, i: u64, w: Widget, separator: str) -> str {
     let x = left_edge(book, i) + w.left

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "reciprocal endnote links cross a contents shift and a blank verso" {
     let src = "@style book\n@contents\nText[^a].\n@note a Background."

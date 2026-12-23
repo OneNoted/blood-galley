@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "calls share one bottom rule and preserve source order" {
     let source = "@paper a5\n@notes foot\nOne[^a] and two[^b].\n@note b Second.\n@note a First."

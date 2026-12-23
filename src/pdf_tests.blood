@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "PDF literals escape parentheses and backslashes" {
     assert literal("a (b) \\ c") == "(a \\(b\\) \\\\ c)"

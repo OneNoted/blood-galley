@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 struct Split { before: u64 = 2, after: u64 = 2, explicit: bool = false }

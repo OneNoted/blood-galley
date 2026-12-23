@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "format four applies deltas to nonzero indexed glyphs" {
     let data = std.bytes.Bytes.new()

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "PDF hit boxes exclude punctuation and include the mirrored list offset" {
     let b = layout(parse("@style book\n@paper a5\n@label start\n## Home\n---\n- ([[start]])."))

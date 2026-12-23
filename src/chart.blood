@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Bar { source: u64 = 0, name: str, value: u64 }
 struct Chart { bars: Vec<Bar> = [], maximum: u64 = 0, label: u64 = 0, problem: str = "" }

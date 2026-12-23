@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn page_count(book: Book) -> u64 { book.front.len() + book.pages.len() }
 

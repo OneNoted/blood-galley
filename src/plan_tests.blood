@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "page plan lists physical leaves, blanks, anchors and shifted margins" {
     let source = "@style book\n@paper a5\n@contents\n@chapter North\n## Fjord\n---\nBay"

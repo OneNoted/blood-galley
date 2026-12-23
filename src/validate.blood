@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 struct Paired { calls: u64 = 0, entries: u64 = 0 }

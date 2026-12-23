@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Cells { values: Vec<str> = [], line: u64 }
 struct Table { sheet: Paper, profile: Profile, rows: Vec<Cells> = [], widths: Vec<u64> = [], problem: str = "" }

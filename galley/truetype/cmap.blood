@@ -1,0 +1,130 @@
+namespace galley.truetype
+
+priv fn character_map(data: [u8], maps: Table) -> Option<Table> {
+    let count = u16_at(data, maps.at + 2)
+    if 4 + 8 * count > maps.size { return .None }
+    let found: Option<Table> = .None
+    for i in 0..count {
+        let row = maps.at + 4 + i * 8
+        let platform = u16_at(data, row)
+        let encoding = u16_at(data, row + 2)
+        if platform != 0 && !(platform == 3 && (encoding == 1 || encoding == 10)) { continue }
+        let offset = u32_at(data, row + 4)
+        if offset + 16 > maps.size { continue }
+        let at = maps.at + offset
+        match u16_at(data, at) {
+            12 => {
+                let size = u32_at(data, at + 4)
+                if offset + size <= maps.size && 16 + u32_at(data, at + 12) * 12 <= size { return .Some(Table { at, size }) }
+            }
+            4 => {
+                let size = u16_at(data, at + 2)
+                let stride = u16_at(data, at + 6)
+                if stride % 2 == 0 && stride > 0 && offset + size <= maps.size && 16 + stride * 4 <= size {
+                    found = .Some(Table { at, size })
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+priv fn in_groups(data: [u8], map: Table, char: u64) -> u64 {
+    let low: u64 = 0
+    let high = u32_at(data, map.at + 12)
+    while low < high {
+        let middle = (low + high) / 2
+        let group = map.at + 16 + middle * 12
+        let first = u32_at(data, group)
+        if char < first { high = middle } else if char > u32_at(data, group + 4) { low = middle + 1 } else {
+            return u32_at(data, group + 8) + char - first
+        }
+    }
+    0
+}
+
+priv fn in_segments(data: [u8], map: Table, char: u64) -> u64 {
+    if char >= 0xFFFF { return 0 }
+    let stride = u16_at(data, map.at + 6)
+    let low: u64 = 0
+    let high = stride / 2
+    while low < high {
+        let middle = (low + high) / 2
+        let last = map.at + 14 + 2 * middle
+        if u16_at(data, last) < char { low = middle + 1 } else if u16_at(data, last + stride + 2) > char { high = middle } else {
+            let first = u16_at(data, last + stride + 2)
+            let delta = u16_at(data, last + 2 * stride + 2)
+            let offset_at = last + 3 * stride + 2
+            let offset = u16_at(data, offset_at)
+            if offset == 0 { return (char + delta) % 0x10000 }
+            let at = offset_at + offset + 2 * (char - first)
+            if at + 2 > map.at + map.size { return 0 }
+            let glyph = u16_at(data, at)
+            return if glyph == 0 { 0 } else { (glyph + delta) % 0x10000 }
+        }
+    }
+    0
+}
+
+pub fn Face.glyph(face: Face, char: u32) -> Option<u64> {
+    let grouped = u16_at(face.data, face.cmap.at) == 12
+    let id = if grouped { in_groups(face.data, face.cmap, char.to_u64()) } else { in_segments(face.data, face.cmap, char.to_u64()) }
+    if id == 0 || id >= face.glyphs { .None } else { .Some(id) }
+}
+
+priv fn push_search_fields(mut out: std.bytes.Bytes, count: u64, step: u64) {
+    let exponent: u64 = 0
+    while 2 << exponent <= count { exponent += 1 }
+    let power: u64 = 1 << exponent
+    out.push_u16_be((step * power).to_u16())
+    out.push_u16_be(exponent.to_u16())
+    out.push_u16_be((step * (count - power)).to_u16())
+}
+
+priv fn write_character_map(glyphs: [Glyph]) -> std.bytes.Bytes {
+    let basic = [glyph for glyph in glyphs if glyph.char < 0xFFFF]
+    let segments = basic.len() + 1
+    let short = 16 + 8 * segments
+    let has_short = short < 0x10000 && !basic.is_empty()
+    let out = std.bytes.Bytes.new()
+    out.push_u16_be(0)
+    out.push_u16_be(if has_short { 2 } else { 1 })
+    if has_short {
+        out.push_u16_be(3)
+        out.push_u16_be(1)
+        out.push_u32_be(20)
+    }
+    out.push_u16_be(3)
+    out.push_u16_be(10)
+    out.push_u32_be(if has_short { (20 + short).to_u32() } else { 12 })
+    if has_short { push_segments(mut out, basic, short) }
+    out.push_u16_be(12)
+    out.push_u16_be(0)
+    out.push_u32_be((16 + 12 * glyphs.len()).to_u32())
+    out.push_u32_be(0)
+    out.push_u32_be(glyphs.len().to_u32())
+    for glyph in glyphs {
+        out.push_u32_be(glyph.char)
+        out.push_u32_be(glyph.char)
+        out.push_u32_be(glyph.id.to_u32())
+    }
+    out
+}
+
+priv fn push_segments(mut out: std.bytes.Bytes, glyphs: [Glyph], size: u64) {
+    let segments = glyphs.len() + 1
+    out.push_u16_be(4)
+    out.push_u16_be(size.to_u16())
+    out.push_u16_be(0)
+    out.push_u16_be((segments * 2).to_u16())
+    push_search_fields(mut out, segments, 2)
+    for glyph in glyphs { out.push_u16_be(glyph.char.to_u16()) }
+    out.push_u16_be(0xFFFF)
+    out.push_u16_be(0)
+    for glyph in glyphs { out.push_u16_be(glyph.char.to_u16()) }
+    out.push_u16_be(0xFFFF)
+    for glyph in glyphs { out.push_u16_be(((0x10000 + glyph.id - glyph.char.to_u64()) % 0x10000).to_u16()) }
+    out.push_u16_be(1)
+    out.resize(out.len() + segments * 2, 0)
+}

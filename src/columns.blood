@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 struct Columns { first: u64, middle: u64, end: u64, height: u64 }

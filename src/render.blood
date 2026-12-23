@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn paint_using(sheet: Paper, p: Profile, text: str, face: str, size: u64, x: u64, y: u64) -> str {
     "BT /$face $size Tf $x ${sheet.height - y} Td ${encode_run(p, text)} Tj ET\n"

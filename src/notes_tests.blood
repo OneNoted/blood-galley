@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "number notes in call order independently of definition placement" {
     let source = "@contents\n@note second Beta\nText[^first], then more[^second].\n@note first Alpha"

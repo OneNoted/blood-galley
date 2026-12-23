@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "field defaults have editable states and static paper appearances" {
     let b = layout(parse("@value wet yes\n@value place Bay (north)\n@field place Station\n@check wet Rain"))

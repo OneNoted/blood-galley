@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "sfnt table sums use zero padding and wrapping addition" {
     assert table_sum([1u8]) == 16777216

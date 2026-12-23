@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "facing leaves alternate measured running heads and folios" {
     let book = layout(parse("@style book\n@paper a5\n# Voyage\n@chapter North\nOne\n---\nTwo\n---\nThree"))

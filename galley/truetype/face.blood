@@ -1,0 +1,155 @@
+namespace galley.truetype
+
+priv const RESTRICTED: u64 = 0x0302
+
+@derive(Eq, Copy)
+pub enum Error {
+    NotTrueType
+    Variable
+    MissingTables
+    BadMetrics
+    Restricted
+    NoCharacterMap
+    BadOutline { glyph: u64 }
+    MissingCharacter { char: u32 }
+}
+
+impl std.Show for Error {
+    fn show(error: Self, mut s: str) {
+        s.push(match error {
+            .NotTrueType => "not a TrueType font file"
+            .Variable => "a variable font cannot be embedded, use a static instance"
+            .MissingTables => "required TrueType tables are missing or cut short"
+            .BadMetrics => "the metrics tables contradict each other"
+            .Restricted => "the font forbids embedding or subsetting"
+            .NoCharacterMap => "the font has no Unicode character map in format 4 or 12"
+            .BadOutline { glyph } => "the outline of glyph $glyph is damaged"
+            .MissingCharacter { char } => "the font has no ${character_name(char)}"
+        })
+    }
+}
+
+pub fn character_name(char: u32) -> str {
+    "'${std.text.from_scalar(char)}' (U+${std.text.fmt_hex_u64_upper(char.to_u64(), 4)})"
+}
+
+@derive(Copy)
+priv struct Table { at: u64 = 0, size: u64 = 0 }
+
+pub struct Face {
+    pub units: u64
+    pub glyphs: u64
+    pub advances: u64
+    priv data: Vec<u8>
+    priv head: Table
+    priv hhea: Table
+    priv hmtx: Table
+    priv os2: Table
+    priv cmap: Table
+    priv loca: Table
+    priv glyf: Table
+    priv long_offsets: bool
+}
+
+priv fn u16_at(data: [u8], at: u64) -> u64 { std.bytes.load_u16_be(data, at).to_u64() }
+
+priv fn u32_at(data: [u8], at: u64) -> u64 { std.bytes.load_u32_be(data, at).to_u64() }
+
+priv fn has_directory(data: [u8]) -> bool {
+    if data.len() < 12 || u32_at(data, 0) != 0x10000 { return false }
+    let count = u16_at(data, 4)
+    let end = 12 + count * 16
+    if count == 0 || count > 256 || end > data.len() { return false }
+    for i in 0..count {
+        let row = 12 + i * 16
+        let at = u32_at(data, row + 8)
+        if at < end || at + u32_at(data, row + 12) > data.len() || at % 4 != 0 { return false }
+        if i > 0 && u32_at(data, row) <= u32_at(data, row - 16) { return false }
+    }
+    true
+}
+
+priv fn find_table(data: [u8], tag: str) -> Table {
+    for i in 0..u16_at(data, 4) {
+        let row = 12 + i * 16
+        if data[row..row + 4].eq(tag) { return Table { at: u32_at(data, row + 8), size: u32_at(data, row + 12) } }
+    }
+    Table {}
+}
+
+pub fn Face.parse(move data: Vec<u8>) -> Face fails { Error } {
+    if !has_directory(data) { fail .NotTrueType }
+    if find_table(data, "fvar").size > 0 { fail .Variable }
+    let head = find_table(data, "head")
+    let hhea = find_table(data, "hhea")
+    let maxp = find_table(data, "maxp")
+    let os2 = find_table(data, "OS/2")
+    let hmtx = find_table(data, "hmtx")
+    let loca = find_table(data, "loca")
+    let glyf = find_table(data, "glyf")
+    let maps = find_table(data, "cmap")
+    if head.size < 54 || hhea.size < 36 || maxp.size < 32 || os2.size < 10 || glyf.size == 0 || maps.size < 12 {
+        fail .MissingTables
+    }
+    let units = u16_at(data, head.at + 18)
+    let glyphs = u16_at(data, maxp.at + 4)
+    let advances = u16_at(data, hhea.at + 34)
+    let offsets = u16_at(data, head.at + 50)
+    if units < 16 || units > 16384 || advances == 0 || advances > glyphs || offsets > 1
+        || hmtx.size < 2 * (glyphs + advances) || loca.size < (glyphs + 1) * (2 + 2 * offsets) {
+        fail .BadMetrics
+    }
+    if u16_at(data, os2.at + 8) & RESTRICTED != 0 { fail .Restricted }
+    let .Some(cmap) = character_map(data, maps) else { fail .NoCharacterMap }
+    Face { units, glyphs, advances, head, hhea, hmtx, os2, cmap, loca, glyf, long_offsets: offsets == 1, data }
+}
+
+priv fn metric_record(face: Face, glyph: u64) -> (u64, u64) {
+    if glyph < face.advances {
+        let at = face.hmtx.at + 4 * glyph
+        return (u16_at(face.data, at), u16_at(face.data, at + 2))
+    }
+    let advance = u16_at(face.data, face.hmtx.at + 4 * (face.advances - 1))
+    let bearing = face.hmtx.at + 4 * face.advances + 2 * (glyph - face.advances)
+    (advance, u16_at(face.data, bearing))
+}
+
+priv fn scaled(face: Face, value: u64) -> i64 {
+    let thousandths = (value * 1000 + face.units / 2) / face.units
+    if value < 0x8000 { return thousandths.to_i64() }
+    0 - (((0x10000 - value) * 1000 + face.units / 2) / face.units).to_i64()
+}
+
+pub struct Metrics { pub bounds: Vec<i64>, pub ascent: i64, pub descent: i64, pub cap_height: i64 }
+
+priv fn face_metrics(face: Face) -> Metrics {
+    let ascent = scaled(face, u16_at(face.data, face.hhea.at + 4))
+    let has_caps = face.os2.size >= 90 && u16_at(face.data, face.os2.at) >= 2
+    Metrics {
+        bounds: [scaled(face, u16_at(face.data, face.head.at + 36 + 2 * i)) for i in 0..4],
+        ascent, descent: scaled(face, u16_at(face.data, face.hhea.at + 6)),
+        cap_height: if has_caps { scaled(face, u16_at(face.data, face.os2.at + 88)) } else { ascent },
+    }
+}
+
+priv fn postscript_name(face: Face) -> str {
+    let names = find_table(face.data, "name")
+    if names.size < 6 { return "Embedded" }
+    let count = u16_at(face.data, names.at + 2)
+    let storage = u16_at(face.data, names.at + 4)
+    if 6 + 12 * count > names.size { return "Embedded" }
+    for i in 0..count {
+        let row = names.at + 6 + 12 * i
+        if u16_at(face.data, row) != 3 || u16_at(face.data, row + 6) != 6 { continue }
+        let length = u16_at(face.data, row + 8)
+        let start = storage + u16_at(face.data, row + 10)
+        if length % 2 != 0 || start + length > names.size { continue }
+        let name = ""
+        for j in 0..length / 2 {
+            let unit = u16_at(face.data, names.at + start + j * 2)
+            if unit < 128 && (std.text.is_ascii_alnum(unit.to_u8()) || unit == 45) { name.push_scalar(unit.to_u32()) }
+        }
+        if !name.is_empty() { return name }
+    }
+    "Embedded"
+}

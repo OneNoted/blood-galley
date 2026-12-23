@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "JSON escapes control characters and retains Unicode" {
     assert json_string("Å\n\"\\") == "\"Å\\u000A\\\"\\\\\""

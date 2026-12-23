@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Part { name: str, bytes: std.bytes.Bytes }
 

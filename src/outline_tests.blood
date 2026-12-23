@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "outline destinations follow the page tree and preserve parentheses" {
     let book = layout(parse("## Part (I)\nIntro\n---\n## Return"))

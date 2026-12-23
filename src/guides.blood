@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn frame_guides(book: Book, i: u64, p: Page) -> str {
     if p.blank { return "" }

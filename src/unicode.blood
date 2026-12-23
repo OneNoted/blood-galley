@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn hex_value(value: u64, digits: u64) -> str {
     let alphabet = "0123456789ABCDEF"

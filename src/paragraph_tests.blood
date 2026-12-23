@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "center and right align within the narrowed frame and reset" {
     let source = "@paper a5\n@align center\n@inset 20 24\n@keep\n1234\n@align right\n1234\n\n1234"

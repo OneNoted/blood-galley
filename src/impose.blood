@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn points_from_microns(microns: u64) -> str {
     decimal_points((microns * 72000 + 12700) / 25400)

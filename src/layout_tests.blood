@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "avoid singleton lines above and below a page break" {
     assert fit_rows(Split {}, 1, 4, false) == 0

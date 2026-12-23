@@ -1,0 +1,36 @@
+namespace galley.pdf
+
+test "text strings escape ASCII and fall back to UTF-16" {
+    assert text_string("a (b) \\ c") == "(a \\(b\\) \\\\ c)" && text_string("Ö") == "<FEFF00D6>"
+    assert utf16(0x1F600) == "D83DDE00" && utf16(0x10FFFF) == "DBFFDFFF"
+}
+
+test "distances keep three decimals" {
+    assert points(9) == "0.009" && points(7200) == "7.200"
+}
+
+test "coordinates count from the top and land on the PDF baseline" {
+    let canvas = Canvas.new(842)
+    canvas.fill(Ink { red: 9, green: 37, blue: 100 })
+    canvas.rect(70, 100, 10, 5)
+    canvas.begin_text("Head", 14, 70, 100)
+    canvas.show(b"(A)")
+    assert std.text.from_utf8_lossy(canvas.bytes()) == "0.09 0.37 1.00 rg\n70 737 10 5 re f\nBT /Head 14 Tf 70 742 Td (A) Tj ET\n"
+}
+
+test "the cross-reference table points at each object" {
+    let w = Writer.new()
+    let late = w.reserve()
+    let root = w.add("<< /Type /Catalog /Pages $late >>")
+    w.define(late, "<< /Type /Pages /Count 0 /Kids [] >>")
+    let info = w.add("<< >>")
+    let file = w.finish(root, info)
+    let text = std.text.from_utf8_lossy(file)
+    assert text.contains("xref\n0 4\n0000000000 65535 f \n") && text.contains("/Root 2 0 R /Info 3 0 R")
+    let table = std.bytes.find(file, 0, file.len(), "xref\n0 4\n")
+    for id in 1..=3u64 {
+        let entry = table + 9 + id * 20
+        let offset = std.num.parse_u64(std.bytes.to_str(file.view_of()[entry..entry + 10])?)?
+        assert file.view_of()[offset..].starts_with("$id 0 obj\n")
+    }
+}

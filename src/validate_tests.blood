@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "destinations require an actual body page with a valid recto start" {
     let b = layout(parse("@style book\n@contents\n@chapter North\n---\nNext"))

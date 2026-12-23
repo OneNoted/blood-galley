@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "chart widths reflect values and zero has no colored bar" {
     let book = layout(parse("@bar 8 North bank\n@bar 4 South\n@bar 0 West"))

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn cover_lines(mut page: Page, book: Book, mut y: u64, text: str, kind: Kind, style: Style) -> str {
     let sheet = book.sheet

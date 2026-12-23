@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "preserve shared advance widths and distinct signed bearings" {
     let f = Font { advances: 1, stride: 2, hmtx: Region { at: 8, size: 8 } }

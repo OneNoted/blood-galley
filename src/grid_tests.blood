@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "page turns repeat the header and never detach the body" {
     let text = "| Site | Count |\n"

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "A5 crop marks add equal allowance and ticks on both sides" {
     let b = layout(parse("@paper a5\n@marks crop\nWest"))

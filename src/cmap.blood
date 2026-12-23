@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn unicode_table(data: [u8], cmap: Region) -> Region {
     let count = be16(data, cmap.at + 2)

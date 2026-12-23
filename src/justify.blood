@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn too_loose(extra: u64, spaces: u64) -> bool {
     extra * 5 > spaces * 4

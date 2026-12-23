@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "ranges combine in page order without duplicates" {
     let set = ranges("last,2-3,-2,7-,5", 8)

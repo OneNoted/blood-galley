@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 struct Folios { start: u64, end: u64, width: u64 }

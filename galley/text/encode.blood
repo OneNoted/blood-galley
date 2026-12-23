@@ -1,0 +1,17 @@
+namespace galley.text
+
+pub fn Faces.encode(faces: Faces, text: str) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    match faces {
+        .Standard => {
+            let codes = [winansi(char) ?? '?' for char in text.chars()]
+            galley.pdf.push_literal(mut out, codes)
+        }
+        .Embedded(subset) => {
+            out.push_byte('<')
+            for char in text.chars() { out.push_hex((subset.place_of(char) ?? 0) + 1, 4, .Upper) }
+            out.push_byte('>')
+        }
+    }
+    out
+}

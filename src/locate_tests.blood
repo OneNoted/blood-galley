@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "point syntax and bounds are strict on a half open page" {
     let book = layout(parse("@paper a5\nA"))

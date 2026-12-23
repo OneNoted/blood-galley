@@ -1,0 +1,54 @@
+namespace galley.pdf
+
+pub fn push_literal(mut out: std.bytes.Bytes, bytes: [u8]) {
+    out.push_byte('(')
+    for byte in bytes {
+        if byte == '(' || byte == ')' || byte == '\\' { out.push_byte('\\') }
+        out.push_byte(byte)
+    }
+    out.push_byte(')')
+}
+
+pub fn text_string(text: str) -> str {
+    let out = ""
+    if is_printable(text) {
+        out.push("(")
+        for char in text.chars() {
+            if char == '(' || char == ')' || char == '\\' { out.push("\\") }
+            out.push_scalar(char)
+        }
+        out.push(")")
+        return out
+    }
+    out.push("<FEFF")
+    for char in text.chars() { push_utf16(mut out, char) }
+    out.push(">")
+    out
+}
+
+priv fn is_printable(text: str) -> bool {
+    for char in text.chars() {
+        if char < 32 || char > 126 { return false }
+    }
+    true
+}
+
+pub fn utf16(char: u32) -> str {
+    let out = ""
+    push_utf16(mut out, char)
+    out
+}
+
+priv fn push_utf16(mut out: str, char: u32) {
+    let code = char.to_u64()
+    if code < 0x10000 { out.push_hex_u64_upper(code, 4) } else {
+        out.push_hex_u64_upper(0xD800 + (code - 0x10000) / 1024, 4)
+        out.push_hex_u64_upper(0xDC00 + (code - 0x10000) % 1024, 4)
+    }
+}
+
+pub fn points(thousandths: u64) -> str {
+    let out = "${thousandths / 1000}."
+    out.push_u64_pad_start(thousandths % 1000, 3, std.text.Char('0'))
+    out
+}

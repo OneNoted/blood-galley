@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "index declarations require a unique label and at least one match" {
     let bad = ["@index", "@index 12", "@index x\n@index y", "@index x\n@label x\n## Text", "Text\n@index x"]

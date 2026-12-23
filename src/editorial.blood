@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn review_line(mut report: Report, book: Book, i: u64, r: Run) {
     if !prose(r.kind) || r.rows < 2 { return }

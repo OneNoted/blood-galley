@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Profile {
     embedded: bool = false,

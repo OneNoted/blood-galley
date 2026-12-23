@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "PDF descriptor converts signed font values to thousandths" {
     assert scaled(65024, 2048) == "-250"

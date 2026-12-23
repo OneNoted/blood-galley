@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "field schema reports the actual PDF rectangle on a mirrored verso" {
     let b = layout(parse("@paper a5\n@style book\n@value wet yes\nStart\n---\n@check wet Rain"))

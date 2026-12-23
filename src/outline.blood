@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Anchor { label: str = "", chapter: bool = false, page: u64, top: u64, title: str }
 

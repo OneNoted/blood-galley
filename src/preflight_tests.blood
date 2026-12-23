@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "a clean layout accounts for every page and note" {
     let b = layout(parse("@notes foot\n@style book\n@contents\n## Bay\nCall[^n]\n@note n Source."))

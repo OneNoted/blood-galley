@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "each half starts with a fresh clipped coordinate system" {
     let pages: Vec<str> = ["One", "Two", "Three", "Four"]

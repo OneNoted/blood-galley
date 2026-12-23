@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "book contents and title produce blank versos before chapters" {
     let source = "@style book\n@contents\n# Tides\n@chapter Flood\nIn\n## Peak\n@chapter Ebb\nOut"

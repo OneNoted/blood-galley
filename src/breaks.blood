@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Lines { cuts: Vec<bool> = [], notes: Vec<LineNote> = [], starts: Vec<u64> = [], rows: Vec<str> = [], problem: str = "" }
 

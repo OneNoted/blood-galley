@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn search_fields(mut data: std.bytes.Bytes, count: u64, step: u64) {
     let power: u64 = 1

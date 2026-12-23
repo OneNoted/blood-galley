@@ -1,0 +1,179 @@
+namespace galley.text
+
+priv const SHORT_ENDING: u64 = 160_000
+priv const HYPHEN: u64 = 30_000
+priv const HYPHEN_AFTER_HYPHEN: u64 = 170_000
+priv const TOO_LOOSE: u64 = 600_000
+priv const MAX_EXACT_FRAGMENTS: u64 = 1024
+
+pub const MAX_EXACT_ROWS: u64 = 64
+
+@derive(Copy, Eq)
+pub enum Setting { Ragged, Justified, Balanced }
+
+@derive(Eq)
+pub enum Misfit {
+    WideWord { word: str, points: u64 }
+    Indents
+    Tie { word: str }
+    Rows { count: u64 }
+    TooLong
+}
+
+impl std.Show for Misfit {
+    fn show(misfit: Self, mut s: str) {
+        s.push(match misfit {
+            .WideWord { word, points } => "'$word' is wider than $points pt"
+            .Indents => "the words do not fit between the indents"
+            .Tie { word } => "the words tied after '$word' do not fit on one line"
+            .Rows { count } => "the text does not fit exactly $count lines"
+            .TooLong => "an exact line count needs at most $MAX_EXACT_ROWS lines and $MAX_EXACT_FRAGMENTS words"
+        })
+    }
+}
+
+pub struct Paragraph {
+    pub fragments: Vec<Fragment>
+    pub space: u64
+    pub hyphen: u64
+    pub first: u64
+    pub rest: u64
+    pub setting: Setting
+}
+
+@derive(Copy, Eq)
+pub struct Row { pub start: u64, pub end: u64 }
+
+@derive(Copy)
+priv struct Choice { cost: u64 = 0, rows: u64 = 0, next: u64 = 0 }
+
+pub fn Paragraph.new(
+    faces: Faces, style: Style, dictionary: Dictionary, words: [str], first: u64, rest: u64, setting: Setting,
+) -> Paragraph fails { Misfit } {
+    let fragments = dictionary.fragments(faces, style, words)
+    let widest = std.num.max(first, rest)
+    for fragment in fragments {
+        if fragment.width > widest * 1000 {
+            fail .WideWord { word: words[fragment.word].clone(), points: widest }
+        }
+    }
+    Paragraph {
+        fragments, setting,
+        space: faces.width(style, " "), hyphen: faces.width(style, "-"),
+        first: first * 1000, rest: rest * 1000,
+    }
+}
+
+priv fn raggedness(slack: u64, measure: u64) -> u64 {
+    let share = slack * 1000 / measure
+    share * share
+}
+
+priv fn stretch(length: u64, measure: u64, spaces: u64) -> u64 {
+    if length == measure { return 0 }
+    let share = if length > measure { (length - measure) * 1000 / spaces * 3 } else {
+        let slack = measure - length
+        if too_loose(slack, spaces) { return TOO_LOOSE + raggedness(slack, measure) }
+        slack * 1000 / spaces
+    }
+    share * share * share / 1000
+}
+
+priv fn Paragraph.badness(p: Paragraph, row: Row, length: u64, measure: u64, spaces: u64) -> u64 {
+    if row.end < p.fragments.len() {
+        return if p.setting is .Justified { stretch(length, measure, spaces) } else { raggedness(measure - length, measure) }
+    }
+    if p.setting is .Balanced { return raggedness(measure - length, measure) }
+    let single = p.fragments[row.start].word == p.fragments[row.end - 1].word
+    if single && (measure - length) * 1000 / measure > 600 { SHORT_ENDING } else { 0 }
+}
+
+priv fn Paragraph.prefers(p: Paragraph, new: Choice, old: Option<Choice>) -> bool {
+    let .Some(best) = old else { return true }
+    if p.setting is .Balanced && new.rows != best.rows { new.rows < best.rows } else { new.cost <= best.cost }
+}
+
+priv fn Paragraph.choose(p: Paragraph, start: u64, after: [Option<Choice>]) -> Option<Choice> {
+    let measure = if start == 0 { p.first } else { p.rest }
+    let after_hyphen = start > 0 && p.fragments[start - 1].joint is .Hyphen
+    let best: Option<Choice> = .None
+    let used: u64 = 0
+    let spaces: u64 = 0
+    for i in start..p.fragments.len() {
+        let end = i + 1
+        if i > start && !(p.fragments[i - 1].joint is .Hyphen) {
+            used += p.space
+            spaces += p.space
+        }
+        used += p.fragments[i].width
+        let limit = if p.setting is .Justified && end < p.fragments.len() { measure + spaces / 5 } else { measure }
+        if used > limit { break }
+        let joint = p.fragments[i].joint
+        if joint is .Tie { continue }
+        let length = if joint is .Hyphen { used + p.hyphen } else { used }
+        let .Some(tail) = after[end] else { continue }
+        if length > limit { continue }
+        let cost = tail.cost + p.badness(Row { start, end }, length, measure, spaces)
+        if joint is .Hyphen { cost += if after_hyphen { HYPHEN_AFTER_HYPHEN } else { HYPHEN } }
+        let choice = Choice { cost, rows: tail.rows + 1, next: end }
+        if p.prefers(choice, best) { best = .Some(choice) }
+    }
+    best
+}
+
+pub fn Paragraph.rows(p: Paragraph) -> Vec<Row> fails { Misfit } {
+    let count = p.fragments.len()
+    let choices: Vec<Option<Choice>> = Vec.filled(count + 1, .None)
+    choices[count] = .Some(Choice {})
+    for i in 0..count {
+        let start = count - 1 - i
+        choices[start] = p.choose(start, choices)
+    }
+    let rows: Vec<Row> = []
+    let start: u64 = 0
+    while start < count {
+        let .Some(choice) = choices[start] else { fail p.obstacle() }
+        rows.push(Row { start, end: choice.next })
+        start = choice.next
+    }
+    rows
+}
+
+priv fn Paragraph.obstacle(p: Paragraph) -> Misfit {
+    for fragment in p.fragments {
+        if fragment.joint is .Tie { return .Tie { word: fragment.text.clone() } }
+    }
+    .Indents
+}
+
+pub fn Paragraph.exact_rows(p: Paragraph, count: u64) -> Vec<Row> fails { Misfit } {
+    let size = p.fragments.len()
+    if count > MAX_EXACT_ROWS || size > MAX_EXACT_FRAGMENTS { fail .TooLong }
+    let ending: Vec<Option<Choice>> = Vec.filled(size + 1, .None)
+    ending[size] = .Some(Choice {})
+    let layers: Vec<Vec<Option<Choice>>> = [ending]
+    for n in 1..=count {
+        layers.push([if start < size { p.choose(start, layers[n - 1]) } else { .None } for start in 0..=size])
+    }
+    let rows: Vec<Row> = []
+    let start: u64 = 0
+    for n in 0..count {
+        let .Some(choice) = layers[count - n][start] else { fail .Rows { count } }
+        rows.push(Row { start, end: choice.next })
+        start = choice.next
+    }
+    rows
+}
+
+pub fn Paragraph.is_cut(p: Paragraph, row: Row) -> bool { p.fragments[row.end - 1].joint is .Hyphen }
+
+pub fn Paragraph.words_of(p: Paragraph, row: Row) -> Vec<str> {
+    let words: Vec<str> = []
+    for i in row.start..row.end {
+        if i > row.start && p.fragments[i - 1].joint is .Hyphen { words[words.len() - 1].push(p.fragments[i].text) } else {
+            words.push(p.fragments[i].text.clone())
+        }
+    }
+    if p.is_cut(row) { words[words.len() - 1].push("-") }
+    words
+}

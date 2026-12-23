@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "labels and ink leave writing room inside a measured worksheet" {
     let src = "@paper a5\n@field name Station name\n@check wet Rain recorded\n@rule 3"

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "A5 changes media dimensions and bookmark coordinates" {
     let doc = parse("@paper a5\n@contents\n## Section\nFirst line")

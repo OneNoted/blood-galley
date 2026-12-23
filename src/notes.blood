@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Note { name: str, text: str, line: u64 }
 

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn test_rows(count: u64) -> str {
     let text = ""

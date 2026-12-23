@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Citations { count: u64 = 0, entries: str = "" }
 

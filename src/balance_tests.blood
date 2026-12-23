@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "balancing charges the last line and still chooses the fewest rows" {
     let source = "@inset 120 120\n111 222 333 444 555 666"

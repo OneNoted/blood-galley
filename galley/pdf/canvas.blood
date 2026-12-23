@@ -1,0 +1,58 @@
+namespace galley.pdf
+
+@derive(Copy, Eq)
+pub struct Ink { pub red: u8, pub green: u8, pub blue: u8 }
+
+pub struct Canvas { priv out: std.bytes.Bytes, priv height: u64 }
+
+pub fn Canvas.new(height: u64) -> Canvas { Canvas { out: std.bytes.Bytes.new(), height } }
+
+pub fn Canvas.is_blank(c: Canvas) -> bool { c.out.is_empty() }
+
+pub fn Canvas.bytes(c: Canvas) -> [u8] { c.out }
+
+pub fn Canvas.push(mut c: Canvas, operators: str) { c.out.push_str(operators) }
+
+pub fn Canvas.push_bytes(mut c: Canvas, operators: [u8]) { c.out.push_bytes(operators) }
+
+pub fn Canvas.append(mut c: Canvas, other: Canvas) { c.out.push_bytes(other.out) }
+
+priv fn share(percent: u8) -> str { "${percent / 100}.${percent % 100 / 10}${percent % 10}" }
+
+pub fn Canvas.fill(mut c: Canvas, ink: Ink) {
+    c.push("${share(ink.red)} ${share(ink.green)} ${share(ink.blue)} rg\n")
+}
+
+pub fn Canvas.stroke(mut c: Canvas, ink: Ink) {
+    c.push("${share(ink.red)} ${share(ink.green)} ${share(ink.blue)} RG\n")
+}
+
+pub fn Canvas.rect(mut c: Canvas, x: u64, top: u64, width: u64, height: u64) {
+    c.push("$x ${c.height - top - height} $width $height re f\n")
+}
+
+pub fn Canvas.outline(mut c: Canvas, x: u64, top: u64, width: u64, height: u64) {
+    c.push("$x ${c.height - top - height} $width $height re S\n")
+}
+
+pub fn Canvas.line(mut c: Canvas, x: u64, y: u64, to_x: str, to_y: u64) {
+    c.push("$x ${c.height - y} m $to_x ${c.height - to_y} l S\n")
+}
+
+pub fn Canvas.begin_text(mut c: Canvas, font: str, size: u64, x: u64, baseline: u64) {
+    c.push("BT /$font $size Tf $x ${c.height - baseline} Td ")
+}
+
+pub fn Canvas.show(mut c: Canvas, string: [u8]) {
+    c.out.push_bytes(string)
+    c.push(" Tj ET\n")
+}
+
+pub fn Canvas.show_spaced(mut c: Canvas, strings: [std.bytes.Bytes], gaps: [i64]) {
+    c.push("[")
+    for i in 0..strings.len() {
+        if i > 0 { c.push(" ${gaps[i - 1]} ") }
+        c.out.push_bytes(strings[i])
+    }
+    c.push("] TJ ET\n")
+}

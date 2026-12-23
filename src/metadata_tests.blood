@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "metadata uses PDF Unicode strings and never contributes a visible line" {
     let book = layout(parse("@author Å\n@subject Paths (I)\n@language sv-SE\n# First\n# Second"))

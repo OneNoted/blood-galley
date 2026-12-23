@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "proof groups begin after outlines and widget appearances" {
     let source = "@label dock\n## Dock\nPage [[dock]].\n@field name Name"

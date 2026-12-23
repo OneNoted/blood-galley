@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "cover before contents shifts links and preserves chapter parity" {
     let src = "@style book\n@cover Crossings\n@author Julian Reed\n@contents\n@chapter North"

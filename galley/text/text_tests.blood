@@ -1,0 +1,189 @@
+namespace galley.text
+
+priv const BODY: Style = Style { face: .Roman, size: 12, leading: 17 }
+
+priv struct Sample {
+    dictionary: Dictionary = Dictionary {}
+    first: u64
+    rest: u64
+    setting: Setting = .Ragged
+}
+
+priv fn sample(points: u64) -> Sample { Sample { first: points, rest: points } }
+
+priv fn row_text(p: Paragraph, row: Row) -> str {
+    let text = ""
+    for i in row.start..row.end {
+        if i > row.start && !(p.fragments[i - 1].joint is .Hyphen) { text.push(" ") }
+        text.push(p.fragments[i].text)
+    }
+    if p.fragments[row.end - 1].joint is .Hyphen { text.push("-") }
+    text
+}
+
+priv fn broken(text: str, s: Sample) -> Vec<str> fails { Misfit } {
+    let p = Paragraph.new(.Standard, BODY, s.dictionary, text.split_whitespace(), s.first, s.rest, s.setting)?
+    [row_text(p, row) for row in p.rows()?]
+}
+
+priv fn broken_into(text: str, count: u64, points: u64) -> Vec<str> fails { Misfit } {
+    let p = Paragraph.new(.Standard, BODY, Dictionary {}, text.split_whitespace(), points, points, .Balanced)?
+    [row_text(p, row) for row in p.exact_rows(count)?]
+}
+
+test "widths are thousandths of a point from the Adobe metrics" {
+    assert Faces.Standard.width(BODY, "iii") == 10008
+    assert Faces.Standard.width(BODY, "WWW") == 33984
+    assert Faces.Standard.width(BODY, "1 2") == 15000
+    assert Faces.Standard.width(Style { face: .Bold, size: 10, leading: 12 }, "ABC") == 21660
+    assert Faces.Standard.width(Style { face: .Roman, size: 10, leading: 12 }, "é—€") == 19440
+}
+
+test "the standard faces cover Western European text and nothing else" {
+    for char in "x(1) \\ y åß “quoted” … €".chars() { assert Faces.Standard.covers(char) }
+    for char in "\n\u{7f}\u{81}Ωя漢".chars() { assert !Faces.Standard.covers(char) }
+    assert winansi(0x20AC) is .Some(0x80) && winansi(0x178) is .Some(0x9F) && winansi(0) is .None
+}
+
+test "an even paragraph wins over a lonely final word" {
+    let rows = broken("111 222 333 444", sample(60))?
+    assert rows == ["111 222", "333 444"]
+}
+
+test "an exact fit is accepted and an overlong word is named" {
+    assert broken("111", sample(18))?.len() == 1
+    assert (try broken("111", sample(17))) is .Err(.WideWord { word: "111", points: 17 })
+    assert broken(" ", sample(40))?.is_empty()
+}
+
+test "slight compression can fit a third word but never on the final line" {
+    let narrow = Sample { setting: .Justified, ..sample(23) }
+    assert broken("1 2 3 4 5", narrow)? == ["1 2 3", "4 5"]
+    assert broken("1 2 3", narrow)?.len() == 2
+    assert broken("1 2 3 4 5", Sample { setting: .Justified, ..sample(22) })?[0] == "1 2"
+}
+
+test "justified words move in whole units of the type size" {
+    let wider = Faces.Standard.place(BODY, ["1", "2", "3"], .Some(25))
+    assert wider[1].x == 9492 && wider[2].x == 18996
+    let tighter = Faces.Standard.place(BODY, ["1", "2", "3"], .Some(23))
+    assert tighter[1].x == 8496 && tighter[2].x == 16992
+    let loose = Faces.Standard.place(BODY, ["1", "2"], .Some(18))
+    assert loose[1].x == 9000
+    assert Faces.Standard.place(BODY, ["1"], .Some(17))[0].x == 0
+}
+
+test "dictionary words break only where permitted and keep their punctuation" {
+    let s = sample(32)
+    assert s.dictionary.hyphenate("house-boat")
+    assert broken("houseboat,", s)? == ["house-", "boat,"]
+    s.first = 80
+    assert broken("houseboat,", s)? == ["houseboat,"]
+    assert s.dictionary.fragments(.Standard, BODY, ["Houseboat", "houseboat.,"]).len() == 2
+}
+
+test "patterns are unique and made of letters" {
+    let d = Dictionary {}
+    for pattern in ["word", "-word", "foo-", "foo--bar", "a-b c", "1-2"] { assert !d.hyphenate(pattern) }
+    assert d.hyphenate("house-boat") && !d.hyphenate("hou-seboat") && d.hyphenate("brå-bänk")
+    assert d.tie("Fig.") && !d.tie("Fig.") && !d.tie("two words")
+}
+
+test "a tie holds two words together and stops hyphenation inside the first" {
+    let s = sample(32)
+    assert s.dictionary.hyphenate("house-boat") && s.dictionary.tie("houseboat")
+    assert (try broken("houseboat 1", s)) is .Err(.WideWord { .. })
+    assert broken("houseboat", s)? == ["house-", "boat"]
+    let dear = sample(36)
+    assert dear.dictionary.tie("Dr.") && dear.dictionary.tie("A.")
+    assert (try broken("Dr. A. Finch", dear)) is .Err(.Tie { word: "Dr." })
+}
+
+test "the first line can be wider or narrower than the rest" {
+    assert broken("0000000000 1 2", Sample { first: 60, rest: 24 })?.len() == 2
+    assert (try broken("12 0000000000", Sample { first: 60, rest: 24 })) is .Err(.Indents)
+    assert (try broken("0000000000 12", Sample { first: 24, rest: 60 })) is .Err(.Indents)
+}
+
+test "exact counts keep the best predecessor for each number of lines" {
+    assert broken_into("1 2 3 4 5", 2, 24)? == ["1 2 3", "4 5"]
+    assert broken_into("1 2 3 4 5", 3, 24)?[1] == "3 4"
+    assert broken_into("1 2 3 4 5", 5, 24)?[4] == "5"
+    assert (try broken_into("1 2 3 4 5", 1, 24)) is .Err(.Rows { count: 1 })
+    assert (try broken_into("1 2 3 4 5", 6, 24)) is .Err(.Rows { count: 6 })
+    assert (try broken_into(std.text.repeat("i ", 1025), 12, 400)) is .Err(.TooLong)
+}
+
+priv fn row_loss(p: Paragraph, row: Row, measure: u64) -> Option<u64> {
+    let text = row_text(p, row)
+    let last = row.end == p.fragments.len()
+    let spaces = text.count(" ") * 3000
+    let length = Faces.Standard.width(BODY, text)
+    if length > measure && (last || !(p.setting is .Justified) || (length - measure) * 5 > spaces) { return .None }
+    let slack = if length > measure { length - measure } else { measure - length }
+    let hyphen: u64 = if !text.ends_with("-") { 0 } else if row.start > 0 && p.fragments[row.start - 1].joint is .Hyphen { 170_000 } else { 30_000 }
+    if last && !(p.setting is .Balanced) {
+        return .Some(if spaces == 0 && slack * 1000 / measure > 600 { 160_000 } else { 0 })
+    }
+    let square = (slack * 1000 / measure) * (slack * 1000 / measure)
+    if !(p.setting is .Justified) { return .Some(square + hyphen) }
+    if slack * 5 > spaces * 4 { return .Some(600_000 + square + hyphen) }
+    if slack == 0 { return .Some(hyphen) }
+    let share = slack * 1000 / spaces * if length > measure { 3 } else { 1 }
+    .Some(share * share * share / 1000 + hyphen)
+}
+
+priv fn every_partition(p: Paragraph, count: Option<u64>) -> Option<Vec<Row>> {
+    let size = p.fragments.len()
+    let best: Option<Vec<Row>> = .None
+    let least: u64 = std.u64.MAX
+    for mask in 0..1 << (size - 1) {
+        let rows: Vec<Row> = []
+        let start: u64 = 0
+        let total: u64 = 0
+        let sound = true
+        for end in 1..=size {
+            if end < size && mask >> (size - 1 - end) & 1 == 1 { continue }
+            let row = Row { start, end }
+            if end < size && p.fragments[end - 1].joint is .Tie { sound = false; break }
+            let .Some(loss) = row_loss(p, row, if start == 0 { p.first } else { p.rest }) else { sound = false; break }
+            total += loss
+            rows.push(row)
+            start = end
+        }
+        if !sound || (count is .Some(wanted) && wanted != rows.len()) { continue }
+        let fewer = p.setting is .Balanced && best is .Some(old) && rows.len() < old.len()
+        let more = p.setting is .Balanced && best is .Some(old) && rows.len() > old.len()
+        if fewer || (!more && total <= least) {
+            least = total
+            best = .Some(rows)
+        }
+    }
+    best
+}
+
+test "no partition of a paragraph beats the chosen one" {
+    let settings: Vec<Setting> = [.Ragged, .Justified, .Balanced]
+    let dictionary = Dictionary {}
+    assert dictionary.hyphenate("nnn-nn-nnn") && dictionary.tie("77")
+    verify.property(name: "line breaks", trials: 300) { mut t =>
+        let words = [std.text.repeat("${i + 1}", t.uint_span(1, 5)) for i in 0..7]
+        words[2] = "nnnnnnnn"
+        if t.bool() { words[4] = "77" }
+        let first = t.uint_span(36, 90)
+        let rest = t.uint_span(36, 90)
+        let setting = settings[t.pick(3)]
+        let count: Option<u64> = if t.bool() { .Some(t.uint_span(1, 7)) } else { .None }
+        let p = Paragraph.new(.Standard, BODY, dictionary, words, first, rest, setting) ?? return false
+        let chosen = match count {
+            .Some(n) => (try p.exact_rows(n)).ok()
+            .None => (try p.rows()).ok()
+        }
+        let expected = every_partition(p, count)
+        match (chosen, expected) {
+            (.Some(a), .Some(b)) => a == b
+            (.None, .None) => true
+            _ => false
+        }
+    }
+}

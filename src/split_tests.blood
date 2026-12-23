@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "a middle fragment must satisfy both limits" {
     let policy = split_policy("2 4")

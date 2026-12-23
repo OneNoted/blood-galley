@@ -1,0 +1,66 @@
+namespace galley.text
+
+pub struct Dictionary {
+    priv syllables: Map<str, Vec<str>> = Map.new()
+    priv ties: Set<str> = Set.new()
+}
+
+@derive(Copy, Eq)
+pub enum Joint { Space, Tie, Hyphen }
+
+pub struct Fragment {
+    pub text: str
+    pub word: u64
+    pub width: u64
+    pub joint: Joint = .Space
+}
+
+pub fn Dictionary.new() -> Dictionary { Dictionary {} }
+
+pub fn Dictionary.hyphenates(d: Dictionary) -> bool { !d.syllables.is_empty() }
+
+pub fn Dictionary.tie(mut d: Dictionary, word: str) -> bool {
+    !word.is_empty() && !word.contains(" ") && d.ties.insert(word.clone())
+}
+
+pub fn Dictionary.hyphenate(mut d: Dictionary, pattern: str) -> bool {
+    let syllables = pattern.split("-")
+    if syllables.len() < 2 { return false }
+    for syllable in syllables {
+        if syllable.is_empty() { return false }
+        for char in syllable.chars() {
+            if char < 128 && !std.text.is_ascii_alpha(char.to_u8()) { return false }
+        }
+    }
+    let word = pattern.replace("-", "")
+    if d.syllables.contains(word) { return false }
+    d.syllables.insert(word, syllables)
+    true
+}
+
+priv fn Dictionary.split(d: Dictionary, word: str) -> Vec<str> {
+    if d.syllables.get_cloned(word) is .Some(found) { return found }
+    let end = std.text.rskip_bytes(word, 0, { byte => ".,!?:;".contains(std.text.from_scalar(byte.to_u32())) })
+    if end + 1 != word.len() { return [] }
+    let parts = d.syllables.get_cloned(word[..end]) ?? return []
+    parts[parts.len() - 1].push(word[end..])
+    parts
+}
+
+pub fn Dictionary.fragments(d: Dictionary, faces: Faces, style: Style, words: [str]) -> Vec<Fragment> {
+    let out: Vec<Fragment> = []
+    for i in 0..words.len() {
+        let word = words[i]
+        if i + 1 < words.len() && d.ties.contains(word) {
+            out.push(Fragment { text: word.clone(), word: i, width: faces.width(style, word), joint: .Tie })
+            continue
+        }
+        let parts = d.split(word)
+        if parts.is_empty() { parts.push(word.clone()) }
+        for j in 0..parts.len() {
+            let joint: Joint = if j + 1 < parts.len() { .Hyphen } else { .Space }
+            out.push(Fragment { text: parts[j].clone(), word: i, width: faces.width(style, parts[j]), joint })
+        }
+    }
+    out
+}

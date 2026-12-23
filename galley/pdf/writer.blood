@@ -1,0 +1,56 @@
+namespace galley.pdf
+
+@derive(Copy, Eq)
+pub struct Ref { priv id: u64 }
+
+impl std.Show for Ref {
+    fn show(ref: Self, mut s: str) { s.push("${ref.id} 0 R") }
+}
+
+pub struct Writer { priv out: std.bytes.Bytes, priv offsets: Vec<u64> }
+
+pub fn Writer.new() -> Writer {
+    let out = std.bytes.Bytes.new()
+    out.push_str("%PDF-1.5\n%")
+    out.push_bytes(b"\xE2\xE3\xCF\xD3\n")
+    Writer { out, offsets: [] }
+}
+
+pub fn Writer.reserve(mut w: Writer) -> Ref {
+    w.offsets.push(0)
+    Ref { id: w.offsets.len() }
+}
+
+pub fn Writer.define(mut w: Writer, ref: Ref, body: str) {
+    w.offsets[ref.id - 1] = w.out.len()
+    w.out.push_str("${ref.id} 0 obj\n$body\nendobj\n")
+}
+
+pub fn Writer.add(mut w: Writer, body: str) -> Ref {
+    let ref = w.reserve()
+    w.define(ref, body)
+    ref
+}
+
+pub fn Writer.stream(mut w: Writer, attributes: str, data: [u8]) -> Ref {
+    let ref = w.reserve()
+    let packed = std.compress.deflate.deflate_zlib(data)
+    w.offsets[ref.id - 1] = w.out.len()
+    w.out.push_str("${ref.id} 0 obj\n<< $attributes /Filter /FlateDecode /Length ${packed.len()} >>\nstream\n")
+    w.out.push_bytes(packed)
+    w.out.push_str("\nendstream\nendobj\n")
+    ref
+}
+
+pub fn Writer.finish(move w: Writer, catalog: Ref, info: Ref) -> Vec<u8> {
+    let start = w.out.len()
+    let size = w.offsets.len() + 1
+    w.out.push_str("xref\n0 $size\n0000000000 65535 f \n")
+    for offset in w.offsets {
+        let digits = ""
+        digits.push_u64_pad_start(offset, 10, std.text.Char('0'))
+        w.out.push_str("$digits 00000 n \n")
+    }
+    w.out.push_str("trailer\n<< /Size $size /Root $catalog /Info $info >>\nstartxref\n$start\n%%EOF\n")
+    w.out.into_vec()
+}

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "PDF metadata uses UTF16 surrogate pairs and preserves ASCII escaping" {
     assert pdf_string("Ö") == "<FEFF00D6>"

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "exact balanced lines choose the global minimum slack at a fixed count" {
     let b = layout(parse("@balance\n@lines 3\n111 222 333 444 555 666"))

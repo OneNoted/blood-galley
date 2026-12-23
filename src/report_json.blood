@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn json_string(text: str) -> str {
     let output = "\""

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn consistent(bytes: [u8], s: Selection) -> bool {
     if table_sum(bytes) != 2981146554 { return false }

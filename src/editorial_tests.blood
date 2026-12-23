@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "strict review distinguishes warnings and structural errors" {
     let b = layout(parse("## Alone"))

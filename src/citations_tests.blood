@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "reports count inline citations by page and physical source line" {
     let source = "@contents\n@label start\n## Start\nHere\nsee [[end]].\n\nSee also [[end]].\n---\n@label end\n## End"

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct IndexSpec { line: u64 = 0, label: str = "", title: str = "Index" }
 

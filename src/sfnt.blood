@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 @derive(Copy)
 struct Region { at: u64 = 0, size: u64 = 0 }

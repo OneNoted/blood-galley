@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "links target the body after the contents pages" {
     let source = "@contents\n# Notes\n"

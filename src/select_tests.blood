@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "parse chained scaled components and reject missing instructions" {
     let raw = std.bytes.Bytes.new()

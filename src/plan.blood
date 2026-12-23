@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn page_role(front: bool, page: Page) -> str {
     if page.index { return "index" }

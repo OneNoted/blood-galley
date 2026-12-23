@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "tied words move together and retain their searchable gap" {
     let source = "@paper a5\n@tie page\n@label here\n## Bay\n@inset 144 144\n11 page [[here]]"

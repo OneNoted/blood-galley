@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "embedded and base publications share build semantics" {
     let simple = publication(["build", "source", "out"])

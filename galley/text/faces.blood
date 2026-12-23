@@ -1,0 +1,34 @@
+namespace galley.text
+
+@derive(Copy, Eq)
+pub enum Face { Roman, Bold }
+
+@derive(Copy, Eq)
+pub struct Style { pub face: Face, pub size: u64, pub leading: u64 }
+
+pub enum Faces {
+    Standard
+    Embedded(galley.truetype.Subset)
+}
+
+pub fn Faces.covers(faces: Faces, char: u32) -> bool {
+    match faces {
+        .Standard => winansi(char).is_some()
+        .Embedded(subset) => subset.place_of(char).is_some()
+    }
+}
+
+pub fn Faces.width(faces: Faces, style: Style, text: str) -> u64 {
+    let units: u64 = 0
+    match faces {
+        .Standard => for char in text.chars() { units += standard_advance(style.face, char) }
+        .Embedded(subset) => for char in text.chars() { units += subset.advance_of(char) }
+    }
+    units * style.size
+}
+
+pub fn Faces.points(faces: Faces, style: Style, text: str) -> u64 {
+    round_up(faces.width(style, text))
+}
+
+pub fn round_up(thousandths: u64) -> u64 { (thousandths + 999) / 1000 }

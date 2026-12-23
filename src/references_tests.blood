@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "page references include printed front matter and bind independently of title spelling" {
     let source = "@style book\n@cover Tides\n@contents\n@label first\n@chapter Tide\nTurn to p.[[last]].\n@label last\n@chapter Tide\n- Return ([[first]])."

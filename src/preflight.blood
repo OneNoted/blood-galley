@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 struct Issue { code: str, message: str, page: u64, line: u64, fatal: bool }
 struct Report {

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 fn identifier(name: str) -> bool {
     if name.len == 0 || name.len > 64 { return false }

@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "page coordinates convert from top origin to PDF baseline" {
     assert paint_using(Paper {}, Profile {}, "A (B)", "Head", 14, 70, 100) == "BT /Head 14 Tf 70 742 Td (A \\(B\\)) Tj ET\n"

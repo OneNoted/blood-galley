@@ -1,0 +1,129 @@
+namespace galley.truetype
+
+priv fn words(values: [u64]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    for value in values { out.push_u16_be(value.to_u16()) }
+    out
+}
+
+priv fn square() -> std.bytes.Bytes {
+    let out = words([1, 0, 0, 0, 0, 3, 0])
+    for flags in b"\x37\x37\x37\x37" { out.push_byte(flags) }
+    for step in b"\x00\x0a\x00\x0a\x00\x00\x0a\x00" { out.push_byte(step) }
+    out
+}
+
+priv fn composite(glyph: u64) -> std.bytes.Bytes { words([0xFFFF, 0, 0, 0, 0, 2, glyph, 0]) }
+
+pub fn sample_font(permissions: u64, composite_of: u64) -> Vec<u8> {
+    let outlines = [words([]), square(), composite(composite_of), square()]
+    let glyf = std.bytes.Bytes.new()
+    let loca = words([0])
+    for outline in outlines {
+        glyf.push_bytes(outline)
+        pad(mut glyf)
+        loca.push_u16_be((glyf.len() / 2).to_u16())
+    }
+    let head = std.bytes.Bytes.zeroed(54)
+    head.put_u16_be(18, 2000)
+    let hhea = std.bytes.Bytes.zeroed(36)
+    hhea.put_u16_be(4, 1500)
+    hhea.put_u16_be(6, 0xFE00)
+    hhea.put_u16_be(34, 2)
+    let maxp = std.bytes.Bytes.zeroed(32)
+    maxp.put_u16_be(4, 4)
+    let os2 = std.bytes.Bytes.zeroed(68)
+    os2.put_u16_be(8, permissions.to_u16())
+    let chars: Vec<Glyph> = [
+        Glyph { char: ' ', id: 3, advance: 0 }, Glyph { char: 'A', id: 1, advance: 0 },
+        Glyph { char: 0x3A9, id: 2, advance: 0 }, Glyph { char: 0x1F600, id: 1, advance: 0 },
+    ]
+    let parts: Vec<Part> = [
+        Part { tag: "OS/2", data: os2 }, Part { tag: "cmap", data: write_character_map(chars) },
+        Part { tag: "glyf", data: glyf }, Part { tag: "head", data: head }, Part { tag: "hhea", data: hhea },
+        Part { tag: "hmtx", data: words([600, 1, 1500, 2, 3, 0xFFFE]) }, Part { tag: "loca", data: loca },
+        Part { tag: "maxp", data: maxp },
+    ]
+    assemble(parts).into_vec()
+}
+
+priv fn refusal(move data: Vec<u8>) -> Option<Error> { (try Face.parse(move data)).err() }
+
+test "a face reports its metrics and finds characters inside and beyond the first plane" {
+    let face = Face.parse(sample_font(0, 1))?
+    assert face.units == 2000 && face.glyphs == 4 && face.advances == 2
+    assert face.glyph('A') is .Some(1) && face.glyph(0x3A9) is .Some(2) && face.glyph(0x1F600) is .Some(1)
+    assert face.glyph('B') is .None && face.glyph(0x1F601) is .None
+}
+
+test "damaged, collected, variable and restricted fonts are refused by name" {
+    assert refusal([]) is .Some(.NotTrueType)
+    assert refusal(b"ttcf12345678") is .Some(.NotTrueType)
+    let cut = sample_font(0, 1)
+    cut.truncate(cut.len() - 8)
+    assert refusal(move cut) is .Some(.NotTrueType)
+    for permissions in [0x0002u64, 0x0100, 0x0200] { assert refusal(sample_font(permissions, 1)) is .Some(.Restricted) }
+    assert refusal(sample_font(0x0008, 1)) is .None
+}
+
+test "a subset renumbers composites, keeps advances and passes its own parser" {
+    let face = Face.parse(sample_font(0, 1))?
+    let subset = face.subset([0x3A9, ' ', 0x3A9])?
+    assert subset.outlines == 4 && subset.glyphs.len() == 2
+    assert subset.advance_of(' ') == 750 && subset.advance_of(0x3A9) == 750 && subset.advance_of('A') == 0
+    assert subset.place_of(' ') is .Some(0) && subset.place_of(0x3A9) is .Some(1)
+    assert subset.metrics.ascent == 750 && subset.metrics.descent == -256 && subset.metrics.cap_height == 750
+    assert checksum(subset.file) == CHECKSUM
+    let again = Face.parse(subset.file.clone().into_vec())?
+    for glyph in subset.glyphs { assert again.glyph(glyph.char) is .Some(id) && id == glyph.id }
+    assert again.glyph('A') is .None
+    let omega = again.glyph(0x3A9) ?? 0
+    let places = component_places(outline(again, omega)?) ?? []
+    assert places == [12] && u16_at(outline(again, omega)?, 12) == omega + 1
+}
+
+test "bearings stay with their glyph when advances are shared" {
+    let face = Face.parse(sample_font(0, 1))?
+    assert metric_record(face, 0) == (600, 1) && metric_record(face, 3) == (1500, 0xFFFE)
+}
+
+test "missing characters and circular composites are refused" {
+    let face = Face.parse(sample_font(0, 2))?
+    assert (try face.subset(['Z'])) is .Err(.MissingCharacter { char: 'Z' })
+    assert (try face.subset([0x3A9])) is .Err(.BadOutline { glyph: 2 })
+    assert "${Error.MissingCharacter { char: 0x3A9 }}" == "the font has no 'Ω' (U+03A9)"
+}
+
+test "chained scaled components need all of their instructions" {
+    let raw = words([0xFFFF, 0, 0, 0, 0, 0x29, 0, 0, 0, 0, 0x100, 0, 0])
+    assert component_places(raw) is .None
+    raw.push_u16_be(0)
+    assert component_places(raw) is .Some(places) && places == [12, 22]
+}
+
+test "simple outlines need every flag, coordinate and ascending contour" {
+    let raw = words([1, 0, 0, 0, 0, 2, 0])
+    raw.push_bytes(b"\x0f\x02")
+    raw.resize(raw.len() + 5, 0)
+    assert component_places(raw) is .None
+    raw.push_byte(0)
+    assert component_places(raw) is .Some(_)
+    raw.set(15, 3)
+    assert component_places(raw) is .None
+    let descending = words([2, 0, 0, 0, 0, 2, 1])
+    descending.resize(48, 0)
+    assert component_places(descending) is .None
+}
+
+test "format four adds its delta to indexed glyphs that exist" {
+    let data = words([4, 28, 0, 2, 2, 0, 0, 66, 0, 65, 65534, 2, 8, 0])
+    assert in_segments(data, Table { at: 0, size: 28 }, 65) == 6
+    assert in_segments(data, Table { at: 0, size: 28 }, 66) == 0
+    assert in_segments(data, Table { at: 0, size: 28 }, 67) == 0
+    assert in_segments(data, Table { at: 0, size: 24 }, 65) == 0
+}
+
+test "table checksums pad with zeros and wrap" {
+    assert checksum([1]) == 0x0100_0000
+    assert checksum([255, 255, 255, 255, 0, 0, 0, 2]) == 1
+}

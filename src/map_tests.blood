@@ -1,4 +1,4 @@
-namespace galley
+namespace galley_cli
 
 test "page map uses physical thousandths of a point with mirrored origins" {
     let b = layout(parse("@style book\n@paper a5\n@label start\n## Bay\n---\nPage [[start]].\n@field topic Topic"))
