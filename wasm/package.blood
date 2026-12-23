@@ -1,5 +1,6 @@
 Package {
     name: "galley.wasm"
+    version: "0.15.0"
     caps: []
     deps: [Dep { name: "galley" }]
     ffi: Ffi { symbols: ["galley_*"] }

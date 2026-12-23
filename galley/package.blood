@@ -1,5 +1,6 @@
 Package {
     name: "galley"
+    version: "0.15.0"
     caps: []
     test_deps: [Dep { name: "pdf", source: .Blood }, Dep { name: "verify", source: .Blood }]
 }
