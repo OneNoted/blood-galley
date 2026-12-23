@@ -4,7 +4,7 @@ priv fn text(out: [u8], size: i32) -> str { std.text.from_utf8_lossy(out[..size.
 
 test "a manuscript comes back as a PDF in every edition" {
     let out: Vec<u8> = Vec.filled(100_000, 0)
-    for edition in [0u32, PROOF, SHEETS] {
+    for edition in 0..3u32 {
         let size = build("# Hello\nWorld", "", edition, mut out)
         assert size > 0 && text(out, size).starts_with("%PDF-")
     }

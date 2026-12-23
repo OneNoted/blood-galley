@@ -1,8 +1,9 @@
 namespace galley.wasm
 
-priv const PROOF: u32 = 1
-priv const SHEETS: u32 = 2
 priv const SIGNATURE: u64 = 16
+
+@derive(Copy, std.Variants)
+priv enum Edition { Reading, Proof, Sheets }
 
 priv fn typeset(manuscript: [u8], font: [u8]) -> galley.Book fails { galley.Error } {
     let parsed = galley.Manuscript.from_utf8(manuscript)?
@@ -23,10 +24,10 @@ priv fn refuse(error: galley.Error, mut out: [u8]) -> i32 {
 priv fn build(manuscript: [u8], font: [u8], edition: u32, mut out: [u8]) -> i32 {
     let file = try {
         let book = typeset(manuscript, font)?
-        match edition {
-            PROOF => book.to_proof()
-            SHEETS => book.impose(book.gather(SIGNATURE)?)
-            _ => book.to_pdf()
+        match Edition.at(edition.to_u64()) ?? .Reading {
+            .Reading => book.to_pdf()
+            .Proof => book.to_proof()
+            .Sheets => book.impose(book.gather(SIGNATURE)?)
         }
     } catch { error => return refuse(error, mut out) }
     deliver(file, mut out)

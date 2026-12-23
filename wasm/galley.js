@@ -43,6 +43,7 @@ export async function load(source) {
 
   return {
     build(manuscript, { font, edition = editions.reading } = {}) {
+      if (!Object.values(editions).includes(edition)) throw new RangeError(`unknown edition ${edition}`)
       const call = (text, textSize, face, faceSize, out, room) => wasm.galley_build(text, textSize, face, faceSize, edition, out, room)
       const answer = ask(call, manuscript, font)
       return answer.ok ? { pdf: answer.bytes } : { report: json(answer) }
