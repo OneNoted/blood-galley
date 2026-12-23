@@ -4,9 +4,9 @@
 
 ## Manuscript
 
-Save a UTF-8 text file. Galley normalizes whitespace and joins adjacent prose lines into one paragraph. Leave a blank line between paragraphs. Put each directive, heading, list item and table row on its own line. The default fonts support printable ASCII. Other characters in the visible text require an [embedded static TrueType face](releases/v0.4.0.md) with the necessary glyphs. Use left-to-right text that does not require complex shaping or kerning.
+Save a UTF-8 text file. Galley normalizes whitespace and joins adjacent prose lines into one paragraph. Leave a blank line between paragraphs. Put each directive, heading, list item and table row on its own line. The default fonts cover Western European text, including accents, curly quotes, dashes and the euro sign. Other characters in the visible text require an [embedded static TrueType face](releases/v0.4.0.md) with the necessary glyphs. Use left-to-right text that does not require complex shaping or kerning.
 
-```text
+```gal
 @paper a5
 @style book
 @cover A walk to the quay
@@ -29,7 +29,7 @@ Follow the river back to the bridge on page [[quay]].
 @note posts These once marked the ferry landing.
 ```
 
-Save this as `walk.gal` and run `mise run run -- build walk.gal walk.pdf`. Choose a fresh output name each time.
+Save this as `walk.gal` and run `build/galley build walk.gal walk.pdf`. A second run replaces the PDF.
 
 ### Header
 
@@ -48,7 +48,7 @@ Place settings before the first block. Each setting occurs at most once unless m
 | `@split 2 2` | Set minimum lines before and after a paragraph split. Each count accepts 1 through 8. |
 | `@hyphen house-boat` | Repeatable. Declare discretionary breaks for a case-sensitive prose word. |
 | `@tie Fig.` | Repeatable. Keep this exact word with the next word. |
-| `@value ID TEXT` | Repeatable for different form fields. Supply a printable ASCII answer or `yes` or `no` for a checkbox. |
+| `@value ID TEXT` | Repeatable for different form fields. Supply a Western European answer or `yes` or `no` for a checkbox. |
 | `@marks crop`, `@creep 100` | Add trim and fold marks to imposed sheets or shift inner panels by micrometres per nested sheet. Creep accepts 1 through 500. |
 
 ## Blocks
@@ -86,7 +86,7 @@ Use identifiers beginning with an ASCII letter followed by letters, digits, hyph
 
 ## Tables and charts
 
-```text
+```gal
 | Station | Count |
 | Bridge | 12 |
 | Quay | 7 |
@@ -105,35 +105,29 @@ Use `@field ID Label` for a single-line text answer, `@check ID Label` for a che
 
 ## Commands
 
-Prefix each invocation with `mise run run --`. Brackets indicate an optional argument. Use the same font path throughout an embedded publication.
+Run `mise run build` first. It writes the program to `build/galley`. Every command takes `--help`. Brackets indicate an optional argument. Pass the same `--font FACE.ttf` on every command for an embedded publication.
 
 | Command | Output |
 | --- | --- |
-| `build INPUT PDF` | Reading edition in base fonts. |
-| `embed FONT INPUT PDF` | Reading edition with a subset of a local TrueType font. |
-| `check INPUT` | Check base-font layout and report page count. |
-| `preflight INPUT [FONT] [--strict] [--json]` | Editorial and structural report. Strict mode returns status 4 for warnings. |
-| `plan INPUT [FONT]` | Page roles, trim, bounds and headings. |
-| `refs INPUT [FONT]` | Named destinations and page citations. |
-| `subjects INPUT [FONT]` | Subject counts and physical page locations as JSON. |
-| `fields INPUT [FONT]` | Field names, defaults and PDF rectangles as JSON. |
-| `proof INPUT PDF [FONT]` | [Layered proof](releases/v0.12.0.md) with source numbers and annotation highlights. |
-| `map INPUT [FONT]` | One JSON record per page, measured in thousandths of a point from the upper left. |
-| `locate INPUT PAGE X Y [FONT]` | Identify a source word, control or link. Supply point coordinates from the upper left. |
-| `fit INPUT LINE [FONT]` | Compare automatic and exact line counts, including later headings that move. |
-| `font FONT` | Inspect an installed font file. |
-| `subset FONT TEXTFILE OUTPUT.ttf` | Save a subset covering the characters in a text file. |
-| `specimen PDF` | Write a minimal built-in example. |
+| `build MANUSCRIPT [PDF] [--font FACE.ttf]` | Reading edition with links, bookmarks and form fields. The PDF goes beside the manuscript unless you name it. `-` writes to standard output. |
+| `build MANUSCRIPT [PDF] --proof` | [Layered proof](releases/v0.12.0.md) with source numbers and annotation highlights. |
+| `build MANUSCRIPT [PDF] --pages PAGES` | Selected pages in original order with their original folios, ready to print. |
+| `impose MANUSCRIPT [PDF] [--signature N]` | Paired duplex panels ready for folding. |
+| `impose MANUSCRIPT [PDF] --sheets SHEETS` | Both sides of the selected physical sheets. |
+| `impose MANUSCRIPT --plan` | Left and right panels on each side of each sheet, without writing a file. |
+| `check MANUSCRIPT [--strict] [--json]` | Errors and typographic warnings with their manuscript lines. |
+| `show plan MANUSCRIPT` | Page roles, trim, bounds and headings. |
+| `show references MANUSCRIPT` | Named destinations and page citations. |
+| `show subjects MANUSCRIPT` | Subject counts and physical page locations as JSON. |
+| `show fields MANUSCRIPT` | Field names, defaults and PDF rectangles as JSON. |
+| `show map MANUSCRIPT` | One JSON record per page, measured in thousandths of a point from the upper left. |
+| `locate MANUSCRIPT PAGE X Y` | The source word, control or link at a point, in points from the upper left. |
+| `fit MANUSCRIPT LINE` | Automatic and exact line counts for one block, including later headings that move. |
+| `font FACE.ttf` | Whether a font file can be embedded. |
+| `subset FACE.ttf TEXTFILE OUTPUT.ttf` | A subset covering the characters in a text file. |
 
-Malformed commands and composition errors return status 2. File errors return status 3. An existing output file always causes a file error.
+Status 0 means success. Status 1 means a problem in the manuscript, a font or a file, and with `--strict` also a warning. Status 2 means a malformed command. Galley replaces an earlier PDF of the same name and refuses to overwrite any other kind of file.
 
 ## Printing
 
-| Command | Output |
-| --- | --- |
-| `extract INPUT PAGES PDF [FONT]` | Selected pages in original order with their original folios. |
-| `fold INPUT SIZE [FONT]` | Sheet plan showing left and right panels on each side. |
-| `impose INPUT SIZE PDF [FONT]` | Paired duplex panels ready for folding. |
-| `reprint INPUT SIZE SHEETS PDF [FONT]` | Both sides of the selected physical sheets. |
-
-SIZE is the maximum pages per signature, a multiple of four from 4 to 64. Selections count from one and accept `all`, `odd`, `even`, `last`, single numbers and ranges such as `1,3-5,8-`. Overlapping selections print once. Print the imposed PDF at actual size, duplex on the short edge. Use oversize stock for crop marks. See [booklet printing](releases/v0.6.0.md) for panel order and nesting.
+The signature size is the maximum pages per signature, a multiple of four from 4 to 64, and defaults to 16. Selections count from one and accept `all`, `odd`, `even`, `last`, single numbers and ranges such as `1,3-5,8-`. Overlapping selections print once. Print the imposed PDF at actual size, duplex on the short edge. Use oversize stock for crop marks. See [booklet printing](releases/v0.6.0.md) for panel order and nesting.

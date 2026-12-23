@@ -6,12 +6,12 @@ Typeset a manuscript and produce paginated, searchable PDF documents using Blood
 
 ## Build
 
-Install [mise](https://mise.jdx.dev/). It builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter once and shares it between projects.
+Install the [Blood](https://blood-lang.org) compiler, Clang and [mise](https://mise.jdx.dev/).
 
 ```sh
-mise install
+mise run build
 mise run test
-mise run run -- --help
+build/galley --help
 ```
 
 ## Try a complete publication
@@ -19,10 +19,10 @@ mise run run -- --help
 [The Dawn Count](examples/dawn.gal) is a twelve-page A5 workbook. It combines a linked guide, worked tables, a chart, footnotes and two reusable observation cards. The first PDF has 14 fillable fields. The second pairs the pages for duplex printing on three A4 sheets. The final command produces two loose cards.
 
 ```sh
-mise run run -- preflight examples/dawn.gal --strict
-mise run run -- build examples/dawn.gal dawn.pdf
-mise run run -- impose examples/dawn.gal 12 dawn-sheets.pdf
-mise run run -- extract examples/dawn.gal 11-12 cards.pdf
+build/galley check examples/dawn.gal --strict
+build/galley build examples/dawn.gal dawn.pdf
+build/galley impose examples/dawn.gal dawn-sheets.pdf --signature 12
+build/galley build examples/dawn.gal cards.pdf --pages 11-12
 ```
 
 [The workbook guide](docs/releases/v0.11.0.md) covers form fields, paper defaults and how to inspect the field schema.
@@ -30,9 +30,9 @@ mise run run -- extract examples/dawn.gal 11-12 cards.pdf
 ## Review edits on a proof
 
 ```sh
-mise run run -- proof examples/dawn.gal corrections.pdf
-mise run run -- locate examples/dawn.gal 5 100 149.7
-mise run run -- map examples/dawn.gal > dawn.jsonl
+build/galley build examples/dawn.gal corrections.pdf --proof
+build/galley locate examples/dawn.gal 5 100 149.7
+build/galley show map examples/dawn.gal > dawn.jsonl
 ```
 
 [The proof guide](docs/releases/v0.12.0.md) covers layer controls, warning marks and mapping a point on screen to the manuscript line.
@@ -40,9 +40,9 @@ mise run run -- map examples/dawn.gal > dawn.jsonl
 ## Add a subject index
 
 ```sh
-mise run run -- build examples/archive.gal archive.pdf
-mise run run -- subjects examples/archive.gal
-mise run run -- impose examples/archive.gal 16 archive-sheets.pdf
+build/galley build examples/archive.gal archive.pdf
+build/galley show subjects examples/archive.gal
+build/galley impose examples/archive.gal archive-sheets.pdf --signature 16
 ```
 
 [The Small Archive](examples/archive.gal) is a workshop on cataloguing a box of family papers. Its [subject index](docs/releases/v0.13.0.md) connects 36 topics and their aliases to the first match on each page.
@@ -50,8 +50,8 @@ mise run run -- impose examples/archive.gal 16 archive-sheets.pdf
 ## Fit a two-sided handbill
 
 ```sh
-mise run run -- build examples/broadside.gal handbill.pdf
-mise run run -- fit examples/broadside.gal 7
+build/galley build examples/broadside.gal handbill.pdf
+build/galley fit examples/broadside.gal 7
 ```
 
 [An evening at the letterpress](examples/broadside.gal) uses balanced headlines and exact line counts. [The copyfitting guide](docs/releases/v0.14.0.md) explains how to preview alternatives and spot changes to later pages.
@@ -59,33 +59,33 @@ mise run run -- fit examples/broadside.gal 7
 ## Publish a field report
 
 ```sh
-mise run run -- check examples/estuary.gal
-mise run run -- build examples/estuary.gal estuary.pdf
+build/galley check examples/estuary.gal
+build/galley build examples/estuary.gal estuary.pdf
 ```
 
-Choose a fresh output name. Galley leaves existing files untouched. Run `mise run proof` with qpdf and Poppler tools on PATH for independent syntax, text and rendering checks.
+Galley replaces an earlier PDF of the same name and leaves every other kind of file untouched. Run `mise run oracle` with qpdf and Poppler tools on PATH for independent syntax, text and rendering checks.
 
 Use `# ` for a title, `## ` for a section heading and `> ` for a pull quote. Place `---` on its own line to start a new page. Blank lines separate paragraphs. Other line endings join with a single space.
 
-The default report uses printable ASCII, A4 pages and PDF base fonts. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
+The default report uses A4 pages and the PDF base fonts, which cover Western European text. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
 
 ## Reports
 
 ```sh
-mise run run -- build examples/census.gal census.pdf
+build/galley build examples/census.gal census.pdf
 ```
 
 See [the report guide](docs/releases/v0.2.0.md) for automatic contents, clickable bookmarks, tables, lists and bar charts.
 
 ## Local fonts
 
-`mise run run -- font "$GALLEY_FONT"` inspects a local TrueType face. Use `mise run run -- subset "$GALLEY_FONT" examples/repertoire.txt selected.ttf` to produce a smaller face. See [the subset guide](docs/releases/v0.3.0.md) for accepted files and limits. No fonts are bundled.
+`build/galley font "$GALLEY_FONT"` inspects a local TrueType face. Use `build/galley subset "$GALLEY_FONT" examples/repertoire.txt selected.ttf` to produce a smaller face. See [the subset guide](docs/releases/v0.3.0.md) for accepted files and limits. No fonts are bundled.
 
 ## Unicode publication
 
 ```sh
-mise run run -- embed "$GALLEY_FONT" examples/archipelago.gal islands.pdf
-mise run fontproof
+build/galley build examples/archipelago.gal islands.pdf --font "$GALLEY_FONT"
+GALLEY_FONT=/path/to/face.ttf mise run oracle
 ```
 
 Supply a static TrueType face covering Latin, Greek and Cyrillic for this example. The optional proof also needs FreeType, Fontconfig, qpdf and Poppler. See [Unicode output and metadata](docs/releases/v0.4.0.md).
@@ -93,9 +93,9 @@ Supply a static TrueType face covering Latin, Greek and Cyrillic for this exampl
 ## Books and page plans
 
 ```sh
-mise run run -- plan examples/keeper.gal
-mise run run -- build examples/keeper.gal crossing.pdf
-mise run run -- plan examples/keeper.gal "$GALLEY_FONT"
+build/galley show plan examples/keeper.gal
+build/galley build examples/keeper.gal crossing.pdf
+build/galley show plan examples/keeper.gal --font "$GALLEY_FONT"
 ```
 
 [The Last Crossing](examples/keeper.gal) is an A5 short story laid out for duplex printing. The [book guide](docs/releases/v0.5.0.md) explains page styles, chapter openings, blank backs, justified paragraphs and the coordinates in a page plan.
@@ -103,10 +103,10 @@ mise run run -- plan examples/keeper.gal "$GALLEY_FONT"
 ## Duplex printing and proof copies
 
 ```sh
-mise run run -- fold examples/keeper.gal 16
-mise run run -- impose examples/keeper.gal 16 sheets.pdf
-mise run run -- reprint examples/keeper.gal 16 2 inside.pdf
-mise run run -- extract examples/keeper.gal 5-6,last proof.pdf
+build/galley impose examples/keeper.gal --signature 16 --plan
+build/galley impose examples/keeper.gal sheets.pdf --signature 16
+build/galley impose examples/keeper.gal inside.pdf --signature 16 --sheets 2
+build/galley build examples/keeper.gal proof.pdf --pages 5-6,last
 ```
 
 [The printing guide](docs/releases/v0.6.0.md) covers stock sizes, page ranges, binding order and optional marks. Use the same optional font path as the final argument on every command when printing an embedded edition.
@@ -114,9 +114,9 @@ mise run run -- extract examples/keeper.gal 5-6,last proof.pdf
 ## Cite another page
 
 ```sh
-mise run run -- refs examples/pressroom.gal
-mise run run -- build examples/pressroom.gal folded-proof.pdf
-mise run run -- impose examples/pressroom.gal 8 press-sheets.pdf
+build/galley show references examples/pressroom.gal
+build/galley build examples/pressroom.gal folded-proof.pdf
+build/galley impose examples/pressroom.gal press-sheets.pdf --signature 8
 ```
 
 [The folding guide](examples/pressroom.gal) explains its own sheet arrangement. The spread version includes crop marks and requires oversize stock. [Named destinations and cross-references](docs/releases/v0.7.0.md) describes the source syntax and final page checks.
@@ -124,7 +124,7 @@ mise run run -- impose examples/pressroom.gal 8 press-sheets.pdf
 ## Annotate a story
 
 ```sh
-mise run run -- build examples/lantern.gal lantern.pdf
+build/galley build examples/lantern.gal lantern.pdf
 ```
 
 [The Lantern Room](examples/lantern.gal) uses six footnotes and a pair of page references. The [notes guide](docs/releases/v0.8.0.md) covers authoring, layout limits, endnotes and custom headings.
@@ -132,7 +132,7 @@ mise run run -- build examples/lantern.gal lantern.pdf
 ## Control paragraph flow
 
 ```sh
-mise run run -- build examples/auction.gal sale.pdf
+build/galley build examples/auction.gal sale.pdf
 ```
 
 [The Dome Sale](examples/auction.gal) sets a narrow auction catalogue with first-line and hanging indents. See [paragraph and page controls](docs/releases/v0.9.0.md) for precise break restrictions, local alignment and author-supplied hyphenation.
@@ -140,8 +140,8 @@ mise run run -- build examples/auction.gal sale.pdf
 ## Preflight a print run
 
 ```sh
-mise run run -- preflight examples/pressroom.gal --strict
-mise run run -- preflight examples/archipelago.gal "$GALLEY_FONT" --json
+build/galley check examples/pressroom.gal --strict
+build/galley check examples/archipelago.gal --font "$GALLEY_FONT" --json
 ```
 
 [Preflight and editorial checks](docs/releases/v0.10.0.md) covers the report, status codes, source locations and the scope of each check. Every PDF writer now verifies the layout before opening a file.
