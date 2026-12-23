@@ -46,7 +46,8 @@ test "bars share a scale and zero draws nothing" {
     assert page.boxes[3].width == (page.boxes[1].width + 1) / 2 && page.runs[5].text() == "0"
     assert refusal("@bar 0 North") == "accepted"
     for bar in ["@bar 7", "@bar -1 South", "@bar 999999999999999999999 South"] { assert refusal(bar).starts_with("line 1") }
-    assert refusal("@bar 1 ${std.text.repeat("W", 30)}").contains("more than 180 pt")
+    assert refusal("@bar 1 ${std.text.repeat("W", 18)}") == "line 1: the bar label is 187 pt wide, more than 180 pt"
+    assert refusal("@bar 1 ${std.text.repeat("W", 17)}") == "accepted"
 }
 
 test "fields leave writing room inside the measure" {

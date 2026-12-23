@@ -207,7 +207,7 @@ test "crop marks widen the stock and creep moves inner sheets to the fold" {
     assert inner.contains("q 18 18 420 595 re W n 1 0 0 1 18.354 18 cm") && inner.contains("q 438 18 420 595 re W n 1 0 0 1 437.646 18 cm")
     let ends = Spread { left: .None, right: .Some(1) }
     let outer = std.text.from_utf8_lossy(draw_side(book, pages, stock(book), ends, 0).bytes())
-    assert outer.count(" cm\n") == 1 && outer.contains("1 0 0 1 438 18 cm")
+    assert outer.starts_with("q 0 G 0.25 w\n3 18 m") && outer.count(" cm\n") == 1 && outer.contains("1 0 0 1 438 18 cm")
     let plain = set("@style book\n@cover Song\nOne")?
     assert plain.folding_plan(plain.gather(4)?) == "pages=3 sheets=1 signatures=1 padding=1 stock=1190x842pt\n1 signature=1 depth=0 front=pad|1 back=2b|3"
 }

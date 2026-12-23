@@ -13,6 +13,7 @@ Galley now builds with [Blood](https://blood-lang.org) itself, and runs in a web
 - `build` and `impose` choose a name for the PDF if you don't give one, and `-` writes to standard output.
 - Every command has `--help`, and a mistyped one gets a suggestion.
 - Lists have round bullets, prices and headings of number columns align right, and listed words also hyphenate inside quotes and brackets.
+- Columns of numbers and right-aligned text end on exactly the same edge.
 - A no-break space keeps two words together.
 
 ### Changed

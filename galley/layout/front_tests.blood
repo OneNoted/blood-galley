@@ -28,7 +28,9 @@ test "contents continue on a second page under the given title" {
 }
 
 test "sections under a chapter are indented in the contents" {
-    let runs = set("@contents\n## Preface\n@chapter North\n## Birch")?.pages[0].runs
+    let page = set("@contents\n## Preface\n@chapter North\n## Birch")?.pages[0]
+    let runs = page.runs
+    assert [box.top for box in page.boxes] == [163, 194, 225]
     assert runs[1].x == 0 && runs[2].x == 0 && runs[3].x == 16_000 && runs[2].style.face is .Bold
 }
 
