@@ -1,147 +1,107 @@
 # Galley
 
-Typeset a manuscript and produce paginated, searchable PDF documents using Blood.
+Galley turns a plain-text manuscript into a typeset PDF: justified paragraphs, footnotes, tables, contents, an index, fillable forms, and sheets that fold into a booklet.
 
-[Manuscript syntax and command reference](docs/reference.md)
+[Try it in your browser](https://onenoted.github.io/blood-galley/) · [Documentation](docs/reference.md) · [Releases](https://github.com/OneNoted/blood-galley/releases) · [![CI](https://github.com/OneNoted/blood-galley/actions/workflows/ci.yml/badge.svg)](https://github.com/OneNoted/blood-galley/actions/workflows/ci.yml)
 
-## Build
+[![A manuscript about five loaves of bread on the left and the finished PDF page on the right, with the line being edited marked on both sides](docs/workbench.webp)](https://onenoted.github.io/blood-galley/)
 
-Install the [Blood](https://blood-lang.org) compiler, Clang and [mise](https://mise.jdx.dev/).
+## What you can do with it
 
-```sh
-mise run build
-mise run test
-build/galley --help
-```
+- **Set a report or a book.** Two header lines choose the paper and the style. Page numbers, running titles, contents and bookmarks follow. See [Books and booklets](docs/books-and-booklets.md).
+- **Point to other pages.** Write `[[quay]]` and get the page number of that heading, or `[^posts]` for a footnote. An index needs only a list of its subjects. See [Notes, page references and an index](docs/notes-and-references.md).
+- **Print a booklet.** `galley impose story.gal` pairs the pages so that a printed stack folds into order.
+- **Make a form.** `@field date Date and observer` is a field in the PDF and a line to write on when printed. See [Forms](docs/forms.md).
+- **Find mistakes before the printer does.** `galley check --strict` names the line, and `galley build --proof` marks up the pages. See [Proofs and checks](docs/proofs-and-checks.md).
+- **Use it in a program.** The same code is a Blood package and a WebAssembly file with three calls. See [Use Galley from a program](docs/library.md).
 
-## Try a complete publication
+## Install
 
-[The Dawn Count](examples/dawn.gal) is a twelve-page A5 workbook. It combines a linked guide, worked tables, a chart, footnotes and two reusable observation cards. The first PDF has 14 fillable fields. The second pairs the pages for duplex printing on three A4 sheets. The final command produces two loose cards.
+**In the browser:** nothing to install, [open the page](https://onenoted.github.io/blood-galley/). Your text stays on your machine.
 
-```sh
-build/galley check examples/dawn.gal --strict
-build/galley build examples/dawn.gal dawn.pdf
-build/galley impose examples/dawn.gal dawn-sheets.pdf --signature 12
-build/galley build examples/dawn.gal cards.pdf --pages 11-12
-```
+**As a program:** take the archive for your system from the [latest release](https://github.com/OneNoted/blood-galley/releases/latest): `galley-linux-x86_64.tar.gz`, `galley-linux-arm64.tar.gz` or `galley-macos-arm64.tar.gz`. The program inside is `galley/galley`, and it needs nothing else.
 
-[The workbook guide](docs/releases/v0.11.0.md) covers form fields, paper defaults and how to inspect the field schema.
-
-## Review edits on a proof
+**From source:** install [Blood](https://blood-lang.org) and Clang, then build.
 
 ```sh
-build/galley build examples/dawn.gal corrections.pdf --proof
-build/galley locate examples/dawn.gal 5 100 149.7
-build/galley show map examples/dawn.gal > dawn.jsonl
+curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh
+export PATH="$HOME/.blood/bin:$PATH"
+
+git clone https://github.com/OneNoted/blood-galley
+cd blood-galley
+mkdir -p build
+blood build -o build/galley
+export PATH="$PWD/build:$PATH"
 ```
 
-[The proof guide](docs/releases/v0.12.0.md) covers layer controls, warning marks and mapping a point on screen to the manuscript line.
+## A first session
 
-## Add a subject index
+Save this as `walk.gal`.
+
+```text
+@paper a5
+@notes foot
+
+# A walk to the quay
+
+From the bridge, look for a pair of white posts.[^posts] The way back is on page [[path]].
+
+---
+@label path
+## The towpath
+
+Follow the river to the bridge.
+
+@note posts They once marked the ferry landing.
+```
 
 ```sh
-build/galley build examples/archive.gal archive.pdf
-build/galley show subjects examples/archive.gal
-build/galley impose examples/archive.gal archive-sheets.pdf --signature 16
+$ galley build walk.gal
+walk.pdf: 2 pages
 ```
 
-[The Small Archive](examples/archive.gal) is a workshop on cataloguing a box of family papers. Its [subject index](docs/releases/v0.13.0.md) connects 36 topics and their aliases to the first match on each page.
-
-## Fit a two-sided handbill
+Change `[[path]]` to `[[paht]]` and it tells you where to look.
 
 ```sh
-build/galley build examples/broadside.gal handbill.pdf
-build/galley fit examples/broadside.gal 7
+$ galley check walk.gal
+walk.gal:6: unknown page label paht
 ```
 
-[An evening at the letterpress](examples/broadside.gal) uses balanced headlines and exact line counts. [The copyfitting guide](docs/releases/v0.14.0.md) explains how to preview alternatives and spot changes to later pages.
-
-## Publish a field report
+[The Dawn Count](examples/dawn.gal) is a larger example, a twelve-page workbook with tables, a chart, footnotes and fourteen form fields.
 
 ```sh
-build/galley check examples/estuary.gal
-build/galley build examples/estuary.gal estuary.pdf
+$ galley build examples/dawn.gal dawn.pdf
+dawn.pdf: 12 pages
+$ galley impose examples/dawn.gal --signature 12 --plan
+pages=12 sheets=3 signatures=1 padding=0 stock=840x595pt
+1 signature=1 depth=0 front=12|1 back=2b|11
+2 signature=1 depth=1 front=10|3 back=4b|9
+3 signature=1 depth=2 front=8|5 back=6|7
 ```
 
-Galley replaces an earlier PDF of the same name and leaves every other kind of file untouched. Run `mise run oracle` with qpdf and Poppler tools on PATH for independent syntax, text and rendering checks.
+There are more manuscripts in [examples](examples/): a short story, an auction catalogue, a handbill, a guide with an index.
 
-Use `# ` for a title, `## ` for a section heading and `> ` for a pull quote. Place `---` on its own line to start a new page. Blank lines separate paragraphs. Other line endings join with a single space.
+## How it works
 
-The default report uses A4 pages and the PDF base fonts, which cover Western European text. Galley measures each word, minimizes squared line slack across the paragraph and penalizes short single-word endings. A word too long for the column is an error. It does not hyphenate automatically. Page breaks avoid leaving single lines from split paragraphs on either side of the break.
+The parser groups the text into blocks. Each paragraph is broken into lines by comparing all possible breaks for the most even spacing. Then the lines fill pages, and since page references change the text they stand in, the whole is set again until the numbers hold still.
 
-## Reports
+| Folder | Contents |
+| --- | --- |
+| [`galley/`](galley/) | The library: `manuscript` parses, `text` measures and breaks lines, `layout` fills pages, `editions` writes PDFs, `truetype` reads and cuts fonts, `review` answers questions about the layout |
+| [`cli/`](cli/) | The command line, derived from one enum |
+| [`wasm/`](wasm/) | The WebAssembly library and its JavaScript module |
+| [`site/`](site/) | The web page, which reads the finished PDF back and draws it |
 
-```sh
-build/galley build examples/census.gal census.pdf
-```
+If you read [Blood](https://blood-lang.org), the library may be interesting because it is pure. It declares `caps: []`, so the compiler refuses any use of files, network or clock, and the program and the web page share every line of it. Blocks are an enum that carries its rows, bars or field, errors carry the line of the manuscript, and property tests check the line breaker against every possible set of breaks. `mise run check`, `test` and `site` run what CI runs.
 
-See [the report guide](docs/releases/v0.2.0.md) for automatic contents, clickable bookmarks, tables, lists and bar charts.
+## Limits
 
-## Local fonts
+- No bold or italic inside a paragraph, and no pictures.
+- One design in two styles, on A4, A5 or Letter.
+- It hyphenates only the words you list, and doesn't kern.
+- The built-in fonts cover Western Europe. Other alphabets need a [TrueType font](docs/fonts.md), and scripts that join letters or run from right to left don't work.
+- Blood is pre-alpha and changes often. Look at a proof before you print a stack.
 
-`build/galley font "$GALLEY_FONT"` inspects a local TrueType face. Use `build/galley subset "$GALLEY_FONT" examples/repertoire.txt selected.ttf` to produce a smaller face. See [the subset guide](docs/releases/v0.3.0.md) for accepted files and limits. No fonts are bundled.
+## More
 
-## Unicode publication
-
-```sh
-build/galley build examples/archipelago.gal islands.pdf --font "$GALLEY_FONT"
-GALLEY_FONT=/path/to/face.ttf mise run oracle
-```
-
-Supply a static TrueType face covering Latin, Greek and Cyrillic for this example. The optional proof also needs FreeType, Fontconfig, qpdf and Poppler. See [Unicode output and metadata](docs/releases/v0.4.0.md).
-
-## Books and page plans
-
-```sh
-build/galley show plan examples/keeper.gal
-build/galley build examples/keeper.gal crossing.pdf
-build/galley show plan examples/keeper.gal --font "$GALLEY_FONT"
-```
-
-[The Last Crossing](examples/keeper.gal) is an A5 short story laid out for duplex printing. The [book guide](docs/releases/v0.5.0.md) explains page styles, chapter openings, blank backs, justified paragraphs and the coordinates in a page plan.
-
-## Duplex printing and proof copies
-
-```sh
-build/galley impose examples/keeper.gal --signature 16 --plan
-build/galley impose examples/keeper.gal sheets.pdf --signature 16
-build/galley impose examples/keeper.gal inside.pdf --signature 16 --sheets 2
-build/galley build examples/keeper.gal proof.pdf --pages 5-6,last
-```
-
-[The printing guide](docs/releases/v0.6.0.md) covers stock sizes, page ranges, binding order and optional marks. Use the same optional font path as the final argument on every command when printing an embedded edition.
-
-## Cite another page
-
-```sh
-build/galley show references examples/pressroom.gal
-build/galley build examples/pressroom.gal folded-proof.pdf
-build/galley impose examples/pressroom.gal press-sheets.pdf --signature 8
-```
-
-[The folding guide](examples/pressroom.gal) explains its own sheet arrangement. The spread version includes crop marks and requires oversize stock. [Named destinations and cross-references](docs/releases/v0.7.0.md) describes the source syntax and final page checks.
-
-## Annotate a story
-
-```sh
-build/galley build examples/lantern.gal lantern.pdf
-```
-
-[The Lantern Room](examples/lantern.gal) uses six footnotes and a pair of page references. The [notes guide](docs/releases/v0.8.0.md) covers authoring, layout limits, endnotes and custom headings.
-
-## Control paragraph flow
-
-```sh
-build/galley build examples/auction.gal sale.pdf
-```
-
-[The Dome Sale](examples/auction.gal) sets a narrow auction catalogue with first-line and hanging indents. See [paragraph and page controls](docs/releases/v0.9.0.md) for precise break restrictions, local alignment and author-supplied hyphenation.
-
-## Preflight a print run
-
-```sh
-build/galley check examples/pressroom.gal --strict
-build/galley check examples/archipelago.gal --font "$GALLEY_FONT" --json
-```
-
-[Preflight and editorial checks](docs/releases/v0.10.0.md) covers the report, status codes, source locations and the scope of each check. Every PDF writer now verifies the layout before opening a file.
+[Soundloom](https://github.com/OneNoted/blood-soundloom) also starts from a text file, but the result is audio. [Quarry](https://github.com/OneNoted/blood-quarry) runs SQL on CSV files, for the numbers in your tables. Both belong to a [collection of programs in Blood](https://github.com/OneNoted/blood-transfusions-boogaloo).

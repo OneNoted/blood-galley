@@ -1,10 +1,18 @@
 # Galley reference
 
-[Manuscript](#manuscript) · [Blocks](#blocks) · [Local controls](#local-controls) · [Links and notes](#links-and-notes) · [Tables and charts](#tables-and-charts) · [Forms](#forms) · [Commands](#commands) · [Printing](#printing)
+Everything a manuscript can contain, and every command. The guides explain one topic each:
+
+- [Books and booklets](books-and-booklets.md)
+- [Notes, page references and an index](notes-and-references.md)
+- [Fitting text](fitting-text.md)
+- [Forms](forms.md)
+- [Proofs and checks](proofs-and-checks.md)
+- [Fonts](fonts.md)
+- [Use Galley from a program](library.md)
 
 ## Manuscript
 
-Save a UTF-8 text file. Galley normalizes whitespace and joins adjacent prose lines into one paragraph. Leave a blank line between paragraphs. Put each directive, heading, list item and table row on its own line. The default fonts cover Western European text, including accents, curly quotes, dashes and the euro sign. Other characters in the visible text require an [embedded static TrueType face](releases/v0.4.0.md) with the necessary glyphs. Use left-to-right text that does not require complex shaping or kerning.
+Save a UTF-8 text file. Galley normalizes whitespace and joins adjacent prose lines into one paragraph. Leave a blank line between paragraphs. Put each directive, heading, list item and table row on its own line. The default fonts cover Western European text, including accents, curly quotes, dashes and the euro sign. Other characters in the visible text require an [TrueType font of your own](fonts.md). Use left-to-right text that does not require complex shaping or kerning.
 
 ```gal
 @paper a5
@@ -29,7 +37,7 @@ Follow the river back to the bridge on page [[quay]].
 @note posts These once marked the ferry landing.
 ```
 
-Save this as `walk.gal` and run `build/galley build walk.gal walk.pdf`. A second run replaces the PDF.
+Save this as `walk.gal` and run `galley build walk.gal`. It writes `walk.pdf`, and a second run replaces it.
 
 ### Header
 
@@ -43,7 +51,7 @@ Place settings before the first block. Each setting occurs at most once unless m
 | `@author TEXT`, `@subject TEXT`, `@language en-GB` | Supply document metadata. The cover includes the author when present. |
 | `@contents TITLE` | Add linked chapter and section entries. The optional title defaults to Contents. |
 | `@notes foot` | Place notes on the calling page. The default is `@notes end`, which accepts an optional title. |
-| `@index ID TITLE` | Append a named [subject index](releases/v0.13.0.md). The optional title defaults to Index. |
+| `@index ID TITLE` | Append a named [subject index](notes-and-references.md#index). The optional title defaults to Index. |
 | `@term NAME` | Repeatable. Match a subject and optional aliases separated by vertical bars. Works with or without a printed index. |
 | `@split 2 2` | Set minimum lines before and after a paragraph split. Each count accepts 1 through 8. |
 | `@hyphen house-boat` | Repeatable. Declare discretionary breaks for a case-sensitive prose word. |
@@ -74,7 +82,7 @@ Put one or more controls immediately before their target block, ahead of any `@l
 | `@keep` | Hold a paragraph, pull quote or list item on one page. |
 | `@keep next` | Also hold the start of the following prose, worksheet, chart or table. |
 | `@balance` | Distribute text across the fewest lines, including the last line. Applies to headings and prose. |
-| `@lines 3` | Require an exact count for a heading or prose block. Accepts 1 through 64. Use [fit](releases/v0.14.0.md) to compare alternatives. |
+| `@lines 3` | Require an exact count for a heading or prose block. Accepts 1 through 64. Use [fit](fitting-text.md#headlines-and-handbills) to compare alternatives. |
 
 ## Links and notes
 
@@ -97,7 +105,7 @@ Visits per station
 @bar 7 Quay
 ```
 
-Tables require two to eight columns, nonempty headings and at least one body row. Galley repeats the header when a table continues on another page. Each chart stays on one page. Values are integers from 0 to 999999. Consecutive bars share a scale. Insert a caption or another block to separate charts, since blank lines alone do not start a new one.
+Tables require two to eight columns, nonempty headings and at least one body row. Galley repeats the header when a table continues on another page. Each chart stays on one page. Values are integers from 0 to 999999. Consecutive bars share a scale that starts at zero, and the longest is marked. A label takes at most 180 points. Columns of numbers align right, and the longest word sets the least width of a column. Insert a caption or another block to separate charts, since blank lines alone do not start a new one.
 
 ## Forms
 
@@ -105,12 +113,12 @@ Use `@field ID Label` for a single-line text answer, `@check ID Label` for a che
 
 ## Commands
 
-Run `mise run build` first. It writes the program to `build/galley`. Every command takes `--help`. Brackets indicate an optional argument. Pass the same `--font FACE.ttf` on every command for an embedded publication.
+The commands assume that `galley` is on your PATH, see [Install](../README.md#install). Each one takes `--help`. Brackets indicate an optional argument. Pass the same `--font FACE.ttf` on every command for an embedded publication.
 
 | Command | Output |
 | --- | --- |
 | `build MANUSCRIPT [PDF] [--font FACE.ttf]` | Reading edition with links, bookmarks and form fields. The PDF goes beside the manuscript unless you name it. `-` writes to standard output. |
-| `build MANUSCRIPT [PDF] --proof` | [Layered proof](releases/v0.12.0.md) with source numbers and annotation highlights. |
+| `build MANUSCRIPT [PDF] --proof` | [Layered proof](proofs-and-checks.md#proof) with source numbers and annotation highlights. |
 | `build MANUSCRIPT [PDF] --pages PAGES` | Selected pages in original order with their original folios, ready to print. |
 | `impose MANUSCRIPT [PDF] [--signature N]` | Paired duplex panels ready for folding. |
 | `impose MANUSCRIPT [PDF] --sheets SHEETS` | Both sides of the selected physical sheets. |
@@ -130,4 +138,4 @@ Status 0 means success. Status 1 means a problem in the manuscript, a font or a 
 
 ## Printing
 
-The signature size is the maximum pages per signature, a multiple of four from 4 to 64, and defaults to 16. Selections count from one and accept `all`, `odd`, `even`, `last`, single numbers and ranges such as `1,3-5,8-`. Overlapping selections print once. Print the imposed PDF at actual size, duplex on the short edge. Use oversize stock for crop marks. See [booklet printing](releases/v0.6.0.md) for panel order and nesting.
+The signature size is the maximum pages per signature, a multiple of four from 4 to 64, and defaults to 16. Selections count from one and accept `all`, `odd`, `even`, `last`, single numbers and ranges such as `1,3-5,8-`. Overlapping selections print once. Print the imposed PDF at actual size, duplex on the short edge. Use oversize stock for crop marks. See [booklets](books-and-booklets.md#a-booklet) for the order of the pages and nesting.
