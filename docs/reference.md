@@ -12,7 +12,7 @@ Everything a manuscript can contain, and every command. The guides explain one t
 
 ## Manuscript
 
-Save a UTF-8 text file. Galley normalizes whitespace and joins adjacent prose lines into one paragraph. Leave a blank line between paragraphs. Put each directive, heading, list item and table row on its own line. The default fonts cover Western European text, including accents, curly quotes, dashes and the euro sign. Other characters in the visible text require an [TrueType font of your own](fonts.md). Use left-to-right text that does not require complex shaping or kerning.
+Save a UTF-8 text file. Galley normalizes whitespace and joins adjacent prose lines into one paragraph. Leave a blank line between paragraphs. Put each directive, heading, list item and table row on its own line. The default fonts cover Western European text, including accents, curly quotes, dashes and the euro sign. Other characters in the visible text require a [TrueType font of your own](fonts.md). Use left-to-right text that does not require complex shaping or kerning. Quotes are printed as you type them, straight or curly.
 
 ```gal
 @paper a5
