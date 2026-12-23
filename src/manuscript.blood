@@ -1,6 +1,7 @@
 namespace galley
 
-copy enum Kind {
+@derive(Copy)
+enum Kind {
     Title, Chapter, Section, Label, Paragraph, Quote, Break,
     Bullet, Ordered, Marker, Table, Bar, Contents, Note, Control, Field, Check, Rule, Index
 }
@@ -162,7 +163,7 @@ fn parse_with(source: str, p: Profile) -> Manuscript {
                 }
                 if kind is Kind.Label {
                     if !identifier(body) { doc.problem = "line $number: invalid label $body"; return doc }
-                    if doc.targets.contains_key(body) { doc.problem = "line $number: duplicate label $body"; return doc }
+                    if doc.targets.contains(body) { doc.problem = "line $number: duplicate label $body"; return doc }
                     label = body.clone()
                     declared = number
                     continue

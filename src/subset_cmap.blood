@@ -48,7 +48,7 @@ fn subset_cmap(s: Selection) -> std.bytes.Bytes {
             out.push_u16_be(((65536 + id - cp) % 65536).to_u16())
         }
         out.push_u16_be(1u16)
-        out.push_zeros(segments * 2)
+        out.resize(out.len() + segments * 2, 0)
     }
     out.push_u16_be(12u16)
     out.push_u16_be(0u16)

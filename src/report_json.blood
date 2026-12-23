@@ -36,17 +36,17 @@ fn error_line(message: str) -> u64 {
     line
 }
 
-fn send_proof(job: Job, report: Report) -> u8 needs { std.sys.Stdio } {
+fn send_proof(job: Job, report: Report) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     let out = if job.json { json_report(report) } else { summary(report) }
-    std.sys.Stdio.println(out)
+    say(out)?
     proof_status(report, job.strict)
 }
 
-fn fail_job(job: Job, code: str, message: str) -> u8 needs { std.sys.Stdio } {
+fn fail_job(job: Job, code: str, message: str) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     if job.action is Action.Preflight {
         let report = Report {}
         issue(mut report, code, message, 0, error_line(message), true)
-        return send_proof(job, report)
+        return send_proof(job, report)?
     }
     std.sys.Stdio.eprintln(message)
     2u8

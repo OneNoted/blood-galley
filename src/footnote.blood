@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct LineNote { row: u64, index: u64 }
+@derive(Copy)
+struct LineNote { row: u64, index: u64 }
 
 fn attach_notes(mut lines: Lines, block: Block) {
     let row: u64 = 0

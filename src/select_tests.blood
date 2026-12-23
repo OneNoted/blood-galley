@@ -3,13 +3,13 @@ namespace galley
 test "parse chained scaled components and reject missing instructions" {
     let raw = std.bytes.Bytes.new()
     raw.push_u16_be(65535u16)
-    raw.push_zeros(8)
+    raw.resize(raw.len() + 8, 0)
     raw.push_u16_be(41u16)
-    raw.push_zeros(8)
+    raw.resize(raw.len() + 8, 0)
     raw.push_u16_be(256u16)
-    raw.push_zeros(4)
+    raw.resize(raw.len() + 4, 0)
     assert !components(raw.view_of()).ok
-    raw.push_zeros(2)
+    raw.resize(raw.len() + 2, 0)
     let c = components(raw.view_of())
     assert c.ok
     assert c.refs.len() == 2 && c.refs[0] == 12 && c.refs[1] == 22
@@ -20,7 +20,7 @@ test "reject a composite that refers back to itself" {
     let raw = std.bytes.Bytes.new()
     raw.push_u32_be(8u32)
     raw.push_u16_be(65535u16)
-    raw.push_zeros(14)
+    raw.resize(raw.len() + 14, 0)
     let s = Selection {}
     assert !include_glyph(raw.view_of(), f, mut s, 0, 0)
 }
@@ -28,12 +28,12 @@ test "reject a composite that refers back to itself" {
 test "validate compressed flags and coordinate stream lengths" {
     let raw = std.bytes.Bytes.new()
     raw.push_u16_be(1u16)
-    raw.push_zeros(8)
+    raw.resize(raw.len() + 8, 0)
     raw.push_u16_be(2u16)
     raw.push_u16_be(0u16)
     raw.push_byte(15u8)
     raw.push_byte(2u8)
-    raw.push_zeros(5)
+    raw.resize(raw.len() + 5, 0)
     assert !components(raw.view_of()).ok
     raw.push_byte(0u8)
     assert components(raw.view_of()).ok
@@ -44,9 +44,9 @@ test "validate compressed flags and coordinate stream lengths" {
 test "reject descending contour indices" {
     let raw = std.bytes.Bytes.new()
     raw.push_u16_be(2u16)
-    raw.push_zeros(8)
+    raw.resize(raw.len() + 8, 0)
     raw.push_u16_be(2u16)
     raw.push_u16_be(1u16)
-    raw.push_zeros(32)
+    raw.resize(raw.len() + 32, 0)
     assert !components(raw.view_of()).ok
 }

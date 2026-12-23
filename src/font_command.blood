@@ -11,7 +11,7 @@ fn consistent(bytes: [u8], s: Selection) -> bool {
     true
 }
 
-fn subset_command(path: str, sample: str, output: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+fn subset_command(path: str, sample: str, output: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let input = std.sys.Fs.read(path)?
     let data = input.view_of()
     let f = inspect_font(data)
@@ -25,32 +25,32 @@ fn subset_command(path: str, sample: str, output: str) -> u8 needs { std.sys.Fs,
         return 2u8
     }
     write_new(output, bytes.view_of())?
-    std.sys.Stdio.println("characters=${s.codes.len()} glyphs=${s.ids.len()} bytes=${bytes.len()}")
+    say("characters=${s.codes.len()} glyphs=${s.ids.len()} bytes=${bytes.len()}")?
     0u8
 }
 
-fn font_document(job: Job) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+fn font_document(job: Job) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let input = std.sys.Fs.read(job.font)?
     let data = input.view_of()
     let f = inspect_font(data)
-    if f.problem != "" { return fail_job(job, "font", f.problem) }
+    if f.problem != "" { return fail_job(job, "font", f.problem)? }
     let text = std.sys.Fs.read_text(job.source)?
     let doc = parse_with(text, Profile { embedded: true })
-    if doc.problem != "" { return fail_job(job, "layout", doc.problem) }
+    if doc.problem != "" { return fail_job(job, "layout", doc.problem)? }
     let repertoire = visible_charset(doc)
     let s = select_glyphs(data, f, repertoire)
-    if s.problem != "" { return fail_job(job, "font", s.problem) }
+    if s.problem != "" { return fail_job(job, "font", s.problem)? }
     let p = profile(data, f, s)
     doc.profile = p.clone()
-    if job.action is Action.Fit { return print_preview(job, doc) }
+    if job.action is Action.Fit { return print_preview(job, doc)? }
     let book = layout(doc)
     if !covered_pages(p, book.pages) || !covered_pages(p, book.front) {
-        return fail_job(job, "font", "font cannot encode all generated text")
+        return fail_job(job, "font", "font cannot encode all generated text")?
     }
-    if book.problem != "" { return fail_job(job, "layout", book.problem) }
+    if book.problem != "" { return fail_job(job, "layout", book.problem)? }
     let bytes = subset(data, f, s)
     if !consistent(bytes.view_of(), s) {
-        return fail_job(job, "font", "failed subset validation")
+        return fail_job(job, "font", "failed subset validation")?
     }
     let font = if writes_pdf(job) { embed(data, f, s, p, bytes.view_of()) } else { Embedded {} }
     return publish(job, book, font)?

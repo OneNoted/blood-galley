@@ -1,7 +1,9 @@
 namespace galley
 
-copy struct Pair { left: u64, right: u64 }
-copy struct Leaflet { signature: u64, depth: u64, front: Pair, back: Pair }
+@derive(Copy)
+struct Pair { left: u64, right: u64 }
+@derive(Copy)
+struct Leaflet { signature: u64, depth: u64, front: Pair, back: Pair }
 struct Gathering {
     pages: u64,
     signatures: u64 = 0,

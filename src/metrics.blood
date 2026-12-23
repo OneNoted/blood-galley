@@ -1,7 +1,9 @@
 namespace galley
 
-copy enum Face { Roman, Bold }
-copy struct Style { face: Face, size: u64, leading: u64 }
+@derive(Copy)
+enum Face { Roman, Bold }
+@derive(Copy)
+struct Style { face: Face, size: u64, leading: u64 }
 
 fn advance(face: Face, c: u8) -> u64 requires c >= 32u8 && c <= 126u8 {
     let roman: [u16; 95] = [

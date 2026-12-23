@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Region { at: u64 = 0, size: u64 = 0 }
+@derive(Copy)
+struct Region { at: u64 = 0, size: u64 = 0 }
 struct Font {
     head: Region = Region {}, hhea: Region = Region {}, hmtx: Region = Region {},
     maxp: Region = Region {}, os2: Region = Region {}, cmap: Region = Region {},
@@ -32,7 +33,7 @@ fn directory_ok(data: [u8]) -> bool {
 }
 
 fn table(data: [u8], name: str) -> Region {
-    let tag = be32(name.as_bytes(), 0)
+    let tag = be32(name, 0)
     for i: u64 in 0..be16(data, 4) {
         let row = 12 + i * 16
         if be32(data, row) == tag { return Region { at: be32(data, row + 8), size: be32(data, row + 12) } }

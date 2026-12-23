@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Columns { first: u64, middle: u64, end: u64, height: u64 }
+@derive(Copy)
+struct Columns { first: u64, middle: u64, end: u64, height: u64 }
 
 fn fit_column(entries: Vec<IndexEntry>, start: u64, room: u64) -> u64 {
     let used: u64 = 0

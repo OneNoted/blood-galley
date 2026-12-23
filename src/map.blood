@@ -1,6 +1,6 @@
 namespace galley
 
-fn section_page(book: Book, i: u64) -> Page {
+fn section_page(book: Book, i: u64) -> view Page {
     if i < book.front.len() { return book.front[i] }
     book.pages[i - book.front.len()]
 }

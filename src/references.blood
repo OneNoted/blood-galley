@@ -14,7 +14,7 @@ fn prose(kind: Kind) -> bool {
 
 fn bind_references(mut doc: Manuscript) {
     for i: u64 in 0..doc.blocks.len() {
-        let b = doc.blocks[i]
+        let b = doc.blocks[i].clone()
         if !b.text.contains("[[") && !b.text.contains("]]") { continue }
         if !prose(b.kind) {
             doc.problem = "line ${b.line}: page references require prose"
@@ -86,7 +86,7 @@ fn layout(doc: Manuscript) -> Book {
             state.push("$page/")
         }
         if stable { book.passes = pass; return book }
-        if seen.contains_key(state) { break }
+        if seen.contains(state) { break }
         seen.insert(state, pass)
         pages = actual
     }

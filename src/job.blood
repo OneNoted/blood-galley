@@ -1,6 +1,7 @@
 namespace galley
 
-copy enum Action { Check, Build, Plan, Refs, Subjects, Fields, Map, Locate, Fit, Proof, Preflight, Fold, Impose, Extract, Invalid }
+@derive(Copy)
+enum Action { Check, Build, Plan, Refs, Subjects, Fields, Map, Locate, Fit, Proof, Preflight, Fold, Impose, Extract, Invalid }
 struct Job {
     json: bool = false,
     strict: bool = false,
@@ -90,9 +91,9 @@ fn writes_pdf(job: Job) -> bool {
     job.action is Action.Proof || job.action is Action.Build || job.action is Action.Impose || job.action is Action.Extract
 }
 
-fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     if job.action is Action.Preflight {
-        return send_proof(job, preflight(book))
+        return send_proof(job, preflight(book))?
     }
     if book.problem != "" {
         std.sys.Stdio.eprintln("${job.source}: ${book.problem}")
@@ -104,29 +105,29 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         if report.errors > 0 { std.sys.Stdio.eprintln(summary(report)); return 2u8 }
         if job.action is Action.Proof {
             write_pdf(job.output, proof_pdf(book, font, report))?
-            std.sys.Stdio.println(summary(report))
+            say(summary(report))?
             return 0u8
         }
     }
     if job.action is Action.Locate {
         let problem = spot_problem(book, job.spot)
         if problem != "" { std.sys.Stdio.eprintln(problem); return 2u8 }
-        std.sys.Stdio.println(locate(book, job.spot))
+        say(locate(book, job.spot))?
         return 0u8
     }
     if job.action is Action.Map {
-        for i: u64 in 0..page_count(book) { std.sys.Stdio.println(map_page(book, i)) }
+        for i: u64 in 0..page_count(book) { say(map_page(book, i))? }
         return 0u8
     }
-    if job.action is Action.Fields { std.sys.Stdio.println(field_schema(book)); return 0u8 }
-    if job.action is Action.Subjects { std.sys.Stdio.println(subject_report(book)); return 0u8 }
-    if job.action is Action.Refs { std.sys.Stdio.println(reference_report(book)); return 0u8 }
-    if job.action is Action.Plan { std.sys.Stdio.println(plan(book)); return 0u8 }
+    if job.action is Action.Fields { say(field_schema(book))?; return 0u8 }
+    if job.action is Action.Subjects { say(subject_report(book))?; return 0u8 }
+    if job.action is Action.Refs { say(reference_report(book))?; return 0u8 }
+    if job.action is Action.Plan { say(plan(book))?; return 0u8 }
     if job.action is Action.Extract {
         let selected = ranges(job.selection, page_count(book))
         if selected.problem != "" { std.sys.Stdio.eprintln(selected.problem); return 2u8 }
         write_pdf(job.output, extract(book, font, selected))?
-        std.sys.Stdio.println("pages=${selected.numbers.len()} original=${page_count(book)}")
+        say("pages=${selected.numbers.len()} original=${page_count(book)}")?
         return 0u8
     }
     if job.action is Action.Fold || job.action is Action.Impose {
@@ -138,15 +139,15 @@ fn publish(job: Job, book: Book, font: Embedded) -> u8 needs { std.sys.Stdio, st
         }
         if job.action is Action.Impose {
             write_pdf(job.output, impose(book, font, run))?
-            std.sys.Stdio.println("sheets=${run.sheets.len()} signatures=${run.signatures} sides=${run.sheets.len() * 2}")
+            say("sheets=${run.sheets.len()} signatures=${run.signatures} sides=${run.sheets.len() * 2}")?
         } else {
-            std.sys.Stdio.println(fold_plan(book, run))
+            say(fold_plan(book, run))?
         }
         return 0u8
     }
     if job.action is Action.Build { write_pdf(job.output, render_using(book, font))? }
     let message = "pages=${page_count(book)}"
     if font.glyphs > 0 { message.push(" glyphs=${font.glyphs}") }
-    std.sys.Stdio.println(message)
+    say(message)?
     0u8
 }

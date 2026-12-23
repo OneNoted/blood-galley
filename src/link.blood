@@ -1,8 +1,10 @@
 namespace galley
 
-copy enum Role { Heading, Call, Back, Subject }
+@derive(Copy)
+enum Role { Heading, Call, Back, Subject }
 
-copy struct Link {
+@derive(Copy)
+struct Link {
     role: Role = Role.Heading,
     occurrence: u64 = 0,
     source: u64 = 0,

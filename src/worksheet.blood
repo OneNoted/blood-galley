@@ -25,7 +25,7 @@ fn read_widget(mut doc: Manuscript, mut fields: Map<str,u64>, kind: Kind, body: 
     }
     let id = parts.before
     if !identifier(id) { doc.problem = "line $line: invalid field name $id"; return }
-    if fields.contains_key(id) {
+    if fields.contains(id) {
         let first = fields.get(id) ?? 0u64
         doc.problem = "line $line: duplicate field $id from line ${doc.blocks[first].line}"
         return

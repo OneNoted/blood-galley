@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Controls {
+@derive(Copy)
+struct Controls {
     count: u64 = 0,
     balance: bool = false,
     first: u64 = 0,

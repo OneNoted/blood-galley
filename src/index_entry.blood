@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Folios { start: u64, end: u64, width: u64 }
+@derive(Copy)
+struct Folios { start: u64, end: u64, width: u64 }
 struct IndexEntry {
     subject: u64,
     labels: Vec<str>,

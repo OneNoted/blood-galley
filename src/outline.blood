@@ -8,7 +8,8 @@ fn destination(a: Anchor, sheet: Paper) -> str {
     "[${page_id(a.page)} 0 R /XYZ null ${sheet.height + 24 - a.top} null]"
 }
 
-copy struct Bookmark {
+@derive(Copy)
+struct Bookmark {
     parent: u64 = 0,
     previous: u64 = 0,
     next: u64 = 0,

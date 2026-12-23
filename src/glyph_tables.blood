@@ -35,7 +35,7 @@ fn glyph_tables(data: [u8], f: Font, s: Selection) -> GlyphTables requires s.pro
             let mapped = s.index.get(ref_id) ?? 0u64
             put16(mut out.glyf, start + pos, mapped)
         }
-        out.glyf.push_zeros((4 - out.glyf.len() % 4) % 4)
+        out.glyf.resize(out.glyf.len() + (4 - out.glyf.len() % 4) % 4, 0)
         out.hmtx.push_u16_be(advance_units(data, f, id).to_u16())
         out.hmtx.push_u16_be(bearing_bits(data, f, id).to_u16())
     }

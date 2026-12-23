@@ -18,7 +18,8 @@ struct Vocabulary {
     variants: Vec<Variant> = []
 }
 
-copy struct Match { subject: u64, word: u64, line: u64 }
+@derive(Copy)
+struct Match { subject: u64, word: u64, line: u64 }
 
 fn term_word(word: str) -> str {
     let out: str = ""
@@ -56,7 +57,7 @@ fn declare_term(mut doc: Manuscript, body: str, line: u64) {
     for part in parts {
         let key = term_key(part)
         if key == "" { doc.problem = "line $line: expected a term or alias"; return }
-        if seen.contains_key(key) { doc.problem = "line $line: repeated spelling $key"; return }
+        if seen.contains(key) { doc.problem = "line $line: repeated spelling $key"; return }
         term.variants.push(key.clone())
         seen.insert(key.clone(), true)
     }
@@ -78,7 +79,7 @@ fn vocabulary(terms: Vec<Term>) -> Vocabulary {
     for i: u64 in 0..terms.len() {
         for phrase in terms[i].variants {
             let words = phrase.split_whitespace()
-            let key = words[0]
+            let key = words[0].clone()
             let previous = v.starts.get(key) ?? 0u64
             v.variants.push(Variant { subject: i, words: words, next: previous })
             v.starts.insert(key.clone(), v.variants.len())

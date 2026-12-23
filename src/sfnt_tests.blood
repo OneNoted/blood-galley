@@ -4,7 +4,7 @@ test "directory reads big endian offsets and rejects truncated tables" {
     let data = std.bytes.Bytes.new()
     data.push_u32_be(65536u32)
     data.push_u16_be(1u16)
-    data.push_zeros(6)
+    data.resize(data.len() + 6, 0)
     data.push_str("head")
     data.push_u32_be(0u32)
     data.push_u32_be(28u32)
@@ -18,5 +18,5 @@ test "directory reads big endian offsets and rejects truncated tables" {
 
 test "reject short input and collections" {
     assert !directory_ok([0u8; 11])
-    assert !directory_ok("ttcf12345678".as_bytes())
+    assert !directory_ok("ttcf12345678")
 }

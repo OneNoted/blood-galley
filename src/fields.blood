@@ -40,7 +40,7 @@ fn validate_fields(mut report: Report, book: Book) {
         for j: u64 in 0..p.widgets.len() {
             let w = p.widgets[j]
             report.fields += 1
-            if !identifier(w.name) || names.contains_key(w.name) {
+            if !identifier(w.name) || names.contains(w.name) {
                 issue(mut report, "field-name", "invalid or repeated name ${w.name}", n, w.source, true)
             }
             names.insert(w.name.clone(), true)

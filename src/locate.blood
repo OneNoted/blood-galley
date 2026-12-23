@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Spot {
+@derive(Copy)
+struct Spot {
     page: u64 = 0,
     x: u64 = 0,
     y: u64 = 0

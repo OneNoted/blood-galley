@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Paired { calls: u64 = 0, entries: u64 = 0 }
+@derive(Copy)
+struct Paired { calls: u64 = 0, entries: u64 = 0 }
 
 fn validate_anchors(mut report: Report, book: Book) {
     for a in book.anchors {

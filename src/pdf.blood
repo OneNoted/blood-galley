@@ -33,7 +33,8 @@ fn serialize(objects: Vec<str>, layered: bool) -> str {
     out
 }
 
-copy struct Media { width: u64, height: u64, inset: u64 = 0, navigation: bool = true, proof: bool = false }
+@derive(Copy)
+struct Media { width: u64, height: u64, inset: u64 = 0, navigation: bool = true, proof: bool = false }
 
 fn pdf(pages: Vec<str>, book: Book, font: Embedded, media: Media) -> str {
     let kids: str = ""

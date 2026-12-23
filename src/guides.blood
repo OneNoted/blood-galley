@@ -50,10 +50,10 @@ fn copy_guides(book: Book, i: u64, p: Page, report: Report) -> str {
     for r in p.runs {
         if r.source == 0 || r.source == previous { continue }
         let slot = r.y / 8
-        if occupied.contains_key(slot) { continue }
+        if occupied.contains(slot) { continue }
         occupied.insert(slot, true)
         previous = r.source
-        let flag = flags.contains_key(r.source)
+        let flag = flags.contains(r.source)
         let label = if flag { "!${r.source}" } else { "${r.source}" }
         out.push(if flag { "0.88 0.14 0.03 rg\n" } else { "0.12 0.33 0.62 rg\n" })
         let w = (label.len * 42 + 9) / 10 + 5

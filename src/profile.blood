@@ -22,7 +22,7 @@ fn profile(data: [u8], f: Font, s: Selection) -> Profile {
 fn covered(p: Profile, text: str) -> bool {
     if !p.embedded { return printable(text) }
     for scalar in text.chars() {
-        if !p.ids.contains_key(scalar.to_u64()) { return false }
+        if !p.ids.contains(scalar.to_u64()) { return false }
     }
     true
 }

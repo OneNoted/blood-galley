@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Occurrence {
+@derive(Copy)
+struct Occurrence {
     page: u64,
     top: u64,
     source: u64,

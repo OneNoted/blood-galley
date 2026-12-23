@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Split { before: u64 = 2, after: u64 = 2, explicit: bool = false }
+@derive(Copy)
+struct Split { before: u64 = 2, after: u64 = 2, explicit: bool = false }
 
 fn split_policy(text: str) -> Split {
     let parts = text.split(" ")

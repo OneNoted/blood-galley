@@ -11,7 +11,8 @@ struct Measure {
     problem: str = ""
 }
 
-copy struct Choice {
+@derive(Copy)
+struct Choice {
     valid: bool = false,
     cost: u64 = 0,
     rows: u64 = 0,

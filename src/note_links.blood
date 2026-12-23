@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Location { page: u64 = 0, top: u64 = 0 }
+@derive(Copy)
+struct Location { page: u64 = 0, top: u64 = 0 }
 
 fn connect_notes(mut book: Book) {
     if book.notes.len() == 0 { return }
@@ -22,7 +23,7 @@ fn connect_notes(mut book: Book) {
 
 fn link_target(book: Book, link: Link) -> Anchor {
     if link.role is Role.Subject { return index_target(book, link) }
-    if link.role is Role.Heading { return book.anchors[link.anchor] }
+    if link.role is Role.Heading { return book.anchors[link.anchor].clone() }
     let entry = book.notes[link.anchor]
     let back = link.role is Role.Back
     let at = if back { entry.call_at } else { entry.note_at }

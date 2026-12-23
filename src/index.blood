@@ -14,7 +14,7 @@ fn index_spec(text: str, line: u64) -> IndexSpec {
 fn bind_index(mut doc: Manuscript, headings: u64) {
     let spec = doc.index
     if doc.terms.len() == 0 { doc.problem = "line ${spec.line}: @index requires @term declarations"; return }
-    if doc.targets.contains_key(spec.label) {
+    if doc.targets.contains(spec.label) {
         doc.problem = "line ${spec.line}: duplicate label ${spec.label}"
         return
     }

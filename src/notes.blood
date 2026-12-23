@@ -22,14 +22,14 @@ fn bind_notes(mut doc: Manuscript) {
     let ordered: Vec<Note> = []
     for i: u64 in 0..doc.notes.len() {
         let n = doc.notes[i]
-        if definitions.contains_key(n.name) {
+        if definitions.contains(n.name) {
             doc.problem = "line ${n.line}: duplicate note ${n.name}"
             return
         }
         definitions.insert(n.name.clone(), i)
     }
     for i: u64 in 0..doc.blocks.len() {
-        let b = doc.blocks[i]
+        let b = doc.blocks[i].clone()
         if !b.text.contains("[^") { continue }
         if !prose(b.kind) { doc.problem = "line ${b.line}: note calls require prose"; return }
         let words = b.text.split_whitespace()
@@ -52,7 +52,7 @@ fn bind_notes(mut doc: Manuscript) {
                 doc.problem = "line $line: unknown note $name"
                 return
             }
-            if used.contains_key(name) { doc.problem = "line $line: repeated note call $name"; return }
+            if used.contains(name) { doc.problem = "line $line: repeated note call $name"; return }
             used.insert(name.clone(), line)
             doc.blocks[i].calls.push(Reference {
                 word: j, source: line, target: ordered.len(),
@@ -64,7 +64,7 @@ fn bind_notes(mut doc: Manuscript) {
         doc.blocks[i].text = text
     }
     for n in doc.notes {
-        if !used.contains_key(n.name) {
+        if !used.contains(n.name) {
             doc.problem = "line ${n.line}: unused note ${n.name}"
             return
         }

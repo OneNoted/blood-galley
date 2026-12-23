@@ -1,6 +1,7 @@
 namespace galley
 
-copy struct Paper {
+@derive(Copy)
+struct Paper {
     width: u64 = 595,
     height: u64 = 842,
     margin: u64 = 70,

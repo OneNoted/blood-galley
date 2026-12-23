@@ -28,7 +28,7 @@ fn assemble(parts: Vec<Part>) -> std.bytes.Bytes {
     }
     for part in parts {
         out.push_bytes(part.bytes.view_of())
-        out.push_zeros((4 - part.bytes.len() % 4) % 4)
+        out.resize(out.len() + (4 - part.bytes.len() % 4) % 4, 0)
     }
     let sum = table_sum(out.view_of())
     put32(mut out, adjust, (2981146554 + 4294967296 - sum) % 4294967296)

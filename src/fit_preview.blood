@@ -89,12 +89,12 @@ fn preview_counts(doc: Manuscript, line: u64) -> Preview {
     Preview { json: out }
 }
 
-fn print_preview(job: Job, doc: Manuscript) -> u8 needs { std.sys.Stdio } {
+fn print_preview(job: Job, doc: Manuscript) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     let preview = preview_counts(doc, job.line)
     if preview.problem != "" {
         std.sys.Stdio.eprintln("${job.source}: ${preview.problem}")
         return 2u8
     }
-    std.sys.Stdio.println(preview.json)
+    say(preview.json)?
     0u8
 }

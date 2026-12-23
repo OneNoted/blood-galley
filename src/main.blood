@@ -4,12 +4,12 @@ fn specimen() -> str {
     render(layout(parse("# Galley\nA specimen of searchable text.")))
 }
 
-fn write_pdf(path: str, data: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let bytes = std.text.to_bytes(data)
+fn write_pdf(path: str, data: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.bytes.of_str(data)
     write_new(path, bytes.view_of())?
 }
 
-fn write_new(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+fn write_new(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let fd = std.sys.Fs.open(path, .CreateNew)?
     try {
         std.sys.Fs.write_all(fd, bytes)?
@@ -19,7 +19,7 @@ fn write_new(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoErro
     std.sys.Fs.close(move fd)?
 }
 
-fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let args: Vec<str> = []
     for i: u64 in 0..7 {
         let value = std.sys.Env.arg(i) ?? break
@@ -35,7 +35,7 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         let data = std.sys.Fs.read(path)?
         let f = inspect_font(data.view_of())
         if f.problem != "" { std.sys.Stdio.eprintln(f.problem); return 2u8 }
-        std.sys.Stdio.println("units=${f.units} glyphs=${f.glyphs} advances=${f.advances}")
+        say("units=${f.units} glyphs=${f.glyphs} advances=${f.advances}")?
         return 0u8
     }
     if cmd == "subset" && args.len() == 4 && path != "" && args[2] != "" && args[3] != "" {
@@ -46,31 +46,31 @@ fn dispatch() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         if job.font != "" { return font_document(job)? }
         let source = std.sys.Fs.read_text(job.source)?
         let doc = parse(source)
-        if job.action is Action.Fit { return print_preview(job, doc) }
+        if job.action is Action.Fit { return print_preview(job, doc)? }
         return publish(job, layout(doc), Embedded {})?
     }
-    std.sys.Stdio.println("usage: galley COMMAND ...")
-    std.sys.Stdio.println("  build INPUT OUTPUT.pdf")
-    std.sys.Stdio.println("  proof INPUT OUTPUT.pdf [FONT.ttf]")
-    std.sys.Stdio.println("  check INPUT")
-    std.sys.Stdio.println("  fit INPUT LINE [FONT.ttf]")
-    std.sys.Stdio.println("  locate INPUT PAGE X Y [FONT.ttf]")
-    std.sys.Stdio.println("  map INPUT [FONT.ttf]")
-    std.sys.Stdio.println("  fields INPUT [FONT.ttf]")
-    std.sys.Stdio.println("  subjects INPUT [FONT.ttf]")
-    std.sys.Stdio.println("  refs INPUT [FONT.ttf]")
-    std.sys.Stdio.println("  preflight INPUT [FONT.ttf] [--strict] [--json]")
-    std.sys.Stdio.println("  plan INPUT [FONT.ttf]")
-    std.sys.Stdio.println("  extract INPUT PAGES OUTPUT.pdf [FONT.ttf]")
-    std.sys.Stdio.println("  fold INPUT SIZE [FONT.ttf]")
-    std.sys.Stdio.println("  impose INPUT SIZE OUTPUT.pdf [FONT.ttf]")
-    std.sys.Stdio.println("  reprint INPUT SIZE SHEETS OUTPUT.pdf [FONT.ttf]")
-    std.sys.Stdio.println("  specimen OUTPUT.pdf")
-    std.sys.Stdio.println("  font FONT.ttf")
-    std.sys.Stdio.println("  subset FONT.ttf TEXT OUTPUT.ttf")
-    std.sys.Stdio.println("  embed FONT.ttf INPUT OUTPUT.pdf")
-    std.sys.Stdio.println("SIZE is the maximum pages per signature, a multiple of 4 from 4 to 64.")
-    std.sys.Stdio.println("PAGES and SHEETS accept one-based ranges such as 1,4-6,last or odd.")
+    say("usage: galley COMMAND ...")?
+    say("  build INPUT OUTPUT.pdf")?
+    say("  proof INPUT OUTPUT.pdf [FONT.ttf]")?
+    say("  check INPUT")?
+    say("  fit INPUT LINE [FONT.ttf]")?
+    say("  locate INPUT PAGE X Y [FONT.ttf]")?
+    say("  map INPUT [FONT.ttf]")?
+    say("  fields INPUT [FONT.ttf]")?
+    say("  subjects INPUT [FONT.ttf]")?
+    say("  refs INPUT [FONT.ttf]")?
+    say("  preflight INPUT [FONT.ttf] [--strict] [--json]")?
+    say("  plan INPUT [FONT.ttf]")?
+    say("  extract INPUT PAGES OUTPUT.pdf [FONT.ttf]")?
+    say("  fold INPUT SIZE [FONT.ttf]")?
+    say("  impose INPUT SIZE OUTPUT.pdf [FONT.ttf]")?
+    say("  reprint INPUT SIZE SHEETS OUTPUT.pdf [FONT.ttf]")?
+    say("  specimen OUTPUT.pdf")?
+    say("  font FONT.ttf")?
+    say("  subset FONT.ttf TEXT OUTPUT.ttf")?
+    say("  embed FONT.ttf INPUT OUTPUT.pdf")?
+    say("SIZE is the maximum pages per signature, a multiple of 4 from 4 to 64.")?
+    say("PAGES and SHEETS accept one-based ranges such as 1,4-6,last or odd.")?
     if cmd == "--help" { 0u8 } else { 2u8 }
 }
 
@@ -78,6 +78,11 @@ pub fn main() -> u8 {
     provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } {
         try { dispatch()? } catch {
             std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); 3u8 },
+            std.Malformed { at } => { std.sys.Stdio.eprintln("invalid UTF-8 at byte $at"); 3u8 },
         }
     }
+}
+
+fn say(line: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$line\n")?
 }

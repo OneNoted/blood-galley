@@ -16,7 +16,8 @@ fn spacing_loss(used: u64, width: u64, spaces: u64) -> u64 {
     ratio * ratio * ratio / 1000
 }
 
-copy struct Spacing { units: u64 = 0, gaps: u64 = 0, shrink: bool = false }
+@derive(Copy)
+struct Spacing { units: u64 = 0, gaps: u64 = 0, shrink: bool = false }
 
 fn adjustment(p: Profile, text: str, style: Style, points: u64, words: u64) -> Spacing {
     let used = width_of(p, style, text)

@@ -1,7 +1,9 @@
 namespace galley
 
-copy enum Align { Default, Left, Right, Center, Justify }
-copy struct Frame { left: u64, measure: u64 }
+@derive(Copy)
+enum Align { Default, Left, Right, Center, Justify }
+@derive(Copy)
+struct Frame { left: u64, measure: u64 }
 
 fn alignment(name: str) -> Align {
     if name == "left" { return Align.Left }
