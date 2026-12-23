@@ -1,0 +1,42 @@
+@paper a5
+@style book
+@notes foot
+@language en
+
+# Five loaves
+
+One bag of flour, one oven and the same starter for five days.[^starter] Only the water and the resting time changed. The best recipe is on page [[winner]].
+
+| Day | Water, g | Rest, h | Height, mm |
+| Monday | 650 | 4 | 71 |
+| Tuesday | 700 | 4 | 83 |
+| Wednesday | 700 | 6 | 96 |
+| Thursday | 750 | 6 | 104 |
+| Friday | 800 | 6 | 88 |
+
+> More water helped until Thursday. On Friday the dough ran off the table.
+
+The tin was the same every day, so the height says how much gas the dough could hold. Friday's loaf had the biggest holes and the flattest top.
+
+---
+@label winner
+## The loaf from Thursday
+
++ Stir 1000 g of flour into 750 g of water at 26 °C. Wait half an hour.
++ Work in 200 g of starter and 20 g of salt.
++ Fold the dough four times in two hours, then leave it alone for four.
++ Bake at 240 °C for forty minutes. Take the lid off halfway.
+
+@keep next
+Height in millimetres, from the table on the first page
+@bar 71 Monday
+@bar 83 Tuesday
+@bar 96 Wednesday
+@bar 104 Thursday
+@bar 88 Friday
+
+@check floats A spoonful of starter floats in water.
+@check hot The oven has been hot for half an hour.
+@field change What I changed this time
+
+@note starter Rye and water in equal parts, fed every evening. It was eleven days old on Monday.
