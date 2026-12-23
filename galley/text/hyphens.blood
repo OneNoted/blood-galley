@@ -1,5 +1,7 @@
 namespace galley.text
 
+priv const MARKS: str = ".,:;!?()[]{}\"'“”‘’«»„"
+
 pub struct Dictionary {
     priv syllables: Map<str, Vec<str>> = Map.new()
     priv ties: Set<str> = Set.new()
@@ -38,11 +40,26 @@ pub fn Dictionary.hyphenate(mut d: Dictionary, pattern: str) -> bool {
     true
 }
 
+pub fn without_marks(word: str) -> (u64, u64) {
+    let start = word.len()
+    let end: u64 = 0
+    let at: u64 = 0
+    for char in word.chars() {
+        let letter = std.text.from_scalar(char)
+        if !MARKS.contains(letter) {
+            start = std.num.min(start, at)
+            end = at + letter.len()
+        }
+        at += letter.len()
+    }
+    (std.num.min(start, end), end)
+}
+
 priv fn Dictionary.split(d: Dictionary, word: str) -> Vec<str> {
-    if d.syllables.get_cloned(word) is .Some(found) { return found }
-    let end = std.text.rskip_bytes(word, word.len(), { byte => ".,!?:;".contains(std.text.from_scalar(byte.to_u32())) })
-    if end + 1 != word.len() { return [] }
-    let parts = d.syllables.get_cloned(word[..end]) ?? return []
+    if d.syllables.is_empty() { return [] }
+    let (start, end) = without_marks(word)
+    let parts = d.syllables.get_cloned(word[start..end]) ?? return []
+    parts[0] = "${word[..start]}${parts[0]}"
     parts[parts.len() - 1].push(word[end..])
     parts
 }

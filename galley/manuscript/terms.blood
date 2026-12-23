@@ -9,19 +9,8 @@ pub struct Term {
 priv struct Spelling { subject: u64, words: Vec<str> }
 
 priv fn term_word(word: str) -> str {
-    let out = ""
-    let pending = ""
-    for char in word.chars() {
-        let letter = std.text.from_scalar(char)
-        if ".,:;!?()[]{}\"'“”‘’".contains(letter) {
-            if !out.is_empty() { pending.push(letter) }
-            continue
-        }
-        out.push(pending)
-        pending = ""
-        out.push(std.text.ascii_lower_str(letter))
-    }
-    out
+    let (start, end) = galley.text.without_marks(word)
+    std.text.ascii_lower_str(word[start..end].clone())
 }
 
 priv fn declare_term(mut p: Parser, text: str) fails { Error } {

@@ -79,7 +79,8 @@ test "dictionary words break only where permitted and keep their punctuation" {
     assert broken("houseboat,", s)? == ["house-", "boat,"]
     s.first = 80
     assert broken("houseboat,", s)? == ["houseboat,"]
-    assert s.dictionary.fragments(.Standard, BODY, ["Houseboat", "houseboat.,"]).len() == 2
+    assert broken("(“houseboat”),", Sample { dictionary: s.dictionary.clone(), ..sample(48) })? == ["(“house-", "boat”),"]
+    assert s.dictionary.fragments(.Standard, BODY, ["Houseboat", "...", "houseboats"]).len() == 3
 }
 
 test "patterns are unique and made of letters" {
