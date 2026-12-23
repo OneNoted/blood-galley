@@ -1,0 +1,74 @@
+namespace galley_cli
+
+priv fn command(line: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let parsed = try { cli.parse<Command>(line.split_whitespace())? } catch { usage => return usage.code }
+    try { run(parsed)? } catch {
+        failure => {
+            std.sys.Stdio.eprintln("$failure")
+            1
+        }
+    }
+}
+
+test "every command answers for a good manuscript" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("walk.gal", "@term quay\n# Walk\n@label a\n## The quay\nSee [[a]].\n@field who Name")?
+        for line in ["build walk.gal", "build walk.gal --proof", "build walk.gal cut.pdf --pages last", "impose walk.gal --signature 4"] { assert command(line) == 0 }
+        for file in ["walk.pdf", "walk-proof.pdf", "cut.pdf", "walk-sheets.pdf"] { assert std.sys.Fs.read(file)?.view_of().starts_with("%PDF-") }
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        for line in ["check walk.gal --strict", "check walk.gal --json", "show plan walk.gal", "show map walk.gal", "show fields walk.gal", "show subjects walk.gal", "show references walk.gal", "locate walk.gal 1 72.5 100", "fit walk.gal 5", "impose walk.gal --plan"] {
+            assert command(line) == 0
+        }
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out.starts_with("walk.gal: 1 page, 0 notes, 1 link, 1 field, no warnings\n{\"pages\":1") && out.contains("labels=1 citations=1") && out.contains("\"kind\":\"run\"")
+    }
+}
+
+test "a problem prints its place and leaves no file" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("bad.gal", "Text\n[[lost]]")?
+        std.sys.write_text("lone.gal", "Text\n---\n## Alone")?
+        assert command("build bad.gal") == 1 && !std.sys.Fs.exists("bad.pdf")?
+        assert command("build missing.gal") == 1 && command("build lone.gal --pages 9") == 1 && command("impose lone.gal --signature 6") == 1
+        let errors = std.sys.Stdio.Capture.stderr_text()?
+        assert errors.contains("bad.gal:2: unknown page label lost\n") && errors.contains("missing.gal: ")
+        assert errors.contains("--pages: '9' selects nothing between 1 and 2") && errors.contains("--signature: a signature has 4 to 64 pages")
+        assert command("check bad.gal --json") == 1 && command("check lone.gal") == 0 && command("check lone.gal --strict") == 1
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("lone.gal:3: the page ends with a heading (page 2)")
+        for line in ["", "build", "build a b c", "polish a", "show colours a", "build a --pages 1 --proof", "locate a 1 x 2"] { assert command(line) == 2 }
+    }
+}
+
+test "a PDF is replaced and any other file is left alone" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("a.gal", "One")?
+        assert command("build a.gal out.pdf") == 0
+        let first = std.sys.Fs.read("out.pdf")?
+        std.sys.write_text("a.gal", "Two")?
+        assert command("build a.gal out.pdf") == 0 && std.sys.Fs.read("out.pdf")? != first
+        assert command("build a.gal a.gal") == 1 && std.sys.Fs.read_text("a.gal")? == "Two"
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("a.gal: already exists and is another kind of file")
+        assert command("build a.gal -") == 0 && std.sys.Stdio.Capture.stdout_text()?.starts_with("%PDF-")
+    }
+}
+
+test "fonts are inspected, subset and embedded" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.write("face.ttf", galley.truetype.sample_font(0, 1))?
+        std.sys.Fs.write("locked.ttf", galley.truetype.sample_font(2, 1))?
+        std.sys.write_text("text", "Ω A\n")?
+        assert command("font face.ttf") == 0 && command("font locked.ttf") == 1 && command("font text") == 1
+        assert command("subset face.ttf text small.ttf") == 0 && command("font small.ttf") == 0
+        std.sys.write_text("a.gal", "Ω")?
+        assert command("build a.gal") == 1 && command("build a.gal --font face.ttf") == 1
+        let errors = std.sys.Stdio.Capture.stderr_text()?
+        assert errors.contains("locked.ttf: the font forbids embedding") && errors.contains("a.gal:1: the built-in fonts have no 'Ω' (U+03A9)") && errors.contains("the font has no '0'")
+    }
+}
+
+test "text that is not UTF-8 is named with its byte" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.write("latin.gal", b"caf\xE9 au lait")?
+        assert command("check latin.gal") == 1 && std.sys.Stdio.Capture.stderr_text()? == "latin.gal: not UTF-8 text at byte 3\n"
+    }
+}

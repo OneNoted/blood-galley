@@ -1,0 +1,224 @@
+namespace galley_cli
+
+priv const VERSION: str = "0.15.0"
+
+@derive(cli.Command)
+@cli.Command(
+    name: "galley",
+    about: "Typeset a plain-text manuscript as a paginated, searchable PDF",
+    after_help: "Start with `galley build walk.gal`. PAGES and SHEETS are lists such as 1,3-5,last or odd.",
+)
+pub enum Command {
+    @cli.Command(help: "Write the PDF")
+    Build {
+        @cli.Command(positional: true, value_name: "MANUSCRIPT", help: "The text to set")
+        manuscript: str
+        @cli.Command(positional: true, value_name: "PDF", help: "Where to write, - for standard output (default: beside the manuscript)")
+        output: Option<str>
+        @cli.Command(value_name: "FACE.ttf", help: "Embed this TrueType face instead of the built-in fonts")
+        font: Option<str>
+        @cli.Command(value_name: "PAGES", help: "Write only these pages, ready to print")
+        pages: Option<str>
+        @cli.Command(conflicts: "pages", help: "Add switchable layers with line numbers, baselines and link areas")
+        proof: bool
+    }
+    @cli.Command(help: "Pair the pages on sheets that fold into a booklet")
+    Impose {
+        @cli.Command(positional: true, value_name: "MANUSCRIPT", help: "The text to set")
+        manuscript: str
+        @cli.Command(positional: true, value_name: "PDF", help: "Where to write, - for standard output (default: beside the manuscript)")
+        output: Option<str>
+        @cli.Command(value_name: "FACE.ttf", help: "Embed this TrueType face instead of the built-in fonts")
+        font: Option<str>
+        @cli.Command(value_name: "PAGES", default: "16", help: "Most pages in one folded signature, a multiple of 4 up to 64")
+        signature: u64
+        @cli.Command(value_name: "SHEETS", help: "Write only these sheets, both sides")
+        sheets: Option<str>
+        @cli.Command(help: "List the panels of every sheet and write nothing")
+        plan: bool
+    }
+    @cli.Command(help: "Report errors and typographic warnings")
+    Check {
+        @cli.Command(positional: true, value_name: "MANUSCRIPT", help: "The text to set")
+        manuscript: str
+        @cli.Command(value_name: "FACE.ttf", help: "Measure with this TrueType face")
+        font: Option<str>
+        @cli.Command(help: "Exit with 1 on warnings too")
+        strict: bool
+        @cli.Command(help: "Print the report as JSON")
+        json: bool
+    }
+    @cli.Command(help: "Describe the finished layout")
+    Show {
+        @cli.Command(positional: true, value_name: "WHAT", help: "What to list")
+        view: View
+        @cli.Command(positional: true, value_name: "MANUSCRIPT", help: "The text to set")
+        manuscript: str
+        @cli.Command(value_name: "FACE.ttf", help: "Measure with this TrueType face")
+        font: Option<str>
+    }
+    @cli.Command(help: "Find the manuscript line behind a point on a page")
+    Locate {
+        @cli.Command(positional: true, value_name: "MANUSCRIPT", help: "The text to set")
+        manuscript: str
+        @cli.Command(positional: true, value_name: "PAGE", help: "Page number, counted from 1")
+        page: u64
+        @cli.Command(positional: true, value_name: "X", help: "Points from the left edge")
+        x: f64
+        @cli.Command(positional: true, value_name: "Y", help: "Points from the top edge")
+        y: f64
+        @cli.Command(value_name: "FACE.ttf", help: "Measure with this TrueType face")
+        font: Option<str>
+    }
+    @cli.Command(help: "Try a paragraph or heading with more and fewer lines")
+    Fit {
+        @cli.Command(positional: true, value_name: "MANUSCRIPT", help: "The text to set")
+        manuscript: str
+        @cli.Command(positional: true, value_name: "LINE", help: "A manuscript line inside the block")
+        line: u64
+        @cli.Command(value_name: "FACE.ttf", help: "Measure with this TrueType face")
+        font: Option<str>
+    }
+    @cli.Command(help: "Tell whether a TrueType face can be embedded")
+    Font {
+        @cli.Command(positional: true, value_name: "FACE.ttf", help: "The font file")
+        face: str
+    }
+    @cli.Command(help: "Cut a TrueType face down to the characters of a text file")
+    Subset {
+        @cli.Command(positional: true, value_name: "FACE.ttf", help: "The font file")
+        face: str
+        @cli.Command(positional: true, value_name: "TEXT", help: "A file with the characters to keep")
+        text: str
+        @cli.Command(positional: true, value_name: "OUTPUT.ttf", help: "Where to write")
+        output: str
+    }
+}
+
+@derive(cli.Value, Copy, Eq)
+pub enum View { Plan, References, Subjects, Fields, Map }
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    let command = try { cli.parse_versioned<Command>("galley", VERSION, std.os.args())? } catch {
+        usage => return cli.report(move usage)
+    }
+    try { run(command)? } catch {
+        failure => {
+            std.sys.Stdio.eprintln("$failure")
+            1
+        }
+    }
+}
+
+priv fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    match command {
+        .Build { manuscript, output, font, pages, proof } => build(manuscript, output, font, pages, proof)?
+        .Impose { manuscript, output, font, signature, sheets, plan } => {
+            impose(manuscript, output, font, signature, sheets, plan)?
+        }
+        .Check { manuscript, font, strict, json } => return check(manuscript, font, strict, json)?
+        .Show { view, manuscript, font } => show(view, manuscript, font)?
+        .Locate { manuscript, page, x, y, font } => {
+            let book = open_book(manuscript, font)?
+            let spot = try { book.locate(page, (x * 1000.0).round().to_u64(), (y * 1000.0).round().to_u64())? } catch {
+                error => fail .Manuscript { path: manuscript.clone(), error }
+            }
+            print(std.json.encode(spot))?
+        }
+        .Fit { manuscript, line, font } => {
+            let (text, faces) = open_manuscript(manuscript, font)?
+            let fitting = try { text.fit(faces, line)? } catch { error => fail .Manuscript { path: manuscript.clone(), error } }
+            print(std.json.encode(fitting))?
+        }
+        .Font { face } => {
+            let parsed = open_face(face)?
+            print("$face: ${parsed.glyphs} glyphs, ${parsed.units} units per em, can be embedded")?
+        }
+        .Subset { face, text, output } => subset(face, text, output)?
+    }
+    0
+}
+
+priv fn counted(count: u64, noun: str) -> str { if count == 1 { "1 $noun" } else { "$count ${noun}s" } }
+
+priv fn build(
+    manuscript: str, output: Option<str>, font: Option<str>, pages: Option<str>, proof: bool,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    let book = open_book(manuscript, font)?
+    let review = book.review()
+    let suffix = if proof { "-proof" } else if pages.is_some() { "-pages" } else { "" }
+    let path = output ?? beside(manuscript, suffix)
+    let count = book.pages.len()
+    let bytes = match pages {
+        .Some(list) => {
+            let chosen = try { galley.select(list, count)? } catch { error => fail .Manuscript { path: "--pages", error } }
+            count = chosen.len()
+            book.extract(chosen)
+        }
+        .None => if proof { book.to_proof() } else { book.to_pdf() }
+    }
+    write_output(path, bytes)?
+    report("$path: ${counted(count, "page")}")
+    if review.warnings > 0 { report("$manuscript: ${counted(review.warnings, "warning")}, run galley check $manuscript") }
+}
+
+priv fn impose(
+    manuscript: str, output: Option<str>, font: Option<str>, signature: u64, wanted: Option<str>, plan: bool,
+) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    let book = open_book(manuscript, font)?
+    let sheets = try { book.gather(signature)? } catch { error => fail .Manuscript { path: "--signature", error } }
+    if wanted is .Some(list) {
+        let chosen = try { galley.select(list, sheets.len())? } catch { error => fail .Manuscript { path: "--sheets", error } }
+        sheets = [sheets[number - 1].clone() for number in chosen]
+    }
+    if plan { return print(book.folding_plan(sheets))? }
+    let path = output ?? beside(manuscript, "-sheets")
+    write_output(path, book.impose(sheets))?
+    report("$path: ${counted(sheets.len(), "sheet")}, print on both sides and flip on the short edge")
+}
+
+priv fn check(
+    manuscript: str, font: Option<str>, strict: bool, json: bool,
+) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    let review = try { open_book(manuscript, font)?.review() } catch {
+        Failure.Manuscript { error, .. } if json => galley.Report.refusal(error)
+        _ => ?
+    }
+    if json { print(std.json.encode(review))? } else { print(described(manuscript, review))? }
+    if review.errors > 0 || (strict && review.warnings > 0) { 1 } else { 0 }
+}
+
+priv fn described(manuscript: str, review: galley.Report) -> str {
+    let warnings = if review.warnings == 0 { "no warnings" } else { counted(review.warnings, "warning") }
+    let out = "$manuscript: ${counted(review.pages, "page")}, ${counted(review.notes, "note")}, "
+    out.push("${counted(review.links, "link")}, ${counted(review.fields, "field")}, $warnings")
+    for issue in review.issues {
+        let line = if issue.line is .Some(number) { ":$number" } else { "" }
+        let page = if issue.page is .Some(number) { " (page $number)" } else { "" }
+        out.push("\n$manuscript$line: ${issue.message}$page")
+    }
+    out
+}
+
+priv fn show(view: View, manuscript: str, font: Option<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    let book = open_book(manuscript, font)?
+    match view {
+        .Plan => print(book.page_plan())?
+        .References => print(book.references())?
+        .Subjects => print(std.json.encode(book.subject_listing()))?
+        .Fields => print(std.json.encode(book.field_listing()))?
+        .Map => for i in 0..book.pages.len() { print(std.json.encode(book.map(i)))? }
+    }
+}
+
+priv fn subset(face: str, text: str, output: str) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    let parsed = open_face(face)?
+    let chars: Vec<u32> = []
+    for char in read_text(text)?.chars() {
+        let code: u32 = char
+        if code >= 32 { chars.push(code) }
+    }
+    let cut = try { parsed.subset(chars)? } catch { problem => fail .Manuscript { path: face.clone(), error: .Font(problem) } }
+    write_output(output, cut.file)?
+    report("$output: ${counted(cut.glyphs.len(), "character")}, ${counted(cut.outlines, "glyph")}, ${cut.file.len()} bytes")
+}
