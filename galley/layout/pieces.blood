@@ -45,7 +45,7 @@ priv fn set_grid(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Gr
             let lines = wrap_at(faces, style, text, grid.widths[column] - 16, rows[i].line)?
             row.height = std.num.max(row.height, 12 + lines.len() * style.leading)
             row.cells.push(lines)
-            row.right.push(i > 0 && is_numeric(text))
+            row.right.push(if i == 0 { is_numeric_column(rows, column) } else { is_numeric(text) })
         }
         grid.rows.push(row)
     }
@@ -82,13 +82,17 @@ priv fn column_widths(faces: galley.text.Faces, rows: [TableRow], measure: u64) 
 
 priv fn is_numeric(text: str) -> bool {
     let digits = false
-    for i in 0..text.len() {
-        let byte = text.byte(i)
-        if std.text.is_ascii_digit(byte) { digits = true } else if byte != '-' && byte != '.' && byte != '%' && byte != ',' {
-            return false
-        }
+    for char in text.chars() {
+        if char >= '0' && char <= '9' { digits = true } else if !"+-.,%€$£ ".contains(std.text.from_scalar(char)) { return false }
     }
     digits
+}
+
+priv fn is_numeric_column(rows: [TableRow], column: u64) -> bool {
+    for i in 1..rows.len() {
+        if !is_numeric(rows[i].cells[column]) { return false }
+    }
+    true
 }
 
 priv const BAR_HEIGHT: u64 = 24

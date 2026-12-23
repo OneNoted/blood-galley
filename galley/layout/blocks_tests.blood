@@ -15,6 +15,12 @@ test "tables size columns by their words and repeat the heading on every page" {
     assert widths[0] + widths[1] == 250 && widths[1] > widths[0]
 }
 
+test "numbers align right, prices too, and so does a heading above nothing else" {
+    let runs = set("| Dish | Price | Note |\n| Soup | €6.20 | 2 |\n| Bread | €12.50 | few |")?.pages[0].runs
+    let edges = [galley.text.round_up(run.x * 1000 + run.width()) for run in runs]
+    assert edges[1] == edges[4] && edges[4] == edges[7] && runs[2].x == runs[8].x && runs[5].x > runs[2].x
+}
+
 test "tables that cannot be set name the line at fault" {
     assert refusal("| A | B |") == "line 1: a table needs a row below its heading"
     assert refusal("| A | B |\n|1|2|3|") == "line 2: expected 2 cells like the heading, found 3"
