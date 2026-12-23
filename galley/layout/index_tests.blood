@@ -46,6 +46,16 @@ test "a long index fills its columns in order and balances the last page" {
     assert last.runs[13].text() == "Zone 146" && last.runs[1].baseline == last.runs[13].baseline
 }
 
+test "page numbers never touch the term beside them" {
+    let pages = std.text.repeat("wide\n---\n", 40)
+    let book = set("@paper a5\n@index x\n@term Wide words in a term | wide\n$pages")?
+    let index = book.pages[book.pages.len() - 1]
+    let name = index.runs[1]
+    let first = index.links[0]
+    assert name.text() == "Wide words in a term" && first.top + 10 == name.baseline
+    assert first.x * 1000 >= name.width() + 10_000 && index.links.len() == 40
+}
+
 test "a term on hundreds of pages prints every folio once" {
     let subject = Subject { name: "Wind", line: 5 }
     for page in 0..410 { register(mut subject, page, 60, page + 10) }

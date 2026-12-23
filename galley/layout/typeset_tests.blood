@@ -33,6 +33,12 @@ test "a heading stays with the paragraph, chart or table below it" {
     assert page_texts(set("$lines## Survey\n| Region | Count |\n| East | 4 |")?, 1)[0] == "Survey"
 }
 
+test "every kind of block keeps its own distance from the one above" {
+    let page = set("Text\n| A | B |\n| 1 | 2 |\n\nText\n@bar 1 x\n\n@field a Name\n@rule 1\n## Head\n> Quote\n- One\n- Two")?.pages[0]
+    assert [run.baseline for run in page.runs if run.role is .Text | .Label | .Heading | .Quote | .Item] == [86, 183, 246, 343, 376, 404, 425]
+    assert [box.top for box in page.boxes] == [107, 208, 208, 271, 303]
+}
+
 test "list items hang and numbering starts again after a paragraph" {
     let book = set("+ First\n+ Second\nInterlude\n+ Third\n- Last")?
     let runs = book.pages[0].runs

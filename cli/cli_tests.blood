@@ -82,6 +82,13 @@ test "a PDF is replaced and any other file is left alone" {
     }
 }
 
+test "only regular files are written over" {
+    provide { std.sys.SystemFs } {
+        for device in ["/dev/null", "/dev/zero"] { assert mode_to_write(device, "%PDF-1.5")? is .None }
+        assert mode_to_write("package.blood", "%PDF-1.5")? is .None && mode_to_write("no such file", "%PDF-1.5")? is .Some(NEW_FILE)
+    }
+}
+
 test "fonts are inspected, subset and embedded" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.Fs.write("face.ttf", galley.truetype.sample_font(0, 1))?

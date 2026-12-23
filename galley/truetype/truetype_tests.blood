@@ -86,6 +86,8 @@ test "a subset renumbers composites, keeps advances and passes its own parser" {
     let again = Face.parse(subset.file.clone().into_vec())?
     for glyph in subset.glyphs { assert again.glyph(glyph.char) is .Some(id) && id == glyph.id }
     assert again.glyph('A') is .None
+    let os2 = find_table(again.data, "OS/2")
+    assert u16_at(again.data, os2.at + 64) == ' ' && u16_at(again.data, os2.at + 66) == 0x3A9
     let omega = again.glyph(0x3A9) ?? 0
     let places = component_places(outline(again, omega)?) ?? []
     assert places == [12] && u16_at(outline(again, omega)?, 12) == omega + 1

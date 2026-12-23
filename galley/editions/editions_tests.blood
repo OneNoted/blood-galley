@@ -46,6 +46,32 @@ test "the outline nests sections under the chapter before them" {
     assert tree[0] == [1, 2, 5] && tree[1].is_empty() && tree[2] == [3, 4] && tree[5] == [6]
 }
 
+test "bookmarks chain per level and lead above their heading" {
+    let file = source_of(set("@contents\n## Preface\n@chapter North\n## Birch\n## Pine\n@chapter South\n## Oak")?.to_pdf())
+    for entry in [
+        "<< /Type /Outlines /Count 6 /First 13 0 R /Last 17 0 R >>",
+        "(Preface) /Parent 12 0 R /Dest [5 0 R /XYZ null 792 null] /Next 14 0 R >>",
+        "(North) /Parent 12 0 R /Dest [6 0 R /XYZ null 720 null] /Prev 13 0 R /Next 17 0 R /Count 2 /First 15 0 R /Last 16 0 R >>",
+        "(Pine) /Parent 14 0 R /Dest [6 0 R /XYZ null 622 null] /Prev 15 0 R >>",
+        "(South) /Parent 12 0 R /Dest [7 0 R /XYZ null 720 null] /Prev 14 0 R /Count 1 /First 18 0 R /Last 18 0 R >>",
+    ] { assert file.contains(entry) }
+}
+
+test "links and fields have their rectangles on mirrored pages" {
+    let link = source_of(set("@style book\n@paper a5\n@label start\n## Home\n---\n- ([[start]]).")?.to_pdf())
+    assert link.contains("/Rect [67 520 74 535] /BS") && link.contains("/Contents (Home, 1) /Dest [4 0 R /XYZ null 559 null]")
+    let form = source_of(set("@paper a5\n@style book\n@contents\n## Entry\n@field name Station\n---\n@check wet Rain")?.to_pdf())
+    assert form.contains("/Rect [56 438 380 469] /Border [0 0 0] /Contents (Entry, 3)")
+    assert form.contains("/P 6 0 R /Rect [56 467 380 487] /Border [0 0 0] /T (name) /TU (Station) /FT /Tx /Ff 8388608 /V ()")
+    assert form.contains("/P 7 0 R /Rect [40 522 52 534]") && form.contains("/AcroForm << /Fields [10 0 R 13 0 R ]")
+}
+
+test "quotes carry a bar and notes stand clear of their number" {
+    let page = ink(set("@notes foot\n> Look[^a]\n@note a There.")?, 0, false)
+    assert page.contains("70 746 3 23 re f") && page.contains("BT /Body 17 Tf 94 751 Td (Look[1]) Tj")
+    assert page.contains("BT /Head 9 Tf 70 84 Td ([1]) Tj") && page.contains("BT /Body 10 Tf 102 84 Td (There.) Tj")
+}
+
 test "paper editions drop links and layers and keep the original folios" {
     let book = set("@contents\n@label a\n## North\nSee [[a]]\n---\nSouth")?
     let file = source_of(book.extract([1, 3]))

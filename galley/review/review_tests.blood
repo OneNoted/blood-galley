@@ -15,6 +15,8 @@ test "warnings name the page and line of each weak spot" {
     assert codes("@paper a5\n# ${std.text.repeat("West ", 20)}\n---\nPage\n---\nEnd")? == [Code.RunningHead]
     assert codes("@paper a5\n@hyphen nnnn-nnnn-nnnn-nnnn\n@inset 144 144\nnnnnnnnnnnnnnnnn")? == [Code.Ladder]
     assert codes("@style book\n@paper a5\n${digits(3)}")?.contains(.Loose)
+    let line = std.text.repeat("1", 70)
+    assert codes("$line ${std.text.repeat("1", 12)}")? == [Code.ShortEnd] && codes("$line ${std.text.repeat("1", 13)}")?.is_empty()
     assert codes("@term Port\n@term Ferry\n@index back\nFerry")? == [Code.UnusedTerm]
 }
 
@@ -67,6 +69,7 @@ test "a point finds the word, the gap between words and the margin" {
     assert book.locate(2, 39999, 68000)?.hit is .Paper
     assert book.locate(2, 40000, 68000)?.hit is .Run { line: .Some(5), word: .Some(word), .. } && word == "1"
     assert book.locate(2, 46000, 68000)?.hit is .Run { word: .None, .. }
+    assert book.locate(2, 54999, 68000)?.hit is .Run { word: .Some(_), .. } && book.locate(2, 55000, 68000)?.hit is .Paper
     assert book.locate(2, 49000, 68000)?.hit is .Run { word: .Some(word), .. } && word == "2"
     assert std.json.encode(book.locate(2, 40000, 68000)?) == "{\"page\":2,\"x\":40000,\"y\":68000,\"hit\":{\"kind\":\"run\",\"role\":\"text\",\"line\":5,\"word\":\"1\"}}"
     for page in [0u64, 3] { assert (try book.locate(page, 1, 1)) is .Err(.NoPage { last: 2, .. }) }
