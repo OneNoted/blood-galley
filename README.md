@@ -93,7 +93,7 @@ The parser groups the text into blocks. Each paragraph is broken into lines by c
 | [`wasm/`](wasm/) | The WebAssembly library and its JavaScript module |
 | [`site/`](site/) | The web page, which reads the finished PDF back and draws it |
 
-If you read [Blood](https://blood-lang.org), the library may be interesting because it is pure. It declares `caps: []`, so the compiler refuses any use of files, network or clock, and the program and the web page share every line of it. Blocks are an enum that carries its rows, bars or field, errors carry the line of the manuscript, and property tests check the line breaker against every possible set of breaks. `mise run check`, `test` and `site` run what CI runs.
+If you read [Blood](https://blood-lang.org), the library may be interesting because it is pure. A function that uses files, the network or the clock has to say so with `needs`, and no function in `galley/` does, so the program and the web page share every line of it. Blocks are an enum that carries its rows, bars or field, the commands of a manuscript are enums that read their own names, errors carry the line of the manuscript, and property tests check the line breaker against every possible set of breaks. `mise run check`, `test` and `site` run what CI runs.
 
 ## Limits
 

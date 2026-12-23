@@ -42,4 +42,4 @@ pub fn main() needs { std.sys.Fs } fails { galley.Error, std.sys.IoError } {
 }
 ```
 
-A `Manuscript` is the parsed text and a `Book` the finished layout. A book can be written as a PDF (`to_pdf`), a proof (`to_proof`), chosen pages (`extract`) or sheets (`gather`, then `impose`), and asked for its warnings (`review`). The package has no access to files, network or clock, and `galley.Error` carries the line of a mistake.
+A `Manuscript` is the parsed text and a `Book` the finished layout. A book can be written as a PDF (`to_pdf`), a proof (`to_proof`), chosen pages (`extract`) or sheets (`gather`, then `impose`), and asked for its warnings (`review`). No function in the package needs files, network or clock, and `galley.Error` carries the line of a mistake.

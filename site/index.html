@@ -238,7 +238,7 @@ walk.gal:6: unknown page label paht</pre>
   <div>
     <h2>How it works</h2>
     <p>Galley reads the text into blocks, breaks every block into lines and then fills pages. Page numbers depend on where things land, and where things land depends on how wide the numbers are, so it sets the text again until the two agree.</p>
-    <p>The parser, the line breaker, the layout, the font code and the PDF writer are about 4,200 lines of Blood on nothing but its standard library. The package declares that it uses no files, no network and no clock, and the compiler holds it to that. So the same code is the command-line program and the 530 KB WebAssembly file behind this page.</p>
+    <p>The parser, the line breaker, the layout, the font code and the PDF writer are about 4,300 lines of Blood on nothing but its standard library. In Blood a function that uses files, the network or the clock has to say so in its signature, and the compiler checks that. None of these does, so the same code is the command-line program and the 540 KB WebAssembly file behind this page.</p>
     <p>The pages above are not a second drawing of the layout. The script on this page opens the finished PDF, unpacks it and paints what it finds. The files are small because they use the Times and Helvetica that every PDF reader brings along.</p>
   </div>
   <div>
