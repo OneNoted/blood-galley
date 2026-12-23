@@ -1,3 +1,6 @@
+[tools]
+bun = "latest"
+
 [tasks.check]
 description = "Check every package"
 run = "blood check"
@@ -16,6 +19,14 @@ run = [
     "mkdir -p build",
     "blood build -o build/galley",
     "blood build galley.wasm --target wasm32-unknown-unknown --emit cdylib -o build/galley.wasm",
+]
+
+[tasks.site]
+description = "Build the web page into build/site"
+run = [
+    "rm -rf build/site && mkdir -p build/site",
+    "blood build galley.wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o build/site/galley.wasm",
+    "bun site/build.js build/site",
 ]
 
 [tasks.oracle]

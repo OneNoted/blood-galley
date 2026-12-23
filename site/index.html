@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galley: plain text to a typeset PDF, in your browser</title>
+<meta name="description" content="Type a manuscript and watch the real PDF appear: justified text, footnotes, tables, an index, fillable forms and booklets to fold. Free, with no upload.">
+<link rel="canonical" href="https://onenoted.github.io/blood-galley/">
+<meta name="theme-color" content="#175e66">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Galley">
+<meta property="og:title" content="Galley: plain text to a typeset PDF, in your browser">
+<meta property="og:description" content="Type a manuscript and watch the real PDF appear, with footnotes, tables, an index, fillable forms and booklets to fold.">
+<meta property="og:url" content="https://onenoted.github.io/blood-galley/">
+<meta property="og:image" content="https://onenoted.github.io/blood-galley/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A plain-text manuscript about five loaves of bread beside the finished PDF page with its title, table and footnote">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="touch.png">
+<link rel="preload" href="fonts/galley-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/galley-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://onenoted.github.io/blood-galley/#program",
+      "name": "Galley",
+      "url": "https://onenoted.github.io/blood-galley/",
+      "image": "https://onenoted.github.io/blood-galley/card.png",
+      "description": "Typesets a plain-text manuscript as a paginated, searchable PDF with footnotes, tables, contents, an index, form fields and booklet sheets.",
+      "applicationCategory": "DesignApplication",
+      "operatingSystem": "Linux, macOS, any browser with WebAssembly",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "Galley source code",
+      "codeRepository": "https://github.com/OneNoted/blood-galley",
+      "programmingLanguage": "Blood",
+      "targetProduct": { "@id": "https://onenoted.github.io/blood-galley/#program" }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<main>
+<div class="bench">
+  <header class="masthead">
+    <p class="brand"><img src="mark.svg" alt="" width="34" height="34"> Galley</p>
+    <nav aria-label="Project">
+      <a href="https://github.com/OneNoted/blood-galley/blob/master/docs/reference.md">Syntax guide</a>
+      <a href="https://github.com/OneNoted/blood-galley">Source</a>
+    </nav>
+    <h1>Type plain text. Get a typeset PDF.</h1>
+    <p class="lead">Galley sets footnotes, tables, contents, an index and fillable forms from one text file. It runs in this page and sends nothing away.</p>
+  </header>
+
+  <section class="copy" aria-labelledby="copy-title">
+    <div class="bar">
+      <h2 id="copy-title" class="unseen">Manuscript</h2>
+      <label class="pick">Manuscript
+        <select id="example">
+          <option value="loaves">Five loaves, baking notes</option>
+          <option value="dawn">The Dawn Count, a workbook with forms</option>
+          <option value="keeper">The Last Crossing, a short story</option>
+          <option value="lantern">The Lantern Room, a story with notes</option>
+          <option value="archive">The Small Archive, a guide with an index</option>
+          <option value="broadside">An evening at the letterpress, a handbill</option>
+          <option value="empty">An empty page</option>
+        </select>
+      </label>
+      <label class="face"><input id="font" type="file" accept=".ttf,font/ttf"><span id="font-name">Use your own font</span></label>
+      <button id="font-reset" class="reset" type="button" hidden>Remove font</button>
+    </div>
+    <div class="editor">
+      <div class="lines" aria-hidden="true"></div>
+      <textarea id="manuscript" aria-label="Manuscript" aria-describedby="problems" spellcheck="false" autocapitalize="off" autocomplete="off">{{manuscript loaves}}</textarea>
+    </div>
+    <div id="problems" class="problems" role="status"></div>
+  </section>
+
+  <section class="stone" aria-labelledby="stone-title">
+    <div class="bar">
+      <h2 id="stone-title" class="unseen">PDF</h2>
+      <fieldset class="editions">
+        <legend class="unseen">Edition</legend>
+        <label><input id="edition-pages" type="radio" name="edition" value="reading" checked><span>Pages</span></label>
+        <label><input type="radio" name="edition" value="proof"><span>Proof</span></label>
+        <label><input type="radio" name="edition" value="sheets"><span>Booklet</span></label>
+      </fieldset>
+      <a id="view" class="quiet" target="_blank" rel="noopener">Open</a>
+      <a id="save" class="save" download="loaves.pdf">Save PDF</a>
+    </div>
+    <ol class="sheets" id="sheets" tabindex="0" aria-label="Pages of the PDF">
+{{sheets loaves}}
+    </ol>
+    <div class="foot">
+      <p id="facts">Galley needs JavaScript to set your own text here.</p>
+      <p class="hint" id="hint" hidden>Click a word to find its line</p>
+      <fieldset class="layers" id="layers" hidden>
+        <legend class="unseen">Layers</legend>
+        <label class="grid"><input type="checkbox" value="Grid" checked>Frame and baselines</label>
+        <label class="lined"><input type="checkbox" value="Copy" checked>Line numbers</label>
+        <label class="targets"><input type="checkbox" value="Targets" checked>Links and fields</label>
+      </fieldset>
+    </div>
+  </section>
+</div>
+
+<section class="pairs">
+  <h2>What the lines turn into</h2>
+
+  <article>
+    <div class="typed">
+      <h3>Paragraphs with even spacing</h3>
+      <p>Galley compares every way to break a paragraph and keeps the one that spreads the space best. At least two lines of a paragraph stay together when it runs over a page.</p>
+      <pre>{{lines keeper 14-16}}</pre>
+      <a href="#manuscript" data-open="keeper" data-line="14">Open The Last Crossing above</a>
+    </div>
+    <div class="set">{{result keeper 5 14-16}}</div>
+  </article>
+
+  <article>
+    <div class="typed">
+      <h3>Footnotes and page numbers that stay right</h3>
+      <p>A note lands at the foot of the page that calls it. Write <code>[[gate]]</code> and the number of that page appears, even after the text has moved. Both are links in the PDF.</p>
+      <pre>{{lines dawn 50-52 164}}</pre>
+      <a href="#manuscript" data-open="dawn" data-line="52">Open The Dawn Count above</a>
+    </div>
+    <div class="set">{{result dawn 6 50-52 164}}</div>
+  </article>
+
+  <article>
+    <div class="typed">
+      <h3>Tables and bar charts</h3>
+      <p>Rows between bars become a table. Its heading comes back on the next page, and columns of numbers line up on the right. Lines with <code>@bar</code> share one scale, and the longest is marked.</p>
+      <pre>{{lines dawn 99-103 113-119}}</pre>
+      <a href="#manuscript" data-open="dawn" data-line="99">See both in The Dawn Count</a>
+    </div>
+    <div class="set">{{result dawn 9 99-103}}{{result dawn 10 113-119}}</div>
+  </article>
+
+  <article>
+    <div class="typed">
+      <h3>Forms to fill in, on screen or on paper</h3>
+      <p>Each <code>@field</code> is a real form field in the PDF. Print the page instead and it is a line to write on.</p>
+      <pre>{{lines dawn 136-143}}</pre>
+      <a href="#manuscript" data-open="dawn" data-line="136">Open the visit card above</a>
+    </div>
+    <div class="set">{{result dawn 11 136-143}}</div>
+  </article>
+
+  <article>
+    <div class="typed">
+      <h3>An index without the clerical work</h3>
+      <p>List each subject once, with its other names. Galley finds the mentions and links every page number to the first one on that page.</p>
+      <pre>{{lines archive 10-24}}</pre>
+      <a href="#manuscript" data-open="archive" data-line="10">Open The Small Archive above</a>
+    </div>
+    <div class="set">{{crop archive 15 46 340}}</div>
+  </article>
+</section>
+
+<section class="fold">
+  <div class="words">
+    <h2>Print it, fold it, staple it</h2>
+    <p>The Booklet edition pairs the pages so that a stack of paper, printed on both sides and folded once, reads in order. This eight-page story takes two sheets of A4. Turn a sheet over to see its back.</p>
+  </div>
+  <div class="stack">
+    <figure>
+      <button class="leaf" type="button" aria-label="Turn over the outer sheet">
+        <span class="front">{{side keeper 1}}</span>
+        <span class="back">{{side keeper 2}}</span>
+      </button>
+      <figcaption>Outer sheet: pages 8 and 1, with 2 and 7 on the back</figcaption>
+    </figure>
+    <figure>
+      <button class="leaf" type="button" aria-label="Turn over the inner sheet">
+        <span class="front">{{side keeper 3}}</span>
+        <span class="back">{{side keeper 4}}</span>
+      </button>
+      <figcaption>Inner sheet: pages 6 and 3, with 4 and 5 on the back</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="use">
+  <h2>Set files on your own machine</h2>
+  <article>
+    <div class="typed">
+<pre class="shell">tar xzf galley-linux-x86_64.tar.gz
+galley/galley build walk.gal</pre>
+    </div>
+    <div class="said">
+      <h3>Download the program</h3>
+      <p>The <a href="https://github.com/OneNoted/blood-galley/releases/latest">latest release</a> has one file each for Linux on x86-64, Linux on arm64 and Macs with Apple silicon. It needs no other software, no fonts and no network.</p>
+    </div>
+  </article>
+  <article>
+    <div class="typed">
+<pre class="shell">curl -fsSLO \
+  https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+sh install.sh
+export PATH="$HOME/.blood/bin:$PATH"
+
+git clone https://github.com/OneNoted/blood-galley
+cd blood-galley
+blood build -o galley</pre>
+    </div>
+    <div class="said">
+      <h3>Or build it</h3>
+      <p>Galley is written in <a href="https://blood-lang.org">Blood</a> and needs nothing else, apart from the Clang that Blood itself asks for.</p>
+    </div>
+  </article>
+  <article>
+    <div class="typed">
+<pre class="shell">$ ./galley build examples/dawn.gal dawn.pdf
+dawn.pdf: 12 pages
+$ ./galley impose examples/dawn.gal --signature 12
+examples/dawn-sheets.pdf: 3 sheets, print on both sides and flip on the short edge
+$ ./galley check walk.gal
+walk.gal:3: unknown page label quay</pre>
+    </div>
+    <div class="said">
+      <h3>Then use it</h3>
+      <p><code>build</code> writes the PDF, <code>impose</code> the sheets for a booklet, and <code>check</code> lists mistakes with their line and exits with 1, so a script can stop there. The <a href="https://github.com/OneNoted/blood-galley/blob/master/docs/reference.md">reference</a> has the whole syntax and every command.</p>
+    </div>
+  </article>
+</section>
+
+<section class="how">
+  <div>
+    <h2>How it works</h2>
+    <p>Galley reads the text into blocks, breaks every block into lines and then fills pages. Page numbers depend on where things land, and where things land depends on how wide the numbers are, so it sets the text again until the two agree.</p>
+    <p>The parser, the line breaker, the layout, the font code and the PDF writer are about 4,200 lines of Blood on nothing but its standard library. The package declares that it uses no files, no network and no clock, and the compiler holds it to that. So the same code is the command-line program and the 530 KB WebAssembly file behind this page.</p>
+    <p>The pages above are not a second drawing of the layout. The script on this page opens the finished PDF, unpacks it and paints what it finds. The files are small because they use the Times and Helvetica that every PDF reader brings along.</p>
+  </div>
+  <div>
+    <h2>What it doesn't do</h2>
+    <ul>
+      <li>No bold or italic inside a paragraph.</li>
+      <li>No pictures.</li>
+      <li>One design, in two styles: report and book. Paper is A4, A5 or Letter.</li>
+      <li>It hyphenates only the words you list.</li>
+      <li>The built-in fonts cover Western European languages. Greek, Cyrillic and others need a TrueType font from you. Scripts that join letters or run from right to left don't work.</li>
+      <li>Blood is pre-alpha, and Galley is young. Read a proof before you print two hundred.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Galley is one of 24 projects in the <a href="https://github.com/OneNoted/blood-transfusions-boogaloo">Blood collection</a>. Some others start from a text file too:</p>
+  <ul>
+    <li><a href="https://github.com/OneNoted/blood-soundloom">Soundloom</a> turns a written score into audio.</li>
+    <li><a href="https://github.com/OneNoted/blood-quarry">Quarry</a> runs SQL on CSV files.</li>
+    <li><a href="https://github.com/OneNoted/blood-folio">Folio</a> is a spreadsheet that works offline.</li>
+  </ul>
+  <p><a href="https://github.com/OneNoted/blood-galley">Source code</a>, <a href="https://github.com/OneNoted/blood-galley/tree/master/docs">documentation</a> and <a href="https://github.com/OneNoted/blood-galley/releases">releases</a> are on GitHub.</p>
+</footer>
+</body>
+</html>
