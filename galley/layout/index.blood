@@ -120,7 +120,7 @@ priv fn draw_entry(
     let baseline = top + INDEX_NAME.size
     for i in 0..entry.names.len() {
         let y = baseline + i * INDEX_NAME.leading
-        page.runs.push(plain_run(faces, .Index, INDEX_NAME, x, y, entry.names[i], .Some(subject.line)))
+        page.runs.push(plain_run(faces, .Index, INDEX_NAME, x * 1000, y, entry.names[i], .Some(subject.line)))
     }
     baseline += (entry.names.len() - 1) * INDEX_NAME.leading
     for group in entry.groups {
@@ -128,7 +128,8 @@ priv fn draw_entry(
         for place in group.start..group.end {
             let folio = "${subject.places[place].page + 1}"
             let folio_width = faces.points(INDEX_FOLIO, folio)
-            page.runs.push(plain_run(faces, .Index, INDEX_FOLIO, left, baseline, folio, .Some(subject.line)))
+            let edge = (left + folio_width) * 1000 - faces.width(INDEX_FOLIO, folio)
+            page.runs.push(plain_run(faces, .Index, INDEX_FOLIO, edge, baseline, folio, .Some(subject.line)))
             page.links.push(Link {
                 goal: .Subject { subject: entry.subject, place }, x: left, top: baseline - 10, width: folio_width, height: 13,
                 line: .Some(subject.line),

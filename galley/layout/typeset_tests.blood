@@ -22,7 +22,7 @@ test "the split setting moves lines over the page turn" {
 test "page breaks coalesce and never make an empty page" {
     let book = set("---\n# North\n> A pull quote.\n---\n---\nSouth\n---")?
     assert book.pages.len() == 2 && book.pages[0].runs.len() == 2
-    assert book.pages[0].runs[1].x == 24 && book.pages[1].runs[0].baseline == 86
+    assert book.pages[0].runs[1].x == 24_000 && book.pages[1].runs[0].baseline == 86
 }
 
 test "a heading stays with the paragraph, chart or table below it" {
@@ -37,7 +37,17 @@ test "list items hang and numbering starts again after a paragraph" {
     let book = set("+ First\n+ Second\nInterlude\n+ Third\n- Last")?
     let runs = book.pages[0].runs
     assert page_texts(book, 0) == ["1.", "First", "2.", "Second", "Interlude", "1.", "Third", "•", "Last"]
-    assert runs[0].baseline == runs[1].baseline && runs[1].x == 24 && runs[3].baseline - runs[1].baseline == 21
+    assert runs[0].baseline == runs[1].baseline && runs[1].x == 24_000 && runs[3].baseline - runs[1].baseline == 21
+}
+
+test "the numbers of a long list end at one edge and hang into the margin" {
+    let book = set(std.text.repeat("+ Item\n", 1000))?
+    let last = book.pages[book.pages.len() - 1].runs
+    let first = book.pages[0].runs[0]
+    assert first.text() == "1." && first.x + first.width().to_i64() == 16_000
+    let marker = last[last.len() - 2]
+    assert marker.text() == "1000." && marker.x == 16_000 - 25_020 && marker.x + marker.width().to_i64() == 16_000
+    assert book.map(book.pages.len() - 1).runs[last.len() - 2].x == 60_980
 }
 
 test "a heading never runs over more than one page" {
@@ -58,16 +68,16 @@ test "kept text moves as one and a chain of captions stays together" {
 
 test "alignment works inside the narrowed frame and ends with its block" {
     let runs = set("@paper a5\n@align center\n@inset 20 24\n@keep\n1234\n@align right\n1234\n\n1234")?.pages[0].runs
-    assert runs[0].x == 148 && runs[1].x == 300 && runs[2].x == 0
+    assert runs[0].x == 148_000 && runs[1].x == 300_000 && runs[2].x == 0
     assert runs[0].row is .Some(row) && row.measure == 280
 }
 
 test "first and continuation lines have their own indents, also after a page turn" {
     let runs = set("@paper a5\n@inset 90 114\n@indent 60\n1111111111 2222222222 333333")?.pages[0].runs
-    assert runs.len() == 2 && runs[0].x == 150 && runs[1].x == 90
+    assert runs.len() == 2 && runs[0].x == 150_000 && runs[1].x == 90_000
     assert runs[0].row is .Some(first) && first.measure == 60 && runs[1].row is .Some(rest) && rest.measure == 120
     let hanging = set("@paper a5\n@hang 30\n${digits(30)}")?
-    assert hanging.pages[0].runs[0].x == 0 && hanging.pages[0].runs[1].x == 30 && hanging.pages[1].runs[0].x == 30
+    assert hanging.pages[0].runs[0].x == 0 && hanging.pages[0].runs[1].x == 30_000 && hanging.pages[1].runs[0].x == 30_000
 }
 
 test "book paragraphs are justified except where the text says otherwise" {
@@ -94,7 +104,7 @@ test "balanced headings center every line and leave the bookmark whole" {
     let book = set("@paper a5\n@align center\n@balance\n@label start\n## $title\nBody")?
     let runs = book.pages[0].runs
     assert runs.len() == 3 && book.anchors[0].title == title && runs[2].x == 0
-    for i in 0..2 { assert runs[i].x == (324000 - runs[i].width()) / 2000 }
+    for i in 0..2 { assert runs[i].x.to_u64() == (324_000 - runs[i].width()) / 2 }
 }
 
 test "an exact line count respects ties, frames, notes and page breaks" {

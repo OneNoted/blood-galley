@@ -5,17 +5,17 @@ test "text strings escape ASCII and fall back to UTF-16" {
     assert utf16(0x1F600) == "D83DDE00" && utf16(0x10FFFF) == "DBFFDFFF"
 }
 
-test "distances keep three decimals" {
-    assert points(9) == "0.009" && points(7200) == "7.200"
+test "distances have at most three decimals" {
+    assert [points(n) for n in [0u64, 9, 40, 7200, 12_345, 56_000]] == ["0", "0.009", "0.04", "7.2", "12.345", "56"]
 }
 
 test "coordinates count from the top and land on the PDF baseline" {
     let canvas = Canvas.new(842)
     canvas.fill(Ink { red: 9, green: 37, blue: 100 })
     canvas.rect(70, 100, 10, 5)
-    canvas.begin_text("Head", 14, 70, 100)
+    canvas.begin_text("Head", 14, 70_500, 100)
     canvas.show(b"(A)")
-    assert std.text.from_utf8_lossy(canvas.bytes()) == "0.09 0.37 1.00 rg\n70 737 10 5 re f\nBT /Head 14 Tf 70 742 Td (A) Tj ET\n"
+    assert std.text.from_utf8_lossy(canvas.bytes()) == "0.09 0.37 1.00 rg\n70 737 10 5 re f\nBT /Head 14 Tf 70.5 742 Td (A) Tj ET\n"
 }
 
 test "the cross-reference table points at each object" {

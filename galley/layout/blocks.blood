@@ -5,7 +5,7 @@ priv const STRIPE: galley.pdf.Ink = galley.pdf.Ink { red: 95, green: 97, blue: 9
 priv const RULE: galley.pdf.Ink = galley.pdf.Ink { red: 61, green: 70, blue: 69 }
 priv const WHITE: galley.pdf.Ink = galley.pdf.Ink { red: 100, green: 100, blue: 100 }
 
-priv fn place_grid(mut c: Composer, faces: galley.text.Faces, grid: Grid) fails { Error } {
+priv fn place_grid(mut c: Composer, faces: galley.text.Faces, grid: Grid, gap: u64) fails { Error } {
     let paper = c.book.paper
     let header = grid.rows[0].height
     for i in 1..grid.rows.len() {
@@ -13,10 +13,10 @@ priv fn place_grid(mut c: Composer, faces: galley.text.Faces, grid: Grid) fails 
         if header + height > paper.body() {
             fail .Line { line: grid.rows[i].line, message: "the row and its heading are taller than a page" }
         }
-        let needed = height + if i == 1 { header + 16 } else { 0 }
+        let needed = height + if i == 1 { header + gap } else { 0 }
         if c.y != paper.top && c.y + needed > bottom(c) { c.y = paper.top }
         let fresh = c.y == paper.top
-        if fresh { c.book.pages.push(Page {}) } else if i == 1 { c.y += 16 }
+        if fresh { c.book.pages.push(Page {}) } else if i == 1 { c.y += gap }
         let page = c.book.pages.len() - 1
         if fresh || i == 1 {
             draw_row(mut c.book.pages[page], faces, paper.measure, grid, 0, c.y)
@@ -39,15 +39,15 @@ priv fn draw_row(mut page: Page, faces: galley.text.Faces, measure: u64, grid: G
         let width = grid.widths[column]
         for j in 0..row.cells[column].len() {
             let text = row.cells[column][j]
-            let left = if row.right[column] { x + width - 8 - faces.width(style, text) / 1000 } else { x + 8 }
+            let left = if row.right[column] { (x + width - 8) * 1000 - faces.width(style, text) } else { (x + 8) * 1000 }
             page.runs.push(plain_run(faces, .Table, style, left, top + 6 + style.size + j * style.leading, text, .Some(row.line)))
         }
         x += width
     }
 }
 
-priv fn place_chart(mut c: Composer, faces: galley.text.Faces, chart: ChartPlan) {
-    let page = make_room(mut c, 14, chart_height(chart))
+priv fn place_chart(mut c: Composer, faces: galley.text.Faces, chart: ChartPlan, gap: u64) {
+    let page = make_room(mut c, gap, chart_height(chart))
     let measure = c.book.paper.measure
     let x = chart.label_width + 16
     let span = measure - chart.label_width - 74
@@ -62,7 +62,7 @@ priv fn place_chart(mut c: Composer, faces: galley.text.Faces, chart: ChartPlan)
             c.book.pages[page].boxes.push(Box { ink, width, ..box })
         }
         let value = "${bar.value}"
-        let right = measure - faces.width(CELL_HEAD, value) / 1000
+        let right = measure * 1000 - faces.width(CELL_HEAD, value)
         c.book.pages[page].runs.push(plain_run(faces, .Bar, CELL_HEAD, right, baseline, value, .Some(bar.line)))
         c.y += BAR_HEIGHT
     }
@@ -80,7 +80,7 @@ priv fn draw_prompt(
     let style = if check { TEXT } else { PROMPT }
     let x: u64 = if check { 22 } else { 0 }
     for i in 0..rows.len() {
-        page.runs.push(plain_run(faces, .Label, style, x, top + style.size + i * style.leading, rows[i], .Some(block.line)))
+        page.runs.push(plain_run(faces, .Label, style, x * 1000, top + style.size + i * style.leading, rows[i], .Some(block.line)))
     }
     let field = FieldBox {
         name: name.clone(), label: block.text(), answer: answer.clone(), line: block.line,

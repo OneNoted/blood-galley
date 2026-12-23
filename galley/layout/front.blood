@@ -28,7 +28,7 @@ priv fn center(
 ) fails { Error } {
     for row in wrap_at(faces, style, text, paper.measure, line)? {
         if y + style.leading > paper.bottom { fail .Line { line, message: "the cover text is taller than the page" } }
-        let x = (paper.measure * 1000 - faces.width(style, row)) / 2000
+        let x = (paper.measure * 1000 - faces.width(style, row)) / 2
         page.runs.push(plain_run(faces, role, style, x, y + style.size, row, .None))
         y += style.leading
     }
@@ -56,7 +56,7 @@ priv fn place_contents(mut book: Book, faces: galley.text.Faces, headings: [Head
         let page = book.pages.len() - 1
         book.pages[page].links.push(Link { goal: .Heading { anchor: i }, x: 0, top: y, width: paper.measure, height })
         for row in rows {
-            book.pages[page].runs.push(plain_run(faces, .Contents, style, indent, y + style.size, row, .None))
+            book.pages[page].runs.push(plain_run(faces, .Contents, style, indent * 1000, y + style.size, row, .None))
             y += style.leading
         }
         book.pages[page].boxes.push(Box { ink: ENTRY_LINE, x: 0, top: y + 4, width: paper.measure, height: 1 })
@@ -87,7 +87,7 @@ priv fn number_contents(mut book: Book, faces: galley.text.Faces) {
             let .Heading { anchor } = page.links[i].goal else { continue }
             let baseline = page.links[i].top + 14
             let folio = "${folios[anchor]}"
-            let x = measure - faces.width(style, folio) / 1000
+            let x = measure * 1000 - faces.width(style, folio)
             page.runs.push(plain_run(faces, .Marker, style, x, baseline, folio, .None))
         }
     }

@@ -69,9 +69,9 @@ test "a point finds the word, the gap between words and the margin" {
     assert book.locate(2, 46000, 68000)?.hit is .Run { word: .None, .. }
     assert book.locate(2, 49000, 68000)?.hit is .Run { word: .Some(word), .. } && word == "2"
     assert std.json.encode(book.locate(2, 40000, 68000)?) == "{\"page\":2,\"x\":40000,\"y\":68000,\"hit\":{\"kind\":\"run\",\"role\":\"text\",\"line\":5,\"word\":\"1\"}}"
-    for spot in [
-        (0u64, 1u64, 1u64), (3, 1, 1), (1, 420000, 1), (1, 1, 595000),
-    ] { assert (try book.locate(spot.0, spot.1, spot.2)) is .Err(.Place(_)) }
+    for page in [0u64, 3] { assert (try book.locate(page, 1, 1)) is .Err(.NoPage { last: 2, .. }) }
+    assert book.locate(1, 419_999, 594_999)?.hit is .Paper
+    for spot in [(420_000u64, 1u64), (1, 595_000)] { assert (try book.locate(1, spot.0, spot.1)) is .Err(.OffPage { width: 420, height: 595 }) }
 }
 
 test "links and fields win over the text beneath them" {

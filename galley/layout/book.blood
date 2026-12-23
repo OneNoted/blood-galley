@@ -32,7 +32,7 @@ pub enum PageRole { Body, Cover, Contents, Blank, Chapter { title: str }, Index 
 pub struct Run {
     pub role: Role
     pub style: galley.text.Style
-    pub x: u64
+    pub x: i64
     pub baseline: u64
     pub words: Vec<PlacedWord>
     pub line: Option<u64> = .None
@@ -123,6 +123,8 @@ pub fn Book.left(book: Book, page: u64) -> u64 {
     if page % 2 == 0 { margin + BINDING } else { margin - BINDING }
 }
 
+pub fn Book.left_of(book: Book, page: u64, run: Run) -> u64 { ((book.left(page) * 1000).to_i64() + run.x).to_u64() }
+
 pub fn Run.text(run: Run) -> str { std.text.join([word.text.clone() for word in run.words], " ") }
 
 pub fn Run.width(run: Run) -> u64 {
@@ -143,7 +145,7 @@ priv fn plain_run(
     let words = text.split_whitespace()
     let placed = faces.place(style, words, .None)
     Run {
-        role, style, x, baseline, line,
+        role, style, x: x.to_i64(), baseline, line,
         words: [PlacedWord { text: words[i].clone(), line, x: placed[i].x, width: placed[i].width } for i in 0..words.len()],
     }
 }

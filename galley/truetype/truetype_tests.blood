@@ -16,6 +16,19 @@ priv fn square() -> std.bytes.Bytes {
 priv fn composite(glyph: u64) -> std.bytes.Bytes { words([0xFFFF, 0, 0, 0, 0, 2, glyph, 0]) }
 
 pub fn sample_font(permissions: u64, composite_of: u64) -> Vec<u8> {
+    let chars: Vec<Glyph> = [
+        Glyph { char: ' ', id: 3, advance: 0 }, Glyph { char: 'A', id: 1, advance: 0 },
+        Glyph { char: 0x3A9, id: 2, advance: 0 }, Glyph { char: 0x1F600, id: 1, advance: 0 },
+    ]
+    build_font(chars, 2000, permissions, composite_of)
+}
+
+pub fn sample_digits(units: u64) -> Vec<u8> {
+    let chars = [Glyph { char, id: 1, advance: 0 } for char in 32..58u32]
+    build_font(chars, units, 0, 1)
+}
+
+priv fn build_font(chars: [Glyph], units: u64, permissions: u64, composite_of: u64) -> Vec<u8> {
     let outlines = [words([]), square(), composite(composite_of), square()]
     let glyf = std.bytes.Bytes.new()
     let loca = words([0])
@@ -25,7 +38,7 @@ pub fn sample_font(permissions: u64, composite_of: u64) -> Vec<u8> {
         loca.push_u16_be((glyf.len() / 2).to_u16())
     }
     let head = std.bytes.Bytes.zeroed(54)
-    head.put_u16_be(18, 2000)
+    head.put_u16_be(18, units.to_u16())
     let hhea = std.bytes.Bytes.zeroed(36)
     hhea.put_u16_be(4, 1500)
     hhea.put_u16_be(6, 0xFE00)
@@ -34,10 +47,6 @@ pub fn sample_font(permissions: u64, composite_of: u64) -> Vec<u8> {
     maxp.put_u16_be(4, 4)
     let os2 = std.bytes.Bytes.zeroed(68)
     os2.put_u16_be(8, permissions.to_u16())
-    let chars: Vec<Glyph> = [
-        Glyph { char: ' ', id: 3, advance: 0 }, Glyph { char: 'A', id: 1, advance: 0 },
-        Glyph { char: 0x3A9, id: 2, advance: 0 }, Glyph { char: 0x1F600, id: 1, advance: 0 },
-    ]
     let parts: Vec<Part> = [
         Part { tag: "OS/2", data: os2 }, Part { tag: "cmap", data: write_character_map(chars) },
         Part { tag: "glyf", data: glyf }, Part { tag: "head", data: head }, Part { tag: "hhea", data: hhea },
@@ -91,7 +100,8 @@ test "missing characters and circular composites are refused" {
     let face = Face.parse(sample_font(0, 2))?
     assert (try face.subset(['Z'])) is .Err(.MissingCharacter { char: 'Z' })
     assert (try face.subset([0x3A9])) is .Err(.BadOutline { glyph: 2 })
-    assert "${Error.MissingCharacter { char: 0x3A9 }}" == "the font has no 'Ω' (U+03A9)"
+    assert (try face.subset([])) is .Err(.NoCharacters)
+    assert "${Error.MissingCharacter { char: 0x3A9 }}" == "the font has no 'Ω' (U+03A9)" && character_name(27) == "U+001B"
 }
 
 test "chained scaled components need all of their instructions" {

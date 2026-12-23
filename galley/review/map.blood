@@ -41,7 +41,7 @@ pub struct FieldMap { pub line: u64, pub name: str, pub rect: Vec<u64> }
 pub struct HeadingMap { pub label: Option<str>, pub title: str, pub top: u64 }
 
 priv fn map_run(book: Book, page: u64, run: Run) -> RunMap {
-    let x = (book.left(page) + run.x) * 1000
+    let x = book.left_of(page, run)
     let (block, measure, hyphen): (Option<u64>, Option<u64>, bool) = match run.row {
         .Some(row) => (.Some(row.block), .Some(row.measure * 1000), row.hyphen)
         .None => (.None, .None, false)

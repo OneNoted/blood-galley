@@ -35,12 +35,12 @@ pub fn Canvas.outline(mut c: Canvas, x: u64, top: u64, width: u64, height: u64) 
     c.push("$x ${c.height - top - height} $width $height re S\n")
 }
 
-pub fn Canvas.line(mut c: Canvas, x: u64, y: u64, to_x: str, to_y: u64) {
-    c.push("$x ${c.height - y} m $to_x ${c.height - to_y} l S\n")
+pub fn Canvas.across(mut c: Canvas, y: u64, from: u64, to: u64) {
+    c.push("${points(from)} ${c.height - y} m ${points(to)} ${c.height - y} l S\n")
 }
 
 pub fn Canvas.begin_text(mut c: Canvas, font: str, size: u64, x: u64, baseline: u64) {
-    c.push("BT /$font $size Tf $x ${c.height - baseline} Td ")
+    c.push("BT /$font $size Tf ${points(x)} ${c.height - baseline} Td ")
 }
 
 pub fn Canvas.show(mut c: Canvas, string: [u8]) {

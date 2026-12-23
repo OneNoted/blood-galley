@@ -12,6 +12,8 @@ pub enum Error {
     NoCharacterMap
     BadOutline { glyph: u64 }
     MissingCharacter { char: u32 }
+    NoCharacters
+    WideDigits
 }
 
 impl std.Show for Error {
@@ -25,6 +27,8 @@ impl std.Show for Error {
             .NoCharacterMap => "the font has no Unicode character map in format 4 or 12"
             .BadOutline { glyph } => "the outline of glyph $glyph is damaged"
             .MissingCharacter { char } => "the font has no ${character_name(char)}"
+            .NoCharacters => "there are no characters to keep"
+            .WideDigits => "the digits of the font are too wide for page numbers"
         })
     }
 }

@@ -48,7 +48,15 @@ priv fn push_utf16(mut out: str, char: u32) {
 }
 
 pub fn points(thousandths: u64) -> str {
-    let out = "${thousandths / 1000}."
-    out.push_u64_pad_start(thousandths % 1000, 3, std.text.Char('0'))
+    let out = "${thousandths / 1000}"
+    let rest = thousandths % 1000
+    if rest == 0 { return out }
+    let digits: u64 = 3
+    while rest % 10 == 0 {
+        rest /= 10
+        digits -= 1
+    }
+    out.push(".")
+    out.push_u64_pad_start(rest, digits, std.text.Char('0'))
     out
 }

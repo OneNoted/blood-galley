@@ -45,6 +45,7 @@ priv fn include(mut closure: Closure, face: Face, glyph: u64, depth: u64) -> u64
 }
 
 pub fn Face.subset(face: Face, chars: [u32]) -> Subset fails { Error } {
+    if chars.is_empty() { fail .NoCharacters }
     let wanted = chars.to_vec()
     wanted.sort()
     wanted.dedup()

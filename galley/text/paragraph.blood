@@ -78,6 +78,7 @@ pub fn Paragraph.new(
 }
 
 priv fn raggedness(slack: u64, measure: u64) -> u64 {
+    if slack == 0 { return 0 }
     let share = slack * 1000 / measure
     share * share
 }
@@ -98,7 +99,7 @@ priv fn Paragraph.badness(p: Paragraph, row: Row, length: u64, measure: u64, spa
     }
     if p.setting is .Balanced { return raggedness(measure - length, measure) }
     let single = p.fragments[row.start].word == p.fragments[row.end - 1].word
-    if single && (measure - length) * 1000 / measure > 600 { SHORT_ENDING } else { 0 }
+    if single && length < measure && (measure - length) * 1000 / measure > 600 { SHORT_ENDING } else { 0 }
 }
 
 priv fn Paragraph.prefers(p: Paragraph, new: Choice, old: Option<Choice>) -> bool {

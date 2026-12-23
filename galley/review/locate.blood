@@ -19,9 +19,9 @@ pub enum Hit {
 }
 
 pub fn Book.locate(book: Book, page: u64, x: u64, y: u64) -> Spot fails { Error } {
-    if page == 0 || page > book.pages.len() { fail .Place { message: "the book has pages 1 to ${book.pages.len()}, not $page" } }
+    if page == 0 || page > book.pages.len() { fail .NoPage { page, last: book.pages.len() } }
     if x >= book.paper.width * 1000 || y >= book.paper.height * 1000 {
-        fail .Place { message: "the page is ${book.paper.width} by ${book.paper.height} pt" }
+        fail .OffPage { width: book.paper.width, height: book.paper.height }
     }
     Spot { page, x, y, hit: find_hit(book, page - 1, x, y) }
 }
@@ -46,7 +46,7 @@ priv fn find_hit(book: Book, i: u64, x: u64, y: u64) -> Hit {
     }
     for back in 1..=page.runs.len() {
         let run = page.runs[page.runs.len() - back]
-        let start = (left + run.x) * 1000
+        let start = book.left_of(i, run)
         if y < (run.baseline - run.style.size) * 1000 || y >= (run.baseline + 3) * 1000 { continue }
         if x < start || x >= start + run.width() { continue }
         for word in run.words {

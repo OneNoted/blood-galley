@@ -7,7 +7,7 @@ test "tables size columns by their words and repeat the heading on every page" {
     assert book.pages.len() == 3
     for i in 0..3 {
         let runs = book.pages[i].runs
-        assert runs[0].text() == "Site" && runs[2].text() == "Bank" && runs[3].x > 420
+        assert runs[0].text() == "Site" && runs[2].text() == "Bank" && runs[3].x > 420_000
         assert runs[runs.len() - 1].baseline <= book.paper.bottom
     }
     let cells: Vec<TableRow> = [
@@ -20,8 +20,15 @@ test "tables size columns by their words and repeat the heading on every page" {
 
 test "numbers align right, prices too, and so does a heading above nothing else" {
     let runs = set("| Dish | Price | Note |\n| Soup | €6.20 | 2 |\n| Bread | €12.50 | few |")?.pages[0].runs
-    let edges = [galley.text.round_up(run.x * 1000 + run.width()) for run in runs]
+    let edges = [run.x + run.width().to_i64() for run in runs]
     assert edges[1] == edges[4] && edges[4] == edges[7] && runs[2].x == runs[8].x && runs[5].x > runs[2].x
+}
+
+test "digits of different widths share their right edge" {
+    let page = set("| Weight |  Bars |\n| 7 | 10 |\n| 13 | 8 |\n| 118 | 9 |\n\nBelow\n@bar 7 One\n@bar 118 Two")?.pages[0]
+    let edges = [run.x + run.width().to_i64() for run in page.runs if run.style.face is .Roman || run.role is .Bar]
+    assert edges[0] == edges[2] && edges[2] == edges[4] && edges[1] == edges[3] && edges[3] == edges[5]
+    assert page.runs[10].text() == "7" && page.runs[12].text() == "118" && edges[8] == edges[10] && edges[10] == 455_000
 }
 
 test "tables that cannot be set name the line at fault" {
@@ -47,7 +54,7 @@ test "fields leave writing room inside the measure" {
     assert page.fields.len() == 2 && page.boxes.len() == 6
     assert page.fields[0].name == "name" && page.fields[0].top == 74 && page.fields[0].width == 324
     assert page.fields[1].answer is .Check(false) && page.fields[1].top == 107 && page.fields[1].width == 12
-    assert page.runs[0].x == 0 && page.runs[1].x == 22 && page.boxes[5].top == 198
+    assert page.runs[0].x == 0 && page.runs[1].x == 22_000 && page.boxes[5].top == 198
 }
 
 test "a caption and its field move together above the notes" {

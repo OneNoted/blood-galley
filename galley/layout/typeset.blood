@@ -21,6 +21,7 @@ pub fn Manuscript.typeset(m: Manuscript, move faces: galley.text.Faces) -> Book 
             fail .Line { line: sample.line, message: "$face no ${galley.truetype.character_name(sample.char)}" }
         }
     }
+    if faces is .Embedded(_) { check_digits(faces)? }
     let folios: Vec<u64> = Vec.filled(headings_of(m).len(), 1)
     for pass in 1..=MAX_PASSES {
         let book = compose(m, faces, folios)?
@@ -33,6 +34,12 @@ pub fn Manuscript.typeset(m: Manuscript, move faces: galley.text.Faces) -> Book 
         folios = actual
     }
     fail .Line { line: m.first_page_reference ?? 1, message: "the page references never settle, add a page break near one" }
+}
+
+priv fn check_digits(faces: galley.text.Faces) fails { Error } {
+    for digit in "0123456789".chars() {
+        if faces.width(TEXT, std.text.from_scalar(digit)) > TEXT.size * 1000 { fail .Font(.WideDigits) }
+    }
 }
 
 priv fn headings_of(m: Manuscript) -> Vec<Heading> {
@@ -77,18 +84,19 @@ priv fn compose(m: Manuscript, faces: galley.text.Faces, folios: [u64]) -> Book 
 
 priv fn place_piece(mut c: Composer, m: Manuscript, faces: galley.text.Faces, pieces: [Piece], i: u64) fails { Error } {
     let block = m.blocks[i]
+    let gap = gap_above(m.blocks, i)
     match pieces[i] {
         .PageBreak => c.y = c.book.paper.top
         .Lines { lines } => place_lines(mut c, m, faces, pieces, i, lines)?
-        .Grid(grid) => place_grid(mut c, faces, grid)?
-        .Chart(chart) => place_chart(mut c, faces, chart)
+        .Grid(grid) => place_grid(mut c, faces, grid, gap)?
+        .Chart(chart) => place_chart(mut c, faces, chart, gap)
         .Prompt { rows, height } => {
-            let page = make_room(mut c, 10, height)
+            let page = make_room(mut c, gap, height)
             draw_prompt(mut c.book.pages[page], faces, c.book.paper.measure, block, rows, height, c.y)
             c.y += height
         }
         .Rules { count } => {
-            let page = make_room(mut c, 10, count * RULE_HEIGHT)
+            let page = make_room(mut c, gap, count * RULE_HEIGHT)
             for rule in 1..=count {
                 draw_rule(mut c.book.pages[page], c.book.paper.measure, c.y + rule * RULE_HEIGHT - 1, block.line)
             }
@@ -117,7 +125,12 @@ priv fn open_right_page(mut book: Book) {
 priv fn gap_above(blocks: [Block], i: u64) -> u64 {
     let kind = blocks[i].kind
     if kind.is_item() && i > 0 && blocks[i - 1].kind.is_item() { return 4 }
-    if kind is .Title | .Section(_) { 21 } else { 10 }
+    match kind {
+        .Title | .Section(_) => 21
+        .Table(_) => 16
+        .Chart(_) => 14
+        _ => 10
+    }
 }
 
 priv fn note_cost(c: Composer, lines: [Line], existing: u64) -> u64 {
@@ -147,16 +160,18 @@ priv fn height_kept(c: Composer, m: Manuscript, pieces: [Piece], from: u64, exis
     let total: u64 = 0
     for i in from..pieces.len() {
         let block = m.blocks[i]
+        if i > from {
+            if block.kind is .PageBreak | .Chapter(_) { return total }
+            total += gap_above(m.blocks, i)
+        }
         let lines = match pieces[i] {
             .PageBreak => return total
-            .Grid(grid) => return total + 16 + grid.rows[0].height + grid.rows[1].height
-            .Chart(chart) => return total + 14 + chart_height(chart)
-            .Prompt { height, .. } => return total + 10 + height
-            .Rules { count } => return total + 10 + count * RULE_HEIGHT
+            .Grid(grid) => return total + grid.rows[0].height + grid.rows[1].height
+            .Chart(chart) => return total + chart_height(chart)
+            .Prompt { height, .. } => return total + height
+            .Rules { count } => return total + count * RULE_HEIGHT
             .Lines { lines } => lines.view_of()
         }
-        if block.kind is .Chapter(_) && i > from { return total }
-        if i > from { total += gap_above(m.blocks, i) }
         let whole = block.kind is .Title | .Section(_) || !(block.flow.keep is .Loose)
         let count = if whole { lines.len() } else { first_fragment(c.split, lines.len()) }
         let notes = note_cost(c, lines[..count], reserved)
@@ -206,7 +221,7 @@ priv fn place_lines(
         if c.y == paper.top { c.book.pages.push(Page {}) }
         let page = c.book.pages.len() - 1
         reserve_notes(mut c, page, lines[at..at + count])
-        if at == 0 { mark_start(mut c.book, faces, block, page, c.y) }
+        if at == 0 { mark_start(mut c.book, faces, block, page, c.y)? }
         for index in at..at + count {
             let after_hyphen = index > 0 && lines[index - 1].hyphen
             place_line(mut c, faces, block, lines[index], index, lines.len(), after_hyphen, page)
@@ -218,6 +233,8 @@ priv fn place_lines(
 }
 
 priv const CHAPTER_DROP: u64 = 72
+priv const MARKER_EDGE: u64 = 16_000
+priv const MARKER_OVERHANG: u64 = 24_000
 
 priv fn fitting_lines(c: Composer, lines: [Line], leading: u64, continues: bool) -> u64 {
     let existing = reserved(c)
@@ -227,7 +244,7 @@ priv fn fitting_lines(c: Composer, lines: [Line], leading: u64, continues: bool)
     fragment(c.split, count, lines.len(), continues)
 }
 
-priv fn mark_start(mut book: Book, faces: galley.text.Faces, block: Block, page: u64, top: u64) {
+priv fn mark_start(mut book: Book, faces: galley.text.Faces, block: Block, page: u64, top: u64) fails { Error } {
     match block.kind {
         .Chapter { label } | .Section { label } => {
             let chapter = block.kind is .Chapter(_)
@@ -235,16 +252,19 @@ priv fn mark_start(mut book: Book, faces: galley.text.Faces, block: Block, page:
         }
         .Bullet => {
             let mark = if faces.covers(BULLET) { std.text.from_scalar(BULLET) } else { "-" }
-            mark_item(mut book.pages[page], faces, mark, top, block.line)
+            mark_item(mut book.pages[page], faces, mark, top, block.line)?
         }
-        .Number { number } => mark_item(mut book.pages[page], faces, "$number.", top, block.line)
+        .Number { number } => mark_item(mut book.pages[page], faces, "$number.", top, block.line)?
         _ => {}
     }
 }
 
-priv fn mark_item(mut page: Page, faces: galley.text.Faces, mark: str, top: u64, line: u64) {
-    let x = 16 - faces.width(ITEM_MARKER, mark) / 1000
-    page.runs.push(plain_run(faces, .Marker, ITEM_MARKER, x, top + TEXT.size, mark, .Some(line)))
+priv fn mark_item(mut page: Page, faces: galley.text.Faces, mark: str, top: u64, line: u64) fails { Error } {
+    let run = plain_run(faces, .Marker, ITEM_MARKER, 0, top + TEXT.size, mark, .Some(line))
+    let width = run.width()
+    if width > MARKER_EDGE + MARKER_OVERHANG { fail .Line { line, message: "the number of the item is too wide" } }
+    run.x = MARKER_EDGE.to_i64() - width.to_i64()
+    page.runs.push(run)
 }
 
 priv fn place_line(
@@ -266,15 +286,15 @@ priv fn place_line(
             }
         }
         let placed = line.words[j]
-        let start = line.x * 1000 + placed.x + faces.width(style, word.text[..at])
-        let end = line.x * 1000 + placed.x + placed.width - faces.width(style, word.text[at..])
+        let start = line.x + placed.x + faces.width(style, word.text[..at])
+        let end = line.x + placed.x + placed.width - faces.width(style, word.text[at..])
         c.book.pages[page].links.push(Link {
             goal, line: .Some(word.line), x: start / 1000, top,
             width: galley.text.round_up(end) - start / 1000, height: style.size + 3,
         })
     }
     c.book.pages[page].runs.push(Run {
-        role: role_of(block.kind), style, x: line.x, baseline: top + style.size,
+        role: role_of(block.kind), style, x: line.x.to_i64(), baseline: top + style.size,
         words: line.words.clone(), line: line.words[0].line,
         row: .Some(RowPlace {
             block: block.line, index, count, measure: line.measure, justified: line.justified, hyphen: line.hyphen,

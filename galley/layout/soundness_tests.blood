@@ -6,9 +6,7 @@ priv fn Faults.note(mut faults: Faults, wrong: bool, page: u64, what: str) {
     if wrong { faults.found.push("page ${page + 1}: $what") }
 }
 
-priv fn in_trim(book: Book, page: u64, x: u64, width: u64) -> bool {
-    (book.left(page) + x) * 1000 + width <= book.paper.width * 1000
-}
+priv fn in_trim(book: Book, left: u64, width: u64) -> bool { left + width <= book.paper.width * 1000 }
 
 priv fn check_ink(mut faults: Faults, book: Book, i: u64) {
     let page = book.pages[i]
@@ -16,7 +14,7 @@ priv fn check_ink(mut faults: Faults, book: Book, i: u64) {
     let floor = paper.bottom - page.note_height
     for run in page.runs {
         let baseline = run.baseline
-        let outside = baseline > paper.height || baseline < run.style.size || !in_trim(book, i, run.x, run.width())
+        let outside = baseline > paper.height || baseline < run.style.size || !in_trim(book, book.left_of(i, run), run.width())
         faults.note(outside, i, "text outside the trim")
         if run.row is .Some(row) { faults.note(run.width() > row.measure * 1000, i, "a line is wider than its measure") }
         if page.note_height > 0 && run.role is .Note {
@@ -25,7 +23,7 @@ priv fn check_ink(mut faults: Faults, book: Book, i: u64) {
     }
     for box in page.boxes {
         let edge = box.top + box.height
-        faults.note(edge > paper.height || !in_trim(book, i, box.x, box.width * 1000), i, "a box left the trim")
+        faults.note(edge > paper.height || !in_trim(book, (book.left(i) + box.x) * 1000, box.width * 1000), i, "a box left the trim")
         faults.note(box.line.is_some() && edge > floor, i, "a box ran into the notes")
     }
 }
@@ -34,7 +32,7 @@ priv fn check_links(mut faults: Faults, book: Book, i: u64) {
     for link in book.pages[i].links {
         let target = book.target(link.goal)
         let on_page = target.page < book.pages.len() && target.top >= book.paper.top && target.top < book.paper.bottom
-        faults.note(link.width == 0 || !in_trim(book, i, link.x, link.width * 1000), i, "a link has no area")
+        faults.note(link.width == 0 || !in_trim(book, (book.left(i) + link.x) * 1000, link.width * 1000), i, "a link has no area")
         faults.note(!on_page || book.pages[target.page].role is .Blank, i, "a link leads nowhere")
         let back = match link.goal {
             .Note { note } => book.target(.Call { note })

@@ -40,18 +40,18 @@ priv fn draw_grid(mut canvas: galley.pdf.Canvas, book: Book, i: u64) {
     if page.note_height > 0 {
         let y = paper.bottom - page.note_height
         canvas.push("[2 2] 0 d ")
-        canvas.line(left, y, "${left + paper.measure}", y)
+        canvas.across(y, left * 1000, (left + paper.measure) * 1000)
     }
     canvas.push("0.3 w [1 2] 0 d\n")
     for run in page.runs {
-        let x = left + run.x
-        canvas.line(x, run.baseline, galley.pdf.points(x * 1000 + run.width()), run.baseline)
+        let x = book.left_of(i, run)
+        canvas.across(run.baseline, x, x + run.width())
     }
     canvas.push("Q\nEMC\n")
 }
 
 priv fn draw_label(mut canvas: galley.pdf.Canvas, x: u64, baseline: u64, text: str) {
-    canvas.begin_text("Proof", 7, x, baseline)
+    canvas.begin_text("Proof", 7, x * 1000, baseline)
     canvas.show(galley.text.Faces.Standard.encode(text))
 }
 

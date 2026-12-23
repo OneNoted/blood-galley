@@ -15,20 +15,21 @@ priv fn draw_page(book: Book, i: u64, heading: Option<str>, flat: bool) -> galle
         canvas.fill(box.ink)
         canvas.rect(left + box.x, box.top, box.width, box.height)
     }
-    for run in page.runs { draw_run(mut canvas, book.faces, run, left) }
+    for run in page.runs { draw_run(mut canvas, book, i, run) }
     if flat { for field in page.fields { draw_answer(mut canvas, field, left, book.paper.height) } }
     if !(page.role is .Cover) { draw_foot(mut canvas, book, i) }
     canvas
 }
 
-priv fn draw_run(mut canvas: galley.pdf.Canvas, faces: galley.text.Faces, run: Run, left: u64) {
+priv fn draw_run(mut canvas: galley.pdf.Canvas, book: Book, i: u64, run: Run) {
+    let faces = book.faces
     if run.role is .Quote {
         canvas.fill(RUST)
-        canvas.rect(left, run.baseline - 18, 3, 23)
+        canvas.rect(book.left(i), run.baseline - 18, 3, 23)
     }
     let numbers_note = run.role is .Note && run.style.face is .Bold
     canvas.fill(if numbers_note || run.role is .Heading | .Marker { HEADING_INK } else { TEXT_INK })
-    canvas.begin_text(font_name(run.style.face), run.style.size, left + run.x, run.baseline)
+    canvas.begin_text(font_name(run.style.face), run.style.size, book.left_of(i, run), run.baseline)
     let gaps = gaps_of(faces, run)
     if gaps.is_empty() { return canvas.show(faces.encode(run.text())) }
     let last = run.words.len() - 1
@@ -61,7 +62,8 @@ priv fn draw_text(mut canvas: galley.pdf.Canvas, book: Book, i: u64, baseline: u
 
 priv fn outer_edge(book: Book, i: u64, text: str) -> u64 {
     let left = book.left(i)
-    if book.design is .Report || i % 2 == 1 { left } else { left + book.paper.measure - book.faces.points(RUNNING, text) }
+    if book.design is .Report || i % 2 == 1 { return left * 1000 }
+    (left + book.paper.measure) * 1000 - book.faces.width(RUNNING, text)
 }
 
 priv fn draw_head(mut canvas: galley.pdf.Canvas, book: Book, i: u64, heading: Option<str>) {

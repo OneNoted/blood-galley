@@ -56,7 +56,7 @@ test "paper editions drop links and layers and keep the original folios" {
 test "furniture mirrors on facing pages" {
     let book = set("@style book\n@paper a5\n# Voyage\n@chapter North\nOne\n---\nTwo\n---\nThree")?
     assert ink(book, 3, false).contains("40 563 Td (Voyage)") && ink(book, 3, false).contains("40 32 Td (4)")
-    assert ink(book, 4, false).contains("563 Td (North)") && ink(book, 4, false).contains("374 32 Td (5)")
+    assert ink(book, 4, false).contains("563 Td (North)") && ink(book, 4, false).contains("374.996 32 Td (5)")
     assert !ink(book, 2, false).contains("(North) Tj ET\n0.81") && ink(book, 1, false).is_empty()
     let report = set("# A trip\n---\n## Return")?
     assert ink(report, 1, false).contains("70 796 Td (A trip)") && ink(report, 1, false).contains("(2  /  2)")
@@ -86,7 +86,7 @@ test "field values can be edited on screen and are ink on paper" {
 test "a proof draws its layers in physical coordinates and flags warnings" {
     let book = set("@paper a5\n@style book\nA\n---\n1")?
     let page = std.text.from_utf8_lossy(mark_up(book, 1, galley.pdf.Canvas.new(595), Report {}).bytes())
-    assert page.contains("40 64 324 471 re S") && page.contains("40 523 m 46.000 523 l S") && !page.contains("/Targets")
+    assert page.contains("40 64 324 471 re S") && page.contains("40 523 m 46 523 l S") && !page.contains("/Targets")
     let alone = set("@paper a5\n## Alone")?
     let flagged = std.text.from_utf8_lossy(mark_up(alone, 0, galley.pdf.Canvas.new(595), alone.review()).bytes())
     assert flagged.contains("(PROOF  1/1  body)") && flagged.contains("(!2)") && flagged.contains("WARNINGS  1")
@@ -107,6 +107,14 @@ test "an embedded face is subset, mapped back to text and used for every width" 
     ] { assert file.contains(part) }
     let map = unicode_map([galley.truetype.Glyph { char: 0x1F600, id: 1, advance: 0 }; 101])
     assert map.contains("100 beginbfchar\n<0001> <D83DDE00>") && map.contains("1 beginbfchar\n<0065>")
+}
+
+test "a font needs digits that fit a page number" {
+    let m = Manuscript.parse("@style book\n+ 1\n---\n2")?
+    let fair = galley.truetype.Face.parse(galley.truetype.sample_digits(2000))?
+    assert m.typeset(m.embed(fair)?)?.pages.len() == 2
+    let wide = galley.truetype.Face.parse(galley.truetype.sample_digits(1000))?
+    assert (try m.typeset(m.embed(wide)?)) is .Err(.Font(.WideDigits))
 }
 
 test "page lists combine in order without repeats" {

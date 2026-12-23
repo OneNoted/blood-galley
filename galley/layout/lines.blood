@@ -68,15 +68,15 @@ priv fn set_lines(
         let last = placed[placed.len() - 1]
         let room = frame.measure * 1000 - std.num.min(last.x + last.width, frame.measure * 1000)
         let shift = match block.flow.align {
-            .Center => room / 2000
-            .Right => room / 1000
+            .Center => room / 2
+            .Right => room
             _ => 0
         }
         lines.push(Line {
             words: [PlacedWord {
                 text: texts[j].clone(), line: .Some(block.words[start + j].line), x: placed[j].x, width: placed[j].width,
             } for j in 0..texts.len()],
-            first: start, x: frame.x + shift, measure: frame.measure, justified, hyphen: paragraph.is_cut(rows[i]),
+            first: start, x: frame.x * 1000 + shift, measure: frame.measure, justified, hyphen: paragraph.is_cut(rows[i]),
             notes: notes_in(block.words.view_of()[start..start + texts.len()]),
         })
     }
