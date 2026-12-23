@@ -29,7 +29,7 @@ export PATH="$HOME/.blood/bin:$PATH"
 
 git clone https://github.com/OneNoted/blood-galley
 cd blood-galley
-blood pkg fetch
+blood pkg update
 mkdir -p build
 blood build -o build/galley
 export PATH="$PWD/build:$PATH"
