@@ -49,7 +49,8 @@ priv fn place_note(mut c: Composer, faces: galley.text.Faces, note: u64, page: u
     c.book.pages[page].links.push(Link { goal: .Call { note }, x: 0, top, width, height: NOTE.size + 3 })
     c.book.pages[page].runs.push(plain_run(faces, .Note, NOTE_MARKER, 0, baseline, plan.marker, .Some(plan.line)))
     for i in 0..plan.rows.len() {
-        c.book.pages[page].runs.push(plain_run(faces, .Note, NOTE, 32, baseline + i * NOTE.leading, plan.rows[i], .Some(plan.line)))
+        let y = baseline + i * NOTE.leading
+        c.book.pages[page].runs.push(plain_run(faces, .Note, NOTE, 32, y, plan.rows[i], .Some(plan.line)))
     }
     c.entries.push(Location { page, top })
 }

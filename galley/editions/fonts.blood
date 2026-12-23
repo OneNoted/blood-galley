@@ -26,16 +26,20 @@ priv fn add_embedded(mut w: galley.pdf.Writer, subset: galley.truetype.Subset) -
     let metrics = subset.metrics
     let bounds = std.text.join(["$edge" for edge in metrics.bounds], " ")
     let file = w.stream("/Length1 ${subset.file.len()}", subset.file)
-    let descriptor = w.add("<< /Type /FontDescriptor /FontName /$name /FontBBox [$bounds] /Ascent ${metrics.ascent} /Descent ${metrics.descent} /CapHeight ${metrics.cap_height} /Flags 4 /ItalicAngle 0 /StemV 80 /FontFile2 $file >>")
+    let heights = "/Ascent ${metrics.ascent} /Descent ${metrics.descent} /CapHeight ${metrics.cap_height}"
+    let shape = "/FontBBox [$bounds] $heights /Flags 4 /ItalicAngle 0 /StemV 80"
+    let descriptor = w.add("<< /Type /FontDescriptor /FontName /$name $shape /FontFile2 $file >>")
     let glyphs = std.bytes.Bytes.new()
     glyphs.push_u16_be(0)
     for glyph in subset.glyphs { glyphs.push_u16_be(glyph.id.to_u16()) }
     let map = w.stream("", glyphs)
     let widths = std.text.join(["${glyph.advance}" for glyph in subset.glyphs], " ")
     let system = "<< /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
-    let descendant = w.add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$name /CIDSystemInfo $system /FontDescriptor $descriptor /CIDToGIDMap $map /W [1 [$widths]] >>")
+    let glyph_data = "/FontDescriptor $descriptor /CIDToGIDMap $map /W [1 [$widths]]"
+    let descendant = w.add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$name /CIDSystemInfo $system $glyph_data >>")
     let unicode = w.stream("", unicode_map(subset.glyphs))
-    w.add("<< /Type /Font /Subtype /Type0 /BaseFont /$name /Encoding /Identity-H /DescendantFonts [$descendant] /ToUnicode $unicode >>")
+    let encoding = "/Encoding /Identity-H /DescendantFonts [$descendant] /ToUnicode $unicode"
+    w.add("<< /Type /Font /Subtype /Type0 /BaseFont /$name $encoding >>")
 }
 
 priv const BLOCK: u64 = 100

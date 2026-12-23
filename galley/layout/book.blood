@@ -57,9 +57,23 @@ pub struct RowPlace {
 }
 
 @derive(Copy)
-pub struct Box { pub ink: galley.pdf.Ink, pub x: u64, pub top: u64, pub width: u64, pub height: u64, pub line: Option<u64> = .None }
+pub struct Box {
+    pub ink: galley.pdf.Ink
+    pub x: u64
+    pub top: u64
+    pub width: u64
+    pub height: u64
+    pub line: Option<u64> = .None
+}
 
-pub struct Link { pub goal: Goal, pub x: u64, pub top: u64, pub width: u64, pub height: u64, pub line: Option<u64> = .None }
+pub struct Link {
+    pub goal: Goal
+    pub x: u64
+    pub top: u64
+    pub width: u64
+    pub height: u64
+    pub line: Option<u64> = .None
+}
 
 @derive(Copy, Eq)
 pub enum Goal {
@@ -98,13 +112,15 @@ pub struct Subject { pub name: str, pub line: u64, pub places: Vec<Occurrence> =
 @derive(Copy, std.Json)
 pub struct Occurrence { pub page: u64, pub top: u64, pub line: u64, pub count: u64 = 1 }
 
+priv const BINDING: u64 = 8
 priv const TEAL: galley.pdf.Ink = galley.pdf.Ink { red: 9, green: 37, blue: 40 }
 priv const RUST: galley.pdf.Ink = galley.pdf.Ink { red: 81, green: 29, blue: 14 }
 priv const PALE: galley.pdf.Ink = galley.pdf.Ink { red: 91, green: 94, blue: 94 }
 
 pub fn Book.left(book: Book, page: u64) -> u64 {
     let margin = book.paper.margin
-    if book.design is .Report || book.pages[page].role is .Cover { margin } else if page % 2 == 0 { margin + 8 } else { margin - 8 }
+    if book.design is .Report || book.pages[page].role is .Cover { return margin }
+    if page % 2 == 0 { margin + BINDING } else { margin - BINDING }
 }
 
 pub fn Run.text(run: Run) -> str { std.text.join([word.text.clone() for word in run.words], " ") }

@@ -23,10 +23,14 @@ priv fn read_file(path: str) -> Vec<u8> needs { std.sys.Fs } fails { Failure } {
 
 priv fn open_face(path: str) -> galley.truetype.Face needs { std.sys.Fs } fails { Failure } {
     let data = read_file(path)?
-    try { galley.truetype.Face.parse(move data)? } catch { problem => fail .Manuscript { path: path.clone(), error: .Font(problem) } }
+    try { galley.truetype.Face.parse(move data)? } catch {
+        problem => fail .Manuscript { path: path.clone(), error: .Font(problem) }
+    }
 }
 
-priv fn open_manuscript(path: str, font: Option<str>) -> (galley.Manuscript, galley.text.Faces) needs { std.sys.Fs } fails { Failure } {
+priv fn open_manuscript(
+    path: str, font: Option<str>,
+) -> (galley.Manuscript, galley.text.Faces) needs { std.sys.Fs } fails { Failure } {
     let bytes = read_file(path)?
     let manuscript = try { galley.Manuscript.from_utf8(bytes)? } catch { error => fail .Manuscript { path: path.clone(), error } }
     let .Some(file) = font else { return (manuscript, .Standard) }
@@ -45,12 +49,16 @@ priv fn beside(manuscript: str, suffix: str) -> str {
 }
 
 priv fn write_output(path: str, bytes: [u8]) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
-    if path == "-" {
-        return try { std.sys.Stdio.write_out(bytes)? } catch { std.sys.IoError { kind, .. } => fail .File { path: "standard output", kind } }
-    }
-    let replaces = try { can_replace(path, bytes)? } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
+    let replaces = try {
+        if path == "-" {
+            let _ = std.sys.Stdio.write_out_or_broken_pipe(bytes)?
+            return
+        }
+        let free = can_replace(path, bytes)?
+        if free { std.sys.Fs.write_atomic(path, bytes)? }
+        free
+    } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
     if !replaces { fail .Occupied { path: path.clone() } }
-    try { std.sys.Fs.write_atomic(path, bytes)? } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
 }
 
 priv fn can_replace(path: str, bytes: [u8]) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {

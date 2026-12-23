@@ -73,7 +73,8 @@ priv fn paper_edition(book: Book, sides: [galley.pdf.Canvas], media: Media) -> V
     let trim = if m == 0 { "" } else { " /TrimBox [$m $m ${media.width - m} ${media.height - m}]" }
     for side in sides {
         let content = w.stream("", side.bytes())
-        pages.push(w.add("<< /Type /Page /Parent $tree /MediaBox [0 0 ${media.width} ${media.height}]$trim /Contents $content /Resources << /Font << $fonts$entry >> >> >>"))
+        let area = "/MediaBox [0 0 ${media.width} ${media.height}]$trim"
+        pages.push(w.add("<< /Type /Page /Parent $tree $area /Contents $content /Resources << /Font << $fonts$entry >> >> >>"))
     }
     w.define(tree, page_tree(pages))
     let root = w.add("<< /Type /Catalog /Pages $tree${language_entry(book)} >>")

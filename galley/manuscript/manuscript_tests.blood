@@ -67,10 +67,14 @@ test "settings come first, once, with a value they know" {
 }
 
 test "labels are unique names in front of a chapter or section" {
-    for label in ["@label", "@label 44", "@label a b", "@label a.b", "@label -x"] { assert refusal("$label\n## Title").starts_with("line 1") }
+    for label in [
+        "@label", "@label 44", "@label a b", "@label a.b", "@label -x",
+    ] { assert refusal("$label\n## Title").starts_with("line 1") }
     assert refusal("@label twice\n## One\n@label twice\n## Two") == "line 3: duplicate label twice"
     assert refusal("@label x\nBody") == "line 1: expected a chapter or section after @label x"
-    for tail in ["@label y\n## Heading", "# Title", "| A | B |\n| 1 | 2 |", "@bar 1 x"] { assert refusal("@label x\n$tail").contains("after @label x") }
+    for tail in [
+        "@label y\n## Heading", "# Title", "| A | B |\n| 1 | 2 |", "@bar 1 x",
+    ] { assert refusal("@label x\n$tail").contains("after @label x") }
     assert refusal("Text\n@label lost").starts_with("line 2")
 }
 
@@ -104,7 +108,9 @@ test "controls apply once to a block that can take them" {
         "@paper a5\n@inset 200 200\nText", "@paper a5\n@indent 40\n@inset 140 140\nText", "@paper a5\n@inset 140 140\n@hang 40\nText",
     ]
     for source in bad { assert refusal(source).starts_with("line ") }
-    for source in ["@keep\n> Quote", "@keep\n- Item", "@align center\n## Section", "@balance\n@lines 1\n# Title"] { assert refusal(source) == "accepted" }
+    for source in [
+        "@keep\n> Quote", "@keep\n- Item", "@align center\n## Section", "@balance\n@lines 1\n# Title",
+    ] { assert refusal(source) == "accepted" }
 }
 
 test "fields have unique names and take their values from the header" {

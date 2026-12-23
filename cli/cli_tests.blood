@@ -13,14 +13,23 @@ priv fn command(line: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
 test "every command answers for a good manuscript" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.write_text("walk.gal", "@term quay\n# Walk\n@label a\n## The quay\nSee [[a]].\n@field who Name")?
-        for line in ["build walk.gal", "build walk.gal --proof", "build walk.gal cut.pdf --pages last", "impose walk.gal --signature 4"] { assert command(line) == 0 }
+        for line in [
+            "build walk.gal", "build walk.gal --proof", "build walk.gal cut.pdf --pages last",
+            "impose walk.gal --signature 4",
+        ] { assert command(line) == 0 }
         for file in ["walk.pdf", "walk-proof.pdf", "cut.pdf", "walk-sheets.pdf"] { assert std.sys.Fs.read(file)?.view_of().starts_with("%PDF-") }
         assert std.sys.Stdio.Capture.stdout_text()? == ""
-        for line in ["check walk.gal --strict", "check walk.gal --json", "show plan walk.gal", "show map walk.gal", "show fields walk.gal", "show subjects walk.gal", "show references walk.gal", "locate walk.gal 1 72.5 100", "fit walk.gal 5", "impose walk.gal --plan"] {
+        for line in [
+            "check walk.gal --strict", "check walk.gal --json", "show plan walk.gal", "show map walk.gal",
+            "show fields walk.gal", "show subjects walk.gal", "show references walk.gal", "locate walk.gal 1 72.5 100",
+            "fit walk.gal 5", "impose walk.gal --plan",
+        ] {
             assert command(line) == 0
         }
         let out = std.sys.Stdio.Capture.stdout_text()?
-        assert out.starts_with("walk.gal: 1 page, 1 link, 1 field, no warnings\n{\"pages\":1") && out.contains("labels=1 citations=1") && out.contains("\"kind\":\"run\"")
+        assert out.starts_with("walk.gal: 1 page, 1 link, 1 field, no warnings\n{\"pages\":1")
+        assert out.contains("labels=1 citations=1")
+        assert out.contains("\"kind\":\"run\"")
     }
 }
 
@@ -29,13 +38,18 @@ test "a problem prints its place and leaves no file" {
         std.sys.write_text("bad.gal", "Text\n[[lost]]")?
         std.sys.write_text("lone.gal", "Text\n---\n## Alone")?
         assert command("build bad.gal") == 1 && !std.sys.Fs.exists("bad.pdf")?
-        assert command("build missing.gal") == 1 && command("build lone.gal --pages 9") == 1 && command("impose lone.gal --signature 6") == 1
+        assert command("build missing.gal") == 1
+        assert command("build lone.gal --pages 9") == 1
+        assert command("impose lone.gal --signature 6") == 1
         let errors = std.sys.Stdio.Capture.stderr_text()?
         assert errors.contains("bad.gal:2: unknown page label lost\n") && errors.contains("missing.gal: ")
-        assert errors.contains("--pages: '9' selects nothing between 1 and 2") && errors.contains("--signature: a signature has 4 to 64 pages")
+        assert errors.contains("--pages: '9' selects nothing between 1 and 2")
+        assert errors.contains("--signature: a signature has 4 to 64 pages")
         assert command("check bad.gal --json") == 1 && command("check lone.gal") == 0 && command("check lone.gal --strict") == 1
         assert std.sys.Stdio.Capture.stdout_text()?.contains("lone.gal:3: the page ends with a heading (page 2)")
-        for line in ["", "build", "build a b c", "polish a", "show colours a", "build a --pages 1 --proof", "locate a 1 x 2"] { assert command(line) == 2 }
+        for line in [
+            "", "build", "build a b c", "polish a", "show colours a", "build a --pages 1 --proof", "locate a 1 x 2",
+        ] { assert command(line) == 2 }
     }
 }
 
@@ -62,13 +76,16 @@ test "fonts are inspected, subset and embedded" {
         std.sys.write_text("a.gal", "Ω")?
         assert command("build a.gal") == 1 && command("build a.gal --font face.ttf") == 1
         let errors = std.sys.Stdio.Capture.stderr_text()?
-        assert errors.contains("locked.ttf: the font forbids embedding") && errors.contains("a.gal:1: the built-in fonts have no 'Ω' (U+03A9)") && errors.contains("the font has no '0'")
+        assert errors.contains("locked.ttf: the font forbids embedding")
+        assert errors.contains("a.gal:1: the built-in fonts have no 'Ω' (U+03A9)")
+        assert errors.contains("the font has no '0'")
     }
 }
 
 test "text that is not UTF-8 is named with its line" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.Fs.write("latin.gal", b"Un\ncaf\xE9 au lait")?
-        assert command("check latin.gal") == 1 && std.sys.Stdio.Capture.stderr_text()? == "latin.gal:2: the text is not valid UTF-8\n"
+        assert command("check latin.gal") == 1
+        assert std.sys.Stdio.Capture.stderr_text()? == "latin.gal:2: the text is not valid UTF-8\n"
     }
 }

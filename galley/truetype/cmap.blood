@@ -68,8 +68,9 @@ priv fn in_segments(data: [u8], map: Table, char: u64) -> u64 {
 }
 
 pub fn Face.glyph(face: Face, char: u32) -> Option<u64> {
+    let code = char.to_u64()
     let grouped = u16_at(face.data, face.cmap.at) == 12
-    let id = if grouped { in_groups(face.data, face.cmap, char.to_u64()) } else { in_segments(face.data, face.cmap, char.to_u64()) }
+    let id = if grouped { in_groups(face.data, face.cmap, code) } else { in_segments(face.data, face.cmap, code) }
     if id == 0 || id >= face.glyphs { .None } else { .Some(id) }
 }
 

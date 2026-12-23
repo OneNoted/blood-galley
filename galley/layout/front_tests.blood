@@ -43,7 +43,9 @@ test "running heads name the book on the left and the chapter on the right" {
     assert running_heads(book) == ["", "", "", "Voyage", "North"]
     let long = "Harbours${std.text.repeat(" west", 15)}"
     let short = shorten(book, long)
-    assert short.len() < long.len() && book.faces.width(RUNNING, short) <= 324000 && book.faces.width(RUNNING, "$short west") > 324000
+    assert short.len() < long.len()
+    assert book.faces.width(RUNNING, short) <= 324000
+    assert book.faces.width(RUNNING, "$short west") > 324000
 }
 
 test "mirrored margins shift every page but the cover" {

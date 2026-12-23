@@ -19,13 +19,16 @@ test "warnings name the page and line of each weak spot" {
 }
 
 test "a heading above endnotes, a chart or writing lines is not stranded" {
-    for source in ["The ferry[^a].\n@note a A dock.", "## Notes\n@rule 4", "## Count\n@bar 4 East"] { assert codes(source)?.is_empty() }
+    for source in [
+        "The ferry[^a].\n@note a A dock.", "## Notes\n@rule 4", "## Count\n@bar 4 East",
+    ] { assert codes(source)?.is_empty() }
 }
 
 test "a refusal keeps its line as data" {
     let error = (try set("# Start\nText [[lost]]")).err() ?? return
     let json = std.json.encode(Report.refusal(error))
-    assert json.contains("\"errors\":1") && json.contains("{\"severity\":\"error\",\"code\":\"manuscript\",\"page\":null,\"line\":2,\"message\":\"unknown page label lost\"}")
+    assert json.contains("\"errors\":1")
+    assert json.contains("{\"severity\":\"error\",\"code\":\"manuscript\",\"page\":null,\"line\":2,\"message\":\"unknown page label lost\"}")
 }
 
 test "the page plan lists leaves, headings and labels" {
@@ -66,7 +69,9 @@ test "a point finds the word, the gap between words and the margin" {
     assert book.locate(2, 46000, 68000)?.hit is .Run { word: .None, .. }
     assert book.locate(2, 49000, 68000)?.hit is .Run { word: .Some(word), .. } && word == "2"
     assert std.json.encode(book.locate(2, 40000, 68000)?) == "{\"page\":2,\"x\":40000,\"y\":68000,\"hit\":{\"kind\":\"run\",\"role\":\"text\",\"line\":5,\"word\":\"1\"}}"
-    for spot in [(0u64, 1u64, 1u64), (3, 1, 1), (1, 420000, 1), (1, 1, 595000)] { assert (try book.locate(spot.0, spot.1, spot.2)) is .Err(.Place(_)) }
+    for spot in [
+        (0u64, 1u64, 1u64), (3, 1, 1), (1, 420000, 1), (1, 1, 595000),
+    ] { assert (try book.locate(spot.0, spot.1, spot.2)) is .Err(.Place(_)) }
 }
 
 test "links and fields win over the text beneath them" {
@@ -84,7 +89,8 @@ test "fitting tries nearby counts on the whole document" {
     let fitting = m.fit(.Standard, 3)?
     assert fitting.line == 2 && fitting.requested is .Some(8) && fitting.automatic.lines == 1
     assert [choice.lines for choice in fitting.choices] == [1, 2, 3, 8]
-    assert fitting.choices[3].review.issues[0].message == "the text does not fit exactly 8 lines" && fitting.choices[2].review.errors == 0
+    assert fitting.choices[3].review.issues[0].message == "the text does not fit exactly 8 lines"
+    assert fitting.choices[2].review.errors == 0
     let turn = Manuscript.parse("@paper a5\n${digits(26)}\n\n@keep\nFirst second third")?.fit(.Standard, 5)?
     assert turn.choices[0].review.pages == 1 && turn.choices[1].review.pages == 2 && turn.choices[1].rows[0].page == 2
 }
@@ -92,7 +98,10 @@ test "fitting tries nearby counts on the whole document" {
 test "fitting reports the headings it moves" {
     let m = Manuscript.parse("@paper a5\n@contents\n${digits(21)}\n\nFirst second\n@label end\n## End\nBody")?
     let choices = m.fit(.Standard, 5)?.choices
-    assert choices[0].moved.is_empty() && choices[1].moved[0].title == "End" && choices[1].moved[0].from == 2 && choices[1].moved[0].to == 3
+    assert choices[0].moved.is_empty()
+    assert choices[1].moved[0].title == "End"
+    assert choices[1].moved[0].from == 2
+    assert choices[1].moved[0].to == 3
     let fields = Manuscript.parse("@field name Label\n\n## Heading")?
     for line in [1u64, 2, 4] { assert (try fields.fit(.Standard, line)) is .Err(_) }
 }

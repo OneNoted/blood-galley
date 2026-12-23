@@ -40,7 +40,9 @@ priv fn headings_of(m: Manuscript) -> Vec<Heading> {
         Heading { title: block.text(), chapter: block.kind is .Chapter(_) }
         for block in m.blocks if block.kind is .Chapter(_) | .Section(_)
     ]
-    if m.has_endnotes() && m.settings.notes is .End { title, .. } { headings.push(Heading { title: title.clone(), chapter: true }) }
+    if m.has_endnotes() && m.settings.notes is .End { title, .. } {
+        headings.push(Heading { title: title.clone(), chapter: true })
+    }
     if m.settings.index is .Some(index) { headings.push(Heading { title: index.title.clone(), chapter: true }) }
     headings
 }
@@ -267,11 +269,13 @@ priv fn place_line(
         let start = line.x * 1000 + placed.x + faces.width(style, word.text[..at])
         let end = line.x * 1000 + placed.x + placed.width - faces.width(style, word.text[at..])
         c.book.pages[page].links.push(Link {
-            goal, line: .Some(word.line), x: start / 1000, width: galley.text.round_up(end) - start / 1000, top, height: style.size + 3,
+            goal, line: .Some(word.line), x: start / 1000, top,
+            width: galley.text.round_up(end) - start / 1000, height: style.size + 3,
         })
     }
     c.book.pages[page].runs.push(Run {
-        role: role_of(block.kind), style, x: line.x, baseline: top + style.size, words: line.words.clone(), line: line.words[0].line,
+        role: role_of(block.kind), style, x: line.x, baseline: top + style.size,
+        words: line.words.clone(), line: line.words[0].line,
         row: .Some(RowPlace {
             block: block.line, index, count, measure: line.measure, justified: line.justified, hyphen: line.hyphen,
         }),

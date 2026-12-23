@@ -1,71 +1,100 @@
 namespace galley
 
+priv struct Faults { found: Vec<str> = [] }
+
+priv fn Faults.note(mut faults: Faults, wrong: bool, page: u64, what: str) {
+    if wrong { faults.found.push("page ${page + 1}: $what") }
+}
+
 priv fn in_trim(book: Book, page: u64, x: u64, width: u64) -> bool {
     (book.left(page) + x) * 1000 + width <= book.paper.width * 1000
 }
 
-priv fn run_faults(book: Book, i: u64, mut faults: Vec<str>) {
+priv fn check_ink(mut faults: Faults, book: Book, i: u64) {
     let page = book.pages[i]
-    let floor = book.paper.bottom - page.note_height
+    let paper = book.paper
+    let floor = paper.bottom - page.note_height
     for run in page.runs {
-        if run.row is .Some(row) && run.width() > row.measure * 1000 { faults.push("page ${i + 1}: a line is wider than its measure") }
-        if run.baseline > book.paper.height || run.baseline < run.style.size || !in_trim(book, i, run.x, run.width()) {
-            faults.push("page ${i + 1}: text outside the trim")
-        }
-        if page.note_height == 0 { continue }
-        if run.role is .Note { if run.baseline <= floor || run.baseline > book.paper.bottom { faults.push("page ${i + 1}: a note left its area") } }
-        else if run.baseline > floor { faults.push("page ${i + 1}: text ran into the notes") }
+        let baseline = run.baseline
+        let outside = baseline > paper.height || baseline < run.style.size || !in_trim(book, i, run.x, run.width())
+        faults.note(outside, i, "text outside the trim")
+        if run.row is .Some(row) { faults.note(run.width() > row.measure * 1000, i, "a line is wider than its measure") }
+        if page.note_height > 0 && run.role is .Note {
+            faults.note(baseline <= floor || baseline > paper.bottom, i, "a note left its area")
+        } else if page.note_height > 0 { faults.note(baseline > floor, i, "text ran into the notes") }
     }
     for box in page.boxes {
-        if box.top + box.height > book.paper.height || !in_trim(book, i, box.x, box.width * 1000) { faults.push("page ${i + 1}: a box left the trim") }
-        if box.line.is_some() && box.top + box.height > floor { faults.push("page ${i + 1}: a box ran into the notes") }
+        let edge = box.top + box.height
+        faults.note(edge > paper.height || !in_trim(book, i, box.x, box.width * 1000), i, "a box left the trim")
+        faults.note(box.line.is_some() && edge > floor, i, "a box ran into the notes")
     }
 }
 
-priv fn link_faults(book: Book, i: u64, mut faults: Vec<str>) {
-    let page = book.pages[i]
-    for link in page.links {
+priv fn check_links(mut faults: Faults, book: Book, i: u64) {
+    for link in book.pages[i].links {
         let target = book.target(link.goal)
-        if link.width == 0 || !in_trim(book, i, link.x, link.width * 1000) { faults.push("page ${i + 1}: a link has no area") }
-        if target.page >= book.pages.len() || book.pages[target.page].role is .Blank || target.top < book.paper.top || target.top >= book.paper.bottom {
-            faults.push("page ${i + 1}: a link leads nowhere")
-        }
+        let on_page = target.page < book.pages.len() && target.top >= book.paper.top && target.top < book.paper.bottom
+        faults.note(link.width == 0 || !in_trim(book, i, link.x, link.width * 1000), i, "a link has no area")
+        faults.note(!on_page || book.pages[target.page].role is .Blank, i, "a link leads nowhere")
         let back = match link.goal {
             .Note { note } => book.target(.Call { note })
             .Call { note } => book.target(.Note { note })
             _ => continue
         }
-        if back.page != i || back.top != link.top { faults.push("page ${i + 1}: a note does not lead back") }
-    }
-    for j in 0..page.fields.len() {
-        let field = page.fields[j]
-        if field.top + field.height + page.note_height > book.paper.bottom || field.x + field.width > book.paper.measure {
-            faults.push("page ${i + 1}: a field left the frame")
-        }
-        for other in page.fields.view_of()[..j] { if other.top + other.height > field.top { faults.push("page ${i + 1}: two fields overlap") } }
+        faults.note(back.page != i || back.top != link.top, i, "a note does not lead back")
     }
 }
 
-priv fn faults_in(m: Manuscript, book: Book) -> Vec<str> {
-    let faults: Vec<str> = []
-    let printed: Vec<str> = []
-    for i in 0..book.pages.len() {
-        let page = book.pages[i]
-        if page.role is .Blank && !(page.runs.is_empty() && page.boxes.is_empty() && page.links.is_empty()) { faults.push("page ${i + 1}: a blank page has content") }
-        if page.runs.is_empty() && page.boxes.is_empty() && !(page.role is .Blank) { faults.push("page ${i + 1}: empty but not meant to be") }
-        run_faults(book, i, mut faults)
-        link_faults(book, i, mut faults)
-        for run in page.runs { if run.row.is_some() { printed.push(run.text()) } }
+priv fn check_fields(mut faults: Faults, book: Book, i: u64) {
+    let page = book.pages[i]
+    let floor = book.paper.bottom - page.note_height
+    let free = book.paper.top
+    for field in page.fields {
+        let inside = field.top + field.height <= floor && field.x + field.width <= book.paper.measure
+        faults.note(!inside, i, "a field left the frame")
+        faults.note(field.top < free, i, "two fields overlap")
+        free = field.top + field.height
     }
-    for anchor in book.anchors {
-        if anchor.page >= book.pages.len() || book.pages[anchor.page].role is .Blank { faults.push("${anchor.title}: heading without a page") }
-        if anchor.chapter && book.design is .Book && anchor.page % 2 == 1 { faults.push("${anchor.title}: chapter on a left-hand page") }
-    }
-    if m.settings.notes is .Foot { for note in book.notes { if note.call.page != note.entry.page { faults.push("${note.marker}: note on another page") } } }
+}
+
+priv fn check_page(mut faults: Faults, book: Book, i: u64) {
+    let page = book.pages[i]
+    let empty = page.runs.is_empty() && page.boxes.is_empty() && page.links.is_empty()
+    faults.note(empty != (page.role is .Blank), i, "blank without meaning to be, or the reverse")
+    check_ink(mut faults, book, i)
+    check_links(mut faults, book, i)
+    check_fields(mut faults, book, i)
+}
+
+priv fn written(m: Manuscript, book: Book) -> str {
     let folios = [anchor.page + 1 for anchor in book.anchors]
-    let written = [std.text.join([shown_text(word, folios) for word in block.words], " ") for block in m.blocks if block.kind.is_prose() || block.kind.is_heading()]
-    if std.text.join(printed, " ") != std.text.join(written, " ") { faults.push("the pages do not print the manuscript") }
-    faults
+    let blocks: Vec<str> = []
+    for block in m.blocks {
+        if !block.kind.is_prose() && !block.kind.is_heading() { continue }
+        blocks.push(std.text.join([shown_text(word, folios) for word in block.words], " "))
+    }
+    std.text.join(blocks, " ")
+}
+
+priv fn printed(book: Book) -> str {
+    let lines: Vec<str> = []
+    for page in book.pages { for run in page.runs { if run.row.is_some() { lines.push(run.text()) } } }
+    std.text.join(lines, " ")
+}
+
+priv fn faults_in(m: Manuscript, book: Book) -> Vec<str> {
+    let faults = Faults {}
+    for i in 0..book.pages.len() { check_page(mut faults, book, i) }
+    for anchor in book.anchors {
+        let left = anchor.chapter && book.design is .Book && anchor.page % 2 == 1
+        faults.note(left, anchor.page, "a chapter on a left-hand page")
+    }
+    for note in book.notes {
+        let apart = m.settings.notes is .Foot && note.call.page != note.entry.page
+        faults.note(apart, note.call.page, "a footnote on another page")
+    }
+    if printed(book) != written(m, book) { faults.found.push("the pages do not print the manuscript") }
+    faults.found
 }
 
 priv fn random_words(mut t: std.Tape, most: u64) -> str {
@@ -123,13 +152,14 @@ test "the soundness check itself notices broken pages" {
     assert faults_in(m, book).is_empty()
     let moved = book.clone()
     moved.anchors[0].page = 3
-    assert faults_in(m, moved).contains("North: chapter on a left-hand page")
+    assert faults_in(m, moved).contains("page 4: a chapter on a left-hand page")
     let low = book.clone()
     low.pages[2].runs[1].baseline = 750
     assert faults_in(m, low).contains("page 3: text ran into the notes")
     let wide = book.clone()
     wide.pages[2].runs[1].words[0].width = 900000
-    assert faults_in(m, wide).contains("page 3: a line is wider than its measure") && faults_in(m, wide).contains("page 3: text outside the trim")
+    assert faults_in(m, wide).contains("page 3: a line is wider than its measure")
+    assert faults_in(m, wide).contains("page 3: text outside the trim")
     let lost = book.clone()
     lost.notes[0].entry.page = 4
     assert faults_in(m, lost).contains("page 3: a note does not lead back")

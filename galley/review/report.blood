@@ -90,7 +90,8 @@ priv fn review_page(mut report: Report, book: Book, i: u64) {
         warn(mut report, .Stranded, number, last.line, "the page ends with a heading")
     }
     let first = page.runs[body[0]]
-    if body.len() <= 2 && first.row is .Some(row) && row.index > 0 && first.role is .Text | .Quote | .Item && page.note_height == 0 {
+    let continues = first.row is .Some(row) && row.index > 0 && first.role is .Text | .Quote | .Item
+    if continues && body.len() <= 2 && page.note_height == 0 {
         warn(mut report, .ShortPage, number, first.line, "only the end of a paragraph is on this page")
     }
 }

@@ -10,7 +10,10 @@ test "tables size columns by their words and repeat the heading on every page" {
         assert runs[0].text() == "Site" && runs[2].text() == "Bank" && runs[3].x > 420
         assert runs[runs.len() - 1].baseline <= book.paper.bottom
     }
-    let cells: Vec<TableRow> = [TableRow { line: 1, cells: ["Day", "Description"] }, TableRow { line: 2, cells: ["12", "Walk the north bank at noon"] }]
+    let cells: Vec<TableRow> = [
+        TableRow { line: 1, cells: ["Day", "Description"] },
+        TableRow { line: 2, cells: ["12", "Walk the north bank at noon"] },
+    ]
     let widths = column_widths(.Standard, cells, 250)?
     assert widths[0] + widths[1] == 250 && widths[1] > widths[0]
 }

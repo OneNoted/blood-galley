@@ -23,7 +23,8 @@ priv fn place_cover(mut book: Book, faces: galley.text.Faces, line: u64) fails {
 }
 
 priv fn center(
-    mut page: Page, faces: galley.text.Faces, paper: Paper, role: Role, style: galley.text.Style, text: str, mut y: u64, line: u64,
+    mut page: Page, faces: galley.text.Faces, paper: Paper, role: Role, style: galley.text.Style, text: str,
+    mut y: u64, line: u64,
 ) fails { Error } {
     for row in wrap_at(faces, style, text, paper.measure, line)? {
         if y + style.leading > paper.bottom { fail .Line { line, message: "the cover text is taller than the page" } }

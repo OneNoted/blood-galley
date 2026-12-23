@@ -119,7 +119,8 @@ priv fn draw_entry(
 ) {
     let baseline = top + INDEX_NAME.size
     for i in 0..entry.names.len() {
-        page.runs.push(plain_run(faces, .Index, INDEX_NAME, x, baseline + i * INDEX_NAME.leading, entry.names[i], .Some(subject.line)))
+        let y = baseline + i * INDEX_NAME.leading
+        page.runs.push(plain_run(faces, .Index, INDEX_NAME, x, y, entry.names[i], .Some(subject.line)))
     }
     baseline += (entry.names.len() - 1) * INDEX_NAME.leading
     for group in entry.groups {

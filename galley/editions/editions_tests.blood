@@ -28,11 +28,16 @@ test "an independent reader finds every page and its text in every edition" {
 
 test "the reading edition carries outlines, named pages, links and metadata" {
     let source = source_of(set("@author Å\n@subject Paths (I)\n@language sv-SE\n# First\n@label zeta\n## Last (I)\n---\n@label Zed\n## Upper\nSee [[zeta]].")?.to_pdf())
-    for part in ["/Author <FEFF00C5>", "/Title (First)", "/Subject (Paths \\(I\\))", "/Lang (sv-SE)", "/Title (Last \\(I\\))", "/Type /Outlines /Count 2", "/Dests << /Names [(Zed) [", "/Contents (Last \\(I\\), 1)", "/BS << /S /U /W 0.6 >>"] {
+    for part in [
+        "/Author <FEFF00C5>", "/Title (First)", "/Subject (Paths \\(I\\))", "/Lang (sv-SE)", "/Title (Last \\(I\\))",
+        "/Type /Outlines /Count 2", "/Dests << /Names [(Zed) [", "/Contents (Last \\(I\\), 1)", "/BS << /S /U /W 0.6 >>",
+    ] {
         assert source.contains(part)
     }
     let plain = source_of(set("Text")?.to_pdf())
-    for part in ["/Outlines", "/Annots", "/AcroForm", "/Names", "/OCProperties", "/TrimBox", "/Author"] { assert !plain.contains(part) }
+    for part in [
+        "/Outlines", "/Annots", "/AcroForm", "/Names", "/OCProperties", "/TrimBox", "/Author",
+    ] { assert !plain.contains(part) }
 }
 
 test "the outline nests sections under the chapter before them" {
@@ -67,7 +72,10 @@ test "justified lines spread whole units and the last line stays whole" {
 test "field values can be edited on screen and are ink on paper" {
     let book = set("@value wet yes\n@value place Bay (north)\n@field place Station\n@check wet Rain")?
     let screen = source_of(book.to_pdf())
-    for part in ["/T (place) /TU (Station) /FT /Tx", "/V (Bay \\(north\\)) /DV (Bay \\(north\\))", "/T (wet) /TU (Rain) /FT /Btn /V /Yes /DV /Yes /AS /Yes"] {
+    for part in [
+        "/T (place) /TU (Station) /FT /Tx", "/V (Bay \\(north\\)) /DV (Bay \\(north\\))",
+        "/T (wet) /TU (Rain) /FT /Btn /V /Yes /DV /Yes /AS /Yes",
+    ] {
         assert screen.contains(part)
     }
     assert !ink(book, 0, false).contains("Bay")
@@ -94,7 +102,9 @@ test "an embedded face is subset, mapped back to text and used for every width" 
     let book = set("Text")?
     book.faces = faces
     let file = source_of(book.to_pdf())
-    for part in ["/BaseFont /GALLEY+Embedded /Encoding /Identity-H", "/W [1 [750 750 750]]", "/Ascent 750 /Descent -256"] { assert file.contains(part) }
+    for part in [
+        "/BaseFont /GALLEY+Embedded /Encoding /Identity-H", "/W [1 [750 750 750]]", "/Ascent 750 /Descent -256",
+    ] { assert file.contains(part) }
     let map = unicode_map([galley.truetype.Glyph { char: 0x1F600, id: 1, advance: 0 }; 101])
     assert map.contains("100 beginbfchar\n<0001> <D83DDE00>") && map.contains("1 beginbfchar\n<0065>")
 }
@@ -102,15 +112,19 @@ test "an embedded face is subset, mapped back to text and used for every width" 
 test "page lists combine in order without repeats" {
     assert select("last,2-3,-2,7-,5", 8)? == [1, 2, 3, 5, 7, 8] && select("2-last", 6)?.len() == 5
     assert select("odd", 7)? == [1, 3, 5, 7] && select("even", 7)? == [2, 4, 6] && select("odd,even", 7)? == select("all", 7)?
-    for list in ["", "0", "7", "3-1", "3-8", "-", "3--5", "one", "3,", ",3", "2,,5"] { assert (try select(list, 6)) is .Err(.Selection { last: 6, .. }) }
+    for list in [
+        "", "0", "7", "3-1", "3-8", "-", "3--5", "one", "3,", ",3", "2,,5",
+    ] { assert (try select(list, 6)) is .Err(.Selection { last: 6, .. }) }
     assert (try select("even", 1)) is .Err(_)
 }
 
 test "sheets nest inside their signature" {
     let sheets = gather_pages(8, 16)?
     assert sheets.len() == 2
-    assert sheets[0].front == Spread { left: .Some(8), right: .Some(1) } && sheets[0].back == Spread { left: .Some(2), right: .Some(7) }
-    assert sheets[1].front == Spread { left: .Some(6), right: .Some(3) } && sheets[1].back == Spread { left: .Some(4), right: .Some(5) }
+    assert sheets[0].front == Spread { left: .Some(8), right: .Some(1) }
+    assert sheets[0].back == Spread { left: .Some(2), right: .Some(7) }
+    assert sheets[1].front == Spread { left: .Some(6), right: .Some(3) }
+    assert sheets[1].back == Spread { left: .Some(4), right: .Some(5) }
     let two = gather_pages(17, 16)?
     assert [sheet.signature for sheet in two] == [1, 1, 1, 2, 2] && two[3].front == Spread { left: .None, right: .Some(13) }
     for size in [0u64, 2, 6, 68] { assert (try gather_pages(8, size)) is .Err(.SignatureSize(_)) }
@@ -143,7 +157,8 @@ test "crop marks widen the stock and creep moves inner sheets to the fold" {
     let book = set("@paper a5\n@marks crop\n@creep 125\n${std.text.repeat("Page\n---\n", 8)}")?
     let sheets = book.gather(8)?
     assert source_of(book.impose(sheets)).contains("/MediaBox [0 0 876 631] /TrimBox [18 18 858 613]")
-    assert book.folding_plan(sheets).contains("stock=876x631pt") && book.folding_plan(sheets).contains("2 signature=1 depth=1 shift=0.354pt")
+    assert book.folding_plan(sheets).contains("stock=876x631pt")
+    assert book.folding_plan(sheets).contains("2 signature=1 depth=1 shift=0.354pt")
     let side = galley.pdf.Canvas.new(631)
     draw_press_marks(mut side, stock(book))
     let marks = std.text.from_utf8_lossy(side.bytes())

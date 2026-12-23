@@ -43,12 +43,16 @@ priv fn shrink_to_fit(faces: galley.text.Faces, style: galley.text.Style, text: 
     if faces.width(fitted, text) > measure * 1000 { .None } else { .Some(fitted) }
 }
 
-priv fn wrap(faces: galley.text.Faces, style: galley.text.Style, text: str, points: u64) -> Vec<str> fails { galley.text.Misfit } {
+priv fn wrap(
+    faces: galley.text.Faces, style: galley.text.Style, text: str, points: u64,
+) -> Vec<str> fails { galley.text.Misfit } {
     let words = text.split_whitespace()
     let paragraph = galley.text.Paragraph.new(faces, style, galley.text.Dictionary.new(), words, points, points, .Ragged)?
     [std.text.join(paragraph.words_of(row), " ") for row in paragraph.rows()?]
 }
 
-priv fn wrap_at(faces: galley.text.Faces, style: galley.text.Style, text: str, points: u64, line: u64) -> Vec<str> fails { Error } {
+priv fn wrap_at(
+    faces: galley.text.Faces, style: galley.text.Style, text: str, points: u64, line: u64,
+) -> Vec<str> fails { Error } {
     try { wrap(faces, style, text, points)? } catch { misfit => fail .Line { line, message: "$misfit" } }
 }

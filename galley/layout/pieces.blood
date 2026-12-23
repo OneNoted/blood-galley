@@ -68,7 +68,9 @@ priv fn column_widths(faces: galley.text.Faces, rows: [TableRow], measure: u64) 
         weights.push(1 + (longest - longest_word) / 1000)
     }
     let least = widths.fold(0u64, { sum, width => sum + width })
-    if least > measure { fail .Line { line: rows[0].line, message: "the table needs at least $least pt, the page has $measure pt" } }
+    if least > measure {
+        fail .Line { line: rows[0].line, message: "the table needs at least $least pt, the page has $measure pt" }
+    }
     let spare = measure - least
     let demand = weights.fold(0u64, { sum, weight => sum + weight })
     for i in 0..widths.len() {

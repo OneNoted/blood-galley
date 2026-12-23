@@ -26,7 +26,8 @@ priv fn bind_words(mut p: Parser) fails { Error } {
     for block in mut blocks {
         if !block.kind.is_prose() { continue }
         for word in mut block.words {
-            if word.text.contains("[^") { bind_call(p, mut word, mut called, mut used)? } else if word.text.contains("[[") || word.text.contains("]]") {
+            if word.text.contains("[^") { bind_call(p, mut word, mut called, mut used)? }
+            else if word.text.contains("[[") || word.text.contains("]]") {
                 bind_page(p, mut word)?
                 if p.manuscript.first_page_reference.is_none() { p.manuscript.first_page_reference = .Some(word.line) }
             }
