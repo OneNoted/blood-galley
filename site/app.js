@@ -206,7 +206,7 @@ function set() {
   offer(answer.pdf)
   const size = edition === 'sheets' ? count(pages.length / 2, 'sheet') : count(pages.length, 'page')
   const time = spent < 1 ? 'less than 1 ms' : `${Math.round(spent)} ms`
-  facts.textContent = `${size}, ${Math.ceil(answer.pdf.length / 1000)} KB, set in ${time}`
+  facts.textContent = `${size}, ${Math.max(1, Math.round(answer.pdf.length / 1000))} KB, set in ${time}`
   if (document.activeElement === text) currentLine = caretLine()
   if (quick()) followLine()
 }

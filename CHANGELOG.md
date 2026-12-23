@@ -21,7 +21,7 @@ Galley now builds with [Blood](https://blood-lang.org) itself, and runs in a web
 - `reprint` is now `impose --sheets` and `fold` is `impose --plan`. The signature size is `--signature`.
 - `preflight` is now `check`. `plan`, `refs`, `subjects`, `fields` and `map` are `show plan`, `show references` and so on.
 - The font is always `--font FACE.ttf`, no longer the last argument.
-- `build` replaces an earlier PDF. It still refuses to overwrite any other kind of file.
+- `build` replaces an earlier PDF and keeps its permissions. It still refuses to overwrite any other kind of file.
 - The exit status is 1 for a problem and 2 for a malformed command. It was 2, 3 or 4.
 - An unknown `@command` in a manuscript is an error. It used to be printed as text.
 - `@contents` has to come before the first block.
