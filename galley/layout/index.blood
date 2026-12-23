@@ -1,0 +1,139 @@
+namespace galley
+
+priv const INDEX_NAME: galley.text.Style = galley.text.Style { face: .Roman, size: 11, leading: 14 }
+priv const INDEX_FOLIO: galley.text.Style = galley.text.Style { face: .Bold, size: 10, leading: 14 }
+priv const COLUMN_RULE: galley.pdf.Ink = galley.pdf.Ink { red: 78, green: 87, blue: 86 }
+priv const COLUMN_GAP: u64 = 24
+priv const FOLIO_GAP: u64 = 7
+
+priv struct IndexEntry { subject: u64, names: Vec<str>, groups: Vec<Folios>, height: u64 }
+
+@derive(Copy)
+priv struct Folios { start: u64, end: u64, width: u64 }
+
+@derive(Copy)
+priv struct Columns { middle: u64, end: u64, height: u64 }
+
+priv fn place_index(mut book: Book, faces: galley.text.Faces, index: Index) fails { Error } {
+    let used = [i for i in 0..book.subjects.len() if !book.subjects[i].places.is_empty()]
+    if used.is_empty() { fail .Line { line: index.line, message: "the text mentions none of the index terms" } }
+    open_right_page(mut book)
+    let paper = book.paper
+    let .Some(style) = shrink_to_fit(faces, CHAPTER, index.title, paper.measure) else {
+        fail .Line { line: index.line, message: "the title of the index is wider than the page" }
+    }
+    let label: Option<str> = .Some(index.label.clone())
+    book.anchors.push(Anchor { title: index.title.clone(), label, chapter: true, page: book.pages.len(), top: paper.top })
+    let top = paper.top + 62
+    let room = paper.bottom - top
+    let width = (paper.measure - COLUMN_GAP) / 2
+    let entries: Vec<IndexEntry> = []
+    for subject in used { add_entries(mut entries, faces, book.subjects[subject], subject, width, room)? }
+    let at: u64 = 0
+    while at < entries.len() {
+        let page = Page { role: .Index { title: index.title.clone() } }
+        page.runs.push(plain_run(faces, .Index, style, 0, paper.top + 26, index.title, .Some(index.line)))
+        let columns = balance(entries, at, room)
+        if columns.middle < columns.end {
+            page.boxes.push(Box {
+                ink: COLUMN_RULE, x: width + COLUMN_GAP / 2, top, width: 1, height: columns.height - 6, line: .Some(index.line),
+            })
+        }
+        let x: u64 = 0
+        let y = top
+        for i in at..columns.end {
+            if i == columns.middle {
+                x = paper.measure - width
+                y = top
+            }
+            draw_entry(mut page, faces, book.subjects[entries[i].subject], entries[i], x, y, width)
+            y += entries[i].height
+        }
+        book.pages.push(page)
+        at = columns.end
+    }
+}
+
+priv fn add_entries(
+    mut entries: Vec<IndexEntry>, faces: galley.text.Faces, subject: Subject, id: u64, width: u64, room: u64,
+) fails { Error } {
+    let names = wrap_at(faces, INDEX_NAME, subject.name, width, subject.line)?
+    let base = 6 + names.len() * INDEX_NAME.leading
+    if base + INDEX_NAME.leading > room { fail .Line { line: subject.line, message: "the term is taller than the index" } }
+    let beside = 10 + faces.points(INDEX_NAME, names[names.len() - 1])
+    let next: u64 = 0
+    while next < subject.places.len() {
+        let group = pack_folios(faces, subject, next, if beside < width { width - beside } else { 0 })
+        let entry = IndexEntry { subject: id, names: names.clone(), groups: [group], height: base }
+        next = group.end
+        while next < subject.places.len() && entry.height + INDEX_NAME.leading <= room {
+            group = pack_folios(faces, subject, next, width - 12)
+            entry.groups.push(group)
+            next = group.end
+            entry.height += INDEX_NAME.leading
+        }
+        entries.push(entry)
+    }
+}
+
+priv fn pack_folios(faces: galley.text.Faces, subject: Subject, start: u64, measure: u64) -> Folios {
+    let end = start
+    let width: u64 = 0
+    while end < subject.places.len() {
+        let gap = if end == start { 0 } else { FOLIO_GAP }
+        let next = width + gap + faces.points(INDEX_FOLIO, "${subject.places[end].page + 1}")
+        if next > measure { break }
+        width = next
+        end += 1
+    }
+    Folios { start, end, width }
+}
+
+priv fn fill_column(entries: [IndexEntry], start: u64, room: u64) -> u64 {
+    let used: u64 = 0
+    for i in start..entries.len() {
+        used += entries[i].height
+        if used > room { return i }
+    }
+    entries.len()
+}
+
+priv fn balance(entries: [IndexEntry], first: u64, room: u64) -> Columns {
+    let full = fill_column(entries, first, room)
+    let end = fill_column(entries, full, room)
+    let right: u64 = 0
+    for i in first..end { right += entries[i].height }
+    let left: u64 = 0
+    let best = Columns { middle: full, end, height: room }
+    for i in first..full {
+        left += entries[i].height
+        right -= entries[i].height
+        let height = std.num.max(left, right)
+        if height <= best.height { best = Columns { middle: i + 1, end, height } }
+    }
+    best
+}
+
+priv fn draw_entry(
+    mut page: Page, faces: galley.text.Faces, subject: Subject, entry: IndexEntry, x: u64, top: u64, width: u64,
+) {
+    let baseline = top + INDEX_NAME.size
+    for i in 0..entry.names.len() {
+        page.runs.push(plain_run(faces, .Index, INDEX_NAME, x, baseline + i * INDEX_NAME.leading, entry.names[i], .Some(subject.line)))
+    }
+    baseline += (entry.names.len() - 1) * INDEX_NAME.leading
+    for group in entry.groups {
+        let left = x + width - group.width
+        for place in group.start..group.end {
+            let folio = "${subject.places[place].page + 1}"
+            let folio_width = faces.points(INDEX_FOLIO, folio)
+            page.runs.push(plain_run(faces, .Index, INDEX_FOLIO, left, baseline, folio, .Some(subject.line)))
+            page.links.push(Link {
+                goal: .Subject { subject: entry.subject, place }, x: left, top: baseline - 10, width: folio_width, height: 13,
+                line: .Some(subject.line),
+            })
+            left += folio_width + FOLIO_GAP
+        }
+        baseline += INDEX_NAME.leading
+    }
+}

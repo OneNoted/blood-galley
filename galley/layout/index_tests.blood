@@ -1,0 +1,59 @@
+namespace galley
+
+test "an index needs terms, a free label and at least one match" {
+    for index in ["@index", "@index 12", "@index x\n@index y", "@index x\n@label x\n## Text", "Text\n@index x"] {
+        assert refusal("@term Text\n$index\nText").starts_with("line ")
+    }
+    assert refusal("@index x\nText") == "line 1: @index needs @term declarations"
+    assert refusal("@term Text\n@index x\nNo match") == "line 2: the text mentions none of the index terms"
+    let term = std.text.repeat("abcdefghijklmnopqrstuvwxyz", 2)
+    assert refusal("@paper a5\n@index back\n@term $term | a\na").starts_with("line 3")
+}
+
+test "the index comes after the endnotes and can be cited" {
+    let book = set("@style book\n@paper a5\n@index topics Ways in\n@term Ferry\n@term Harbour\n@contents\n@chapter Ferry\nHarbour[^a] on page [[topics]].\n@note a A dock.")?
+    assert book.passes == 2 && book.anchors.len() == 3 && book.anchors[2].page == 6 && book.pages[6].name() == "index"
+    assert page_texts(book, 2)[1] == "Harbour[1] on page 7." && page_texts(book, 6)[0] == "Ways in" && book.pages[0].links.len() == 3
+    let target = book.target(book.pages[6].links[1].goal)
+    assert target.title == "Harbour" && target.page == 2 && target.top == book.pages[2].runs[1].baseline - 12
+}
+
+test "matches span joined lines, not paragraphs, and skip page numbers" {
+    let rail = set("@term Rail | railway line\nThe\nRailway\nline turns.\n\nRailway\n\nline")?.subjects[0]
+    assert rail.count() == 1 && rail.places[0].line == 3
+    let subjects = set("@term 1\n@term Port\n@label start\n## Port\nPort[^n]. Page [[start]].\n@note n Port.")?.subjects
+    assert subjects[0].count() == 0 && subjects[1].count() == 2
+    let split = set("@paper a5\n@term houseboat\n@hyphen house-boat\n@inset 144 144\nhouseboat houseboat")?
+    assert split.pages[0].runs.len() == 4 && split.subjects[0].count() == 2 && split.subjects[0].places[0].top == 60
+}
+
+test "a long index fills its columns in order and balances the last page" {
+    let terms = ""
+    let text = ""
+    for i in 100..151 {
+        terms.push("@term Zone $i\n")
+        text.push("Zone $i ")
+    }
+    let book = set("@index things\n@paper a5\n$terms$text")?
+    let first = book.pages[book.pages.len() - 2]
+    let last = book.pages[book.pages.len() - 1]
+    assert first.links.len() == 40 && last.links.len() == 11
+    assert first.runs[1].text() == "Zone 100" && first.runs[41].text() == "Zone 120" && first.runs[1].baseline == first.runs[41].baseline
+    assert last.runs[13].text() == "Zone 146" && last.runs[1].baseline == last.runs[13].baseline
+}
+
+test "a term on hundreds of pages prints every folio once" {
+    let subject = Subject { name: "Wind", line: 5 }
+    for page in 0..410 { register(mut subject, page, 60, page + 10) }
+    let book = set("@paper a5\nText")?
+    book.subjects = [subject]
+    place_index(mut book, .Standard, Index { line: 4, label: "topics", title: "Index" })?
+    let next: u64 = 0
+    for page in book.pages {
+        for link in page.links {
+            assert link.goal == Goal.Subject { subject: 0, place: next } && link.x + link.width <= book.paper.measure
+            next += 1
+        }
+    }
+    assert next == 410 && page_texts(book, 2)[1] == "Wind"
+}

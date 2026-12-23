@@ -1,0 +1,48 @@
+namespace galley
+
+test "tables size columns by their words and repeat the heading on every page" {
+    let rows = ""
+    for i in 0..50 { rows.push("| Bank | $i |\n") }
+    let book = set("| Site | Count |\n$rows")?
+    assert book.pages.len() == 3
+    for i in 0..3 {
+        let runs = book.pages[i].runs
+        assert runs[0].text() == "Site" && runs[2].text() == "Bank" && runs[3].x > 420
+        assert runs[runs.len() - 1].baseline <= book.paper.bottom
+    }
+    let cells: Vec<TableRow> = [TableRow { line: 1, cells: ["Day", "Description"] }, TableRow { line: 2, cells: ["12", "Walk the north bank at noon"] }]
+    let widths = column_widths(.Standard, cells, 250)?
+    assert widths[0] + widths[1] == 250 && widths[1] > widths[0]
+}
+
+test "tables that cannot be set name the line at fault" {
+    assert refusal("| A | B |") == "line 1: a table needs a row below its heading"
+    assert refusal("| A | B |\n|1|2|3|") == "line 2: expected 2 cells like the heading, found 3"
+    assert refusal("|x|y|\n|x|").starts_with("line 2")
+    assert refusal("| A | |\n| 1 | 2 |") == "line 1: empty column heading"
+    let word = std.text.repeat("W", 40)
+    assert refusal("| $word | b |\n| 1 | 2 |").contains("the table needs at least")
+}
+
+test "bars share a scale and zero draws nothing" {
+    let page = set("@bar 8 North bank\n@bar 4 South\n@bar 0 West")?.pages[0]
+    assert page.boxes.len() == 5 && page.boxes[0].width == page.boxes[1].width
+    assert page.boxes[3].width == (page.boxes[1].width + 1) / 2 && page.runs[5].text() == "0"
+    assert refusal("@bar 0 North") == "accepted"
+    for bar in ["@bar 7", "@bar -1 South", "@bar 999999999999999999999 South"] { assert refusal(bar).starts_with("line 1") }
+    assert refusal("@bar 1 ${std.text.repeat("W", 30)}").contains("more than 180 pt")
+}
+
+test "fields leave writing room inside the measure" {
+    let page = set("@paper a5\n@field name Station name\n@check wet Rain recorded\n@rule 3")?.pages[0]
+    assert page.fields.len() == 2 && page.boxes.len() == 6
+    assert page.fields[0].name == "name" && page.fields[0].top == 74 && page.fields[0].width == 324
+    assert page.fields[1].answer is .Check(false) && page.fields[1].top == 107 && page.fields[1].width == 12
+    assert page.runs[0].x == 0 && page.runs[1].x == 22 && page.boxes[5].top == 198
+}
+
+test "a caption and its field move together above the notes" {
+    let book = set("@paper a5\n@notes foot\n${digits(22)} X[^a]\n@keep next\nLocation\n@field place Place name\n@note a A source.")?
+    assert book.pages.len() == 2 && book.pages[0].fields.is_empty()
+    assert page_texts(book, 1)[0] == "Location" && book.pages[1].fields.len() == 1
+}

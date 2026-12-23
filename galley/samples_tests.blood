@@ -1,0 +1,14 @@
+namespace galley
+
+priv fn set(source: str) -> Book fails { Error } { Manuscript.parse(source)?.typeset(.Standard)? }
+
+priv fn refusal(source: str) -> str {
+    match (try set(source)) {
+        .Ok(_) => "accepted"
+        .Err(error) => "$error"
+    }
+}
+
+priv fn digits(rows: u64) -> str { std.text.repeat("1234567890123456789012345678901234567890 ", rows) }
+
+priv fn page_texts(book: Book, page: u64) -> Vec<str> { [run.text() for run in book.pages[page].runs] }

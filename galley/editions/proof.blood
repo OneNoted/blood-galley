@@ -1,0 +1,95 @@
+namespace galley
+
+priv const GRID_INK: str = "0.02 0.52 0.86"
+priv const COPY_INK: galley.pdf.Ink = galley.pdf.Ink { red: 12, green: 33, blue: 62 }
+priv const WARNING_INK: galley.pdf.Ink = galley.pdf.Ink { red: 88, green: 14, blue: 3 }
+priv const LINK_INK: galley.pdf.Ink = galley.pdf.Ink { red: 79, green: 10, blue: 54 }
+priv const FIELD_INK: galley.pdf.Ink = galley.pdf.Ink { red: 6, green: 58, blue: 26 }
+
+priv struct Layers { catalog: str = "", resources: str = "", font: str = "" }
+
+priv fn add_layers(mut w: galley.pdf.Writer) -> Layers {
+    let grid = w.add("<< /Type /OCG /Name (Frame and baselines) >>")
+    let copy = w.add("<< /Type /OCG /Name (Manuscript lines and warnings) >>")
+    let targets = w.add("<< /Type /OCG /Name (Links and fields) >>")
+    let all = "[$grid $copy $targets]"
+    Layers {
+        catalog: " /PageMode /UseOC /OCProperties << /OCGs $all /D << /Name (Proof) /BaseState /ON /Order $all >> >>",
+        resources: " /Properties << /Grid $grid /Copy $copy /Targets $targets >>",
+        font: " /Proof << /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+    }
+}
+
+priv fn mark_up(book: Book, i: u64, page: galley.pdf.Canvas, report: Report) -> galley.pdf.Canvas {
+    let canvas = galley.pdf.Canvas.new(book.paper.height)
+    canvas.push("q\n")
+    canvas.append(page)
+    canvas.push("Q\n")
+    if !(book.pages[i].role is .Blank) { draw_grid(mut canvas, book, i) }
+    draw_copy(mut canvas, book, i, report)
+    if !book.pages[i].links.is_empty() || !book.pages[i].fields.is_empty() { draw_targets(mut canvas, book, i) }
+    canvas
+}
+
+priv fn draw_grid(mut canvas: galley.pdf.Canvas, book: Book, i: u64) {
+    let left = book.left(i)
+    let paper = book.paper
+    let page = book.pages[i]
+    canvas.push("/OC /Grid BDC\nq $GRID_INK RG 0.45 w\n")
+    canvas.outline(left, paper.top, paper.measure, paper.body())
+    if page.note_height > 0 {
+        let y = paper.bottom - page.note_height
+        canvas.push("[2 2] 0 d ")
+        canvas.line(left, y, "${left + paper.measure}", y)
+    }
+    canvas.push("0.3 w [1 2] 0 d\n")
+    for run in page.runs {
+        let x = left + run.x
+        canvas.line(x, run.baseline, galley.pdf.points(x * 1000 + run.width()), run.baseline)
+    }
+    canvas.push("Q\nEMC\n")
+}
+
+priv fn draw_label(mut canvas: galley.pdf.Canvas, x: u64, baseline: u64, text: str) {
+    canvas.begin_text("Proof", 7, x, baseline)
+    canvas.show(galley.text.Faces.Standard.encode(text))
+}
+
+priv fn draw_copy(mut canvas: galley.pdf.Canvas, book: Book, i: u64, report: Report) {
+    let left = book.left(i)
+    let page = book.pages[i]
+    canvas.push("/OC /Copy BDC\nq\n")
+    canvas.fill(COPY_INK)
+    draw_label(mut canvas, left, 14, "PROOF  ${i + 1}/${book.pages.len()}  ${page.name()}")
+    let issues = [j for j in 0..report.issues.len() if report.issues[j].page is .Some(number) && number == i + 1]
+    if !issues.is_empty() {
+        canvas.fill(WARNING_INK)
+        let first = report.issues[issues[0]].message
+        draw_label(mut canvas, left, book.paper.height - 12, "WARNINGS  ${issues.len()}  first: $first")
+    }
+    let flagged = [report.issues[j].line for j in issues]
+    let previous: u64 = 0
+    let taken: Set<u64> = Set.new()
+    for run in page.runs {
+        let .Some(line) = run.line else { continue }
+        if line == previous || !taken.insert(run.baseline / 8) { continue }
+        previous = line
+        let warned = flagged.contains(.Some(line))
+        let text = if warned { "!$line" } else { "$line" }
+        let width = (text.len() * 42 + 9) / 10 + 5
+        canvas.fill(if warned { WARNING_INK } else { COPY_INK })
+        draw_label(mut canvas, if width <= left { left - width } else { 1 }, run.baseline, text)
+    }
+    canvas.push("Q\nEMC\n")
+}
+
+priv fn draw_targets(mut canvas: galley.pdf.Canvas, book: Book, i: u64) {
+    let left = book.left(i)
+    canvas.push("/OC /Targets BDC\nq 0.6 w\n")
+    canvas.stroke(LINK_INK)
+    for link in book.pages[i].links { canvas.outline(left + link.x, link.top, link.width, link.height) }
+    canvas.push("[3 1] 0 d\n")
+    canvas.stroke(FIELD_INK)
+    for field in book.pages[i].fields { canvas.outline(left + field.x, field.top, field.width, field.height) }
+    canvas.push("Q\nEMC\n")
+}

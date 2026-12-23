@@ -1,0 +1,84 @@
+namespace galley
+
+pub fn Book.page_plan(book: Book) -> str {
+    let paper = book.paper
+    let pages = book.pages.len()
+    let out = "pages=$pages leaves=${(pages + 1) / 2} trim=${paper.width}x${paper.height}pt measure=${paper.measure}pt"
+    for i in 0..pages {
+        let page = book.pages[i]
+        out.push("\n${i + 1} ${if i % 2 == 0 { "recto" } else { "verso" }} ${page.name()}")
+        if page.role is .Blank { continue }
+        out.push(" left=${book.left(i)} bottom=${lowest_edge(page)} runs=${page.runs.len()}")
+        for anchor in book.anchors {
+            if anchor.page != i { continue }
+            out.push("\n  ${anchor.top} ${if anchor.chapter { "chapter" } else { "section" }} ${anchor.title}")
+            if anchor.label is .Some(label) { out.push(" [$label]") }
+        }
+    }
+    out
+}
+
+priv fn lowest_edge(page: Page) -> u64 {
+    let edge: u64 = 0
+    for run in page.runs { edge = std.num.max(edge, run.baseline) }
+    for box in page.boxes { edge = std.num.max(edge, box.top + box.height) }
+    edge
+}
+
+pub fn Book.references(book: Book) -> str {
+    let citing: Vec<str> = Vec.filled(book.anchors.len(), "")
+    let counts: Vec<u64> = Vec.filled(book.anchors.len(), 0)
+    for i in 0..book.pages.len() {
+        for link in book.pages[i].links {
+            if link.goal is .Heading { anchor } && link.line is .Some(line) {
+                counts[anchor] += 1
+                citing[anchor].push("\n  line=$line page=${i + 1} top=${link.top}")
+            }
+        }
+    }
+    let labels: u64 = 0
+    let unused: u64 = 0
+    let body = ""
+    for i in 0..book.anchors.len() {
+        let anchor = book.anchors[i]
+        let .Some(label) = anchor.label else { continue }
+        labels += 1
+        if counts[i] == 0 { unused += 1 }
+        body.push("\n$label page=${anchor.page + 1} citations=${counts[i]} ${anchor.title}${citing[i]}")
+    }
+    let total = counts.fold(0u64, { sum, count => sum + count })
+    "labels=$labels citations=$total unused=$unused passes=${book.passes}$body"
+}
+
+@derive(std.Json)
+pub struct SubjectListing { pub name: str, pub line: u64, pub count: u64, pub pages: Vec<Occurrence> }
+
+pub fn Book.subject_listing(book: Book) -> Vec<SubjectListing> {
+    [SubjectListing {
+        name: subject.name.clone(), line: subject.line, count: subject.count(),
+        pages: [Occurrence { page: place.page + 1, ..place } for place in subject.places],
+    } for subject in book.subjects]
+}
+
+@derive(std.Json)
+@std.Json(tag: "type", rename_all: "lowercase")
+pub enum FieldListing {
+    Text { name: str, default: str, label: str, line: u64, page: u64, rect: Vec<u64> }
+    Checkbox { name: str, default: bool, label: str, line: u64, page: u64, rect: Vec<u64> }
+}
+
+pub fn Book.field_listing(book: Book) -> Vec<FieldListing> {
+    let listing: Vec<FieldListing> = []
+    for i in 0..book.pages.len() {
+        for field in book.pages[i].fields {
+            let name = field.name.clone()
+            let label = field.label.clone()
+            let rect = field_rect(book, i, field)
+            listing.push(match field.answer {
+                .Text(text) => .Text { name, default: text.clone(), label, line: field.line, page: i + 1, rect }
+                .Check(ticked) => .Checkbox { name, default: ticked, label, line: field.line, page: i + 1, rect }
+            })
+        }
+    }
+    listing
+}

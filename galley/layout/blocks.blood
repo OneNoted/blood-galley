@@ -1,0 +1,99 @@
+namespace galley
+
+priv const HEADER_FILL: galley.pdf.Ink = galley.pdf.Ink { red: 83, green: 90, blue: 90 }
+priv const STRIPE: galley.pdf.Ink = galley.pdf.Ink { red: 95, green: 97, blue: 97 }
+priv const RULE: galley.pdf.Ink = galley.pdf.Ink { red: 61, green: 70, blue: 69 }
+priv const WHITE: galley.pdf.Ink = galley.pdf.Ink { red: 100, green: 100, blue: 100 }
+
+priv fn place_grid(mut c: Composer, faces: galley.text.Faces, grid: Grid) fails { Error } {
+    let paper = c.book.paper
+    let header = grid.rows[0].height
+    for i in 1..grid.rows.len() {
+        let height = grid.rows[i].height
+        if header + height > paper.body() {
+            fail .Line { line: grid.rows[i].line, message: "the row and its heading are taller than a page" }
+        }
+        let needed = height + if i == 1 { header + 16 } else { 0 }
+        if c.y != paper.top && c.y + needed > bottom(c) { c.y = paper.top }
+        let fresh = c.y == paper.top
+        if fresh { c.book.pages.push(Page {}) } else if i == 1 { c.y += 16 }
+        let page = c.book.pages.len() - 1
+        if fresh || i == 1 {
+            draw_row(mut c.book.pages[page], faces, paper.measure, grid, 0, c.y)
+            c.y += header
+        }
+        draw_row(mut c.book.pages[page], faces, paper.measure, grid, i, c.y)
+        c.y += height
+    }
+}
+
+priv fn draw_row(mut page: Page, faces: galley.text.Faces, measure: u64, grid: Grid, i: u64, top: u64) {
+    let row = grid.rows[i]
+    let style = if i == 0 { CELL_HEAD } else { CELL }
+    if i % 2 == 0 {
+        let ink = if i == 0 { HEADER_FILL } else { STRIPE }
+        page.boxes.push(Box { ink, x: 0, top, width: measure, height: row.height, line: .Some(row.line) })
+    }
+    let x: u64 = 0
+    for column in 0..row.cells.len() {
+        let width = grid.widths[column]
+        for j in 0..row.cells[column].len() {
+            let text = row.cells[column][j]
+            let left = if row.right[column] { x + width - 8 - faces.width(style, text) / 1000 } else { x + 8 }
+            page.runs.push(plain_run(faces, .Table, style, left, top + 6 + style.size + j * style.leading, text, .Some(row.line)))
+        }
+        x += width
+    }
+}
+
+priv fn place_chart(mut c: Composer, faces: galley.text.Faces, chart: ChartPlan) {
+    let page = make_room(mut c, 14, chart_height(chart))
+    let measure = c.book.paper.measure
+    let x = chart.label_width + 16
+    let span = measure - chart.label_width - 74
+    for bar in chart.bars {
+        let baseline = c.y + 16
+        let box = Box { ink: PALE, x, top: c.y + 6, width: span, height: 12, line: .Some(bar.line) }
+        c.book.pages[page].runs.push(plain_run(faces, .Bar, CELL, 0, baseline, bar.name, .Some(bar.line)))
+        c.book.pages[page].boxes.push(box)
+        if bar.value > 0 {
+            let ink = if bar.value == chart.longest { galley.pdf.Ink { red: 80, green: 27, blue: 12 } } else { TEAL }
+            let width = (span * bar.value + chart.longest / 2) / chart.longest
+            c.book.pages[page].boxes.push(Box { ink, width, ..box })
+        }
+        let value = "${bar.value}"
+        let right = measure - faces.width(CELL_HEAD, value) / 1000
+        c.book.pages[page].runs.push(plain_run(faces, .Bar, CELL_HEAD, right, baseline, value, .Some(bar.line)))
+        c.y += BAR_HEIGHT
+    }
+}
+
+priv fn draw_rule(mut page: Page, measure: u64, top: u64, line: u64) {
+    page.boxes.push(Box { ink: RULE, x: 0, top, width: measure, height: 1, line: .Some(line) })
+}
+
+priv fn draw_prompt(
+    mut page: Page, faces: galley.text.Faces, measure: u64, block: Block, rows: [str], height: u64, top: u64,
+) {
+    let .Field { name, answer } = block.kind else { return }
+    let check = answer is .Check(_)
+    let style = if check { TEXT } else { PROMPT }
+    let x: u64 = if check { 22 } else { 0 }
+    for i in 0..rows.len() {
+        page.runs.push(plain_run(faces, .Label, style, x, top + style.size + i * style.leading, rows[i], .Some(block.line)))
+    }
+    let field = FieldBox {
+        name: name.clone(), label: block.text(), answer: answer.clone(), line: block.line,
+        x: 0, top: top + 1, width: 12, height: 12,
+    }
+    if check {
+        page.boxes.push(Box { ink: TEAL, x: 0, top: top + 1, width: 12, height: 12, line: .Some(block.line) })
+        page.boxes.push(Box { ink: WHITE, x: 1, top: top + 2, width: 10, height: 10, line: .Some(block.line) })
+    } else {
+        draw_rule(mut page, measure, top + height - 1, block.line)
+        field.top = top + height - 22
+        field.width = measure
+        field.height = 20
+    }
+    page.fields.push(field)
+}

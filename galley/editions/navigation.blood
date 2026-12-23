@@ -1,0 +1,72 @@
+namespace galley
+
+priv fn destination(book: Book, pages: [galley.pdf.Ref], page: u64, top: u64) -> str {
+    "[${pages[page]} /XYZ null ${book.paper.height + 24 - top} null]"
+}
+
+priv fn link_annotations(book: Book, i: u64, pages: [galley.pdf.Ref]) -> str {
+    let out = ""
+    for link in book.pages[i].links {
+        let left = book.left(i) + link.x
+        let top = book.paper.height - link.top
+        let target = book.target(link.goal)
+        let border = if link.line is .None { "/Border [0 0 0]" } else { "/BS << /S /U /W 0.6 >> /C [0.09 0.37 0.40]" }
+        let contents = galley.pdf.text_string("${target.title}, ${target.page + 1}")
+        let goal = destination(book, pages, target.page, target.top)
+        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] ")
+        out.push("$border /Contents $contents /Dest $goal >> ")
+    }
+    out
+}
+
+priv fn named_destinations(book: Book, pages: [galley.pdf.Ref]) -> str {
+    let named: Vec<(str, str)> = []
+    for anchor in book.anchors {
+        if anchor.label is .Some(label) { named.push((label.clone(), destination(book, pages, anchor.page, anchor.top))) }
+    }
+    if named.is_empty() { return "" }
+    named.sort_by { a, b => std.text.cmp(a.0, b.0) }
+    let out = " /Names << /Dests << /Names ["
+    for name in named { out.push("(${name.0}) ${name.1} ") }
+    out.push("] >> >>")
+    out
+}
+
+priv fn outline_children(anchors: [Anchor]) -> Vec<Vec<u64>> {
+    let children: Vec<Vec<u64>> = Vec.filled(anchors.len() + 1, [])
+    let chapter: u64 = 0
+    for i in 0..anchors.len() {
+        if anchors[i].chapter {
+            children[0].push(i + 1)
+            chapter = i + 1
+        } else { children[chapter].push(i + 1) }
+    }
+    children
+}
+
+priv fn add_outline(mut w: galley.pdf.Writer, book: Book, pages: [galley.pdf.Ref]) -> str {
+    if book.anchors.is_empty() { return "" }
+    let children = outline_children(book.anchors)
+    let refs: Vec<galley.pdf.Ref> = []
+    for _ in children { refs.push(w.reserve()) }
+    w.define(refs[0], "<< /Type /Outlines${family(refs, children[0], book.anchors.len())} >>")
+    for parent in 0..children.len() {
+        for i in 0..children[parent].len() {
+            let node = children[parent][i]
+            let anchor = book.anchors[node - 1]
+            let entry = "<< /Title ${galley.pdf.text_string(anchor.title)} /Parent ${refs[parent]}"
+            entry.push(" /Dest ${destination(book, pages, anchor.page, anchor.top)}")
+            if i > 0 { entry.push(" /Prev ${refs[children[parent][i - 1]]}") }
+            if i + 1 < children[parent].len() { entry.push(" /Next ${refs[children[parent][i + 1]]}") }
+            entry.push(family(refs, children[node], children[node].len()))
+            entry.push(" >>")
+            w.define(refs[node], entry)
+        }
+    }
+    " /Outlines ${refs[0]}"
+}
+
+priv fn family(refs: [galley.pdf.Ref], children: [u64], count: u64) -> str {
+    if children.is_empty() { return "" }
+    " /Count $count /First ${refs[children[0]]} /Last ${refs[children[children.len() - 1]]}"
+}

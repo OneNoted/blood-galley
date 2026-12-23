@@ -1,0 +1,98 @@
+namespace galley
+
+priv fn codes(source: str) -> Vec<Code> fails { Error } { [issue.code for issue in set(source)?.review().issues] }
+
+test "a clean layout counts every page, note and link" {
+    let report = set("@notes foot\n@style book\n@contents\n## Bay\nCall[^n]\n@note n Source.")?.review()
+    assert std.json.encode(report) == "{\"pages\":3,\"blanks\":1,\"runs\":7,\"fields\":0,\"notes\":1,\"links\":3,\"errors\":0,\"warnings\":0,\"issues\":[]}"
+}
+
+test "warnings name the page and line of each weak spot" {
+    let issue = set("@paper a5\nText\n---\n## Alone")?.review().issues[0]
+    assert issue.code is .Stranded && issue.page is .Some(2) && issue.line is .Some(4) && issue.severity is .Warning
+    let long = std.text.repeat("1234567890123456789012345678901234567890123456789012 ", 27)
+    assert codes("@paper a5\n$long\nLast.")? == [Code.ShortEnd, Code.ShortPage]
+    assert codes("@paper a5\n# ${std.text.repeat("West ", 20)}\n---\nPage\n---\nEnd")? == [Code.RunningHead]
+    assert codes("@paper a5\n@hyphen nnnn-nnnn-nnnn-nnnn\n@inset 144 144\nnnnnnnnnnnnnnnnn")? == [Code.Ladder]
+    assert codes("@style book\n@paper a5\n${digits(3)}")?.contains(.Loose)
+    assert codes("@term Port\n@term Ferry\n@index back\nFerry")? == [Code.UnusedTerm]
+}
+
+test "a heading above endnotes, a chart or writing lines is not stranded" {
+    for source in ["The ferry[^a].\n@note a A dock.", "## Notes\n@rule 4", "## Count\n@bar 4 East"] { assert codes(source)?.is_empty() }
+}
+
+test "a refusal keeps its line as data" {
+    let error = (try set("# Start\nText [[lost]]")).err() ?? return
+    let json = std.json.encode(Report.refusal(error))
+    assert json.contains("\"errors\":1") && json.contains("{\"severity\":\"error\",\"code\":\"manuscript\",\"page\":null,\"line\":2,\"message\":\"unknown page label lost\"}")
+}
+
+test "the page plan lists leaves, headings and labels" {
+    let plan = set("@style book\n@paper a5\n@contents\n@label n\n@chapter North\n## Fjord\n---\nBay")?.page_plan()
+    let head = "pages=4 leaves=2 trim=420x595pt measure=324pt\n1 recto contents left=56"
+    assert plan.starts_with(head) && plan.contains("2 verso blank\n3 recto chapter left=56")
+    assert plan.contains("132 chapter North [n]\n  185 section Fjord") && plan.contains("4 verso body left=40 bottom=72 runs=1")
+    assert set("@bar 8 East")?.page_plan().contains("bottom=92")
+}
+
+test "references are counted by label, page and line" {
+    let report = set("@contents\n@label start\n## Start\nHere\nsee [[end]].\n\nSee also [[end]].\n---\n@label end\n## End")?.references()
+    assert report.starts_with("labels=2 citations=2 unused=1 passes=2\nstart page=2 citations=0 Start\nend page=3 citations=2 End\n  line=5 page=2")
+    assert set("No links")?.references() == "labels=0 citations=0 unused=0 passes=1"
+}
+
+test "subjects and fields list physical pages and rectangles" {
+    let book = set("@paper a5\n@style book\n@cover The Bay\n@term Tide | tides\n@term Foam\n@contents\n@chapter Tides\nTide and tide.\n---\nTides")?
+    assert std.json.encode(book.subject_listing()) == "[{\"name\":\"Foam\",\"line\":5,\"count\":0,\"pages\":[]},{\"name\":\"Tide\",\"line\":4,\"count\":4,\"pages\":[{\"page\":5,\"top\":132,\"line\":7,\"count\":3},{\"page\":6,\"top\":60,\"line\":10,\"count\":1}]}]"
+    let form = set("@paper a5\n@style book\n@value wet yes\nStart\n---\n@check wet Rain")?
+    assert std.json.encode(form.field_listing()) == "[{\"type\":\"checkbox\",\"name\":\"wet\",\"default\":true,\"label\":\"Rain\",\"line\":6,\"page\":2,\"rect\":[40,522,52,534]}]"
+}
+
+test "the page map measures in thousandths of a point from the upper left" {
+    let book = set("@style book\n@paper a5\n@label start\n## Bay\n---\nPage [[start]].\n@field topic Topic")?
+    let first = book.map(0)
+    let second = book.map(1)
+    assert first.frame == [56000, 60000, 324000, 471000] && first.headings[0].title == "Bay"
+    assert second.runs[0].x == 40000 && second.runs[0].baseline == 72000 && second.runs[0].words[1].text == "1."
+    assert second.links[0].target == 1 && second.links[0].top == 60000 && second.fields[0].name == "topic"
+    assert std.json.encode(second).contains("\"role\":\"label\"")
+}
+
+test "a point finds the word, the gap between words and the margin" {
+    let book = set("@style book\n@paper a5\nPage\n---\n1 2")?
+    assert book.locate(2, 39999, 68000)?.hit is .Paper
+    assert book.locate(2, 40000, 68000)?.hit is .Run { line: .Some(5), word: .Some(word), .. } && word == "1"
+    assert book.locate(2, 46000, 68000)?.hit is .Run { word: .None, .. }
+    assert book.locate(2, 49000, 68000)?.hit is .Run { word: .Some(word), .. } && word == "2"
+    assert std.json.encode(book.locate(2, 40000, 68000)?) == "{\"page\":2,\"x\":40000,\"y\":68000,\"hit\":{\"kind\":\"run\",\"role\":\"text\",\"line\":5,\"word\":\"1\"}}"
+    for spot in [(0u64, 1u64, 1u64), (3, 1, 1), (1, 420000, 1), (1, 1, 595000)] { assert (try book.locate(spot.0, spot.1, spot.2)) is .Err(.Place(_)) }
+}
+
+test "links and fields win over the text beneath them" {
+    let book = set("@label a\n## Heading\n[[a]]\n@check ok Done\n@rule 2")?
+    let link = book.pages[0].links[0]
+    assert book.locate(1, (70 + link.x) * 1000, (link.top + 5) * 1000)?.hit is .Link { target: 1, .. }
+    let field = book.pages[0].fields[0]
+    assert book.locate(1, 71000, (field.top + 1) * 1000)?.hit is .Field { line: 4, .. }
+    let rule = book.pages[0].boxes[2]
+    assert book.locate(1, 150000, rule.top * 1000 + 500)?.hit is .Box { line: .Some(5) }
+}
+
+test "fitting tries nearby counts on the whole document" {
+    let m = Manuscript.parse("@lines 8\nOne two\nthree four")?
+    let fitting = m.fit(.Standard, 3)?
+    assert fitting.line == 2 && fitting.requested is .Some(8) && fitting.automatic.lines == 1
+    assert [choice.lines for choice in fitting.choices] == [1, 2, 3, 8]
+    assert fitting.choices[3].review.issues[0].message == "the text does not fit exactly 8 lines" && fitting.choices[2].review.errors == 0
+    let turn = Manuscript.parse("@paper a5\n${digits(26)}\n\n@keep\nFirst second third")?.fit(.Standard, 5)?
+    assert turn.choices[0].review.pages == 1 && turn.choices[1].review.pages == 2 && turn.choices[1].rows[0].page == 2
+}
+
+test "fitting reports the headings it moves" {
+    let m = Manuscript.parse("@paper a5\n@contents\n${digits(21)}\n\nFirst second\n@label end\n## End\nBody")?
+    let choices = m.fit(.Standard, 5)?.choices
+    assert choices[0].moved.is_empty() && choices[1].moved[0].title == "End" && choices[1].moved[0].from == 2 && choices[1].moved[0].to == 3
+    let fields = Manuscript.parse("@field name Label\n\n## Heading")?
+    for line in [1u64, 2, 4] { assert (try fields.fit(.Standard, line)) is .Err(_) }
+}

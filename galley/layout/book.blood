@@ -1,0 +1,162 @@
+namespace galley
+
+pub struct Book {
+    pub paper: Paper
+    pub design: Design
+    pub title: str
+    pub author: str
+    pub subject: str
+    pub language: str
+    pub crop_marks: bool
+    pub creep: u64
+    pub faces: galley.text.Faces = .Standard
+    pub pages: Vec<Page> = []
+    pub anchors: Vec<Anchor> = []
+    pub notes: Vec<PlacedNote> = []
+    pub subjects: Vec<Subject> = []
+    pub passes: u64 = 1
+}
+
+pub struct Page {
+    pub role: PageRole = .Body
+    pub runs: Vec<Run> = []
+    pub boxes: Vec<Box> = []
+    pub links: Vec<Link> = []
+    pub fields: Vec<FieldBox> = []
+    pub footnotes: Vec<u64> = []
+    pub note_height: u64 = 0
+}
+
+pub enum PageRole { Body, Cover, Contents, Blank, Chapter { title: str }, Index { title: str } }
+
+pub struct Run {
+    pub role: Role
+    pub style: galley.text.Style
+    pub x: u64
+    pub baseline: u64
+    pub words: Vec<PlacedWord>
+    pub line: Option<u64> = .None
+    pub row: Option<RowPlace> = .None
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Role { Title, Chapter, Heading, Text, Quote, Item, Marker, Contents, Table, Bar, Label, Note, Index }
+
+@derive(std.Json)
+pub struct PlacedWord { pub text: str, pub line: Option<u64>, pub x: u64, pub width: u64 }
+
+@derive(Copy)
+pub struct RowPlace {
+    pub block: u64
+    pub index: u64
+    pub count: u64
+    pub measure: u64
+    pub justified: bool
+    pub hyphen: bool
+}
+
+@derive(Copy)
+pub struct Box { pub ink: galley.pdf.Ink, pub x: u64, pub top: u64, pub width: u64, pub height: u64, pub line: Option<u64> = .None }
+
+pub struct Link { pub goal: Goal, pub x: u64, pub top: u64, pub width: u64, pub height: u64, pub line: Option<u64> = .None }
+
+@derive(Copy, Eq)
+pub enum Goal {
+    Heading { anchor: u64 }
+    Note { note: u64 }
+    Call { note: u64 }
+    Subject { subject: u64, place: u64 }
+}
+
+pub struct FieldBox {
+    pub name: str
+    pub label: str
+    pub answer: Answer
+    pub x: u64
+    pub top: u64
+    pub width: u64
+    pub height: u64
+    pub line: u64
+}
+
+pub struct Anchor {
+    pub title: str
+    pub label: Option<str> = .None
+    pub chapter: bool = false
+    pub page: u64
+    pub top: u64
+}
+
+@derive(Copy, Eq)
+pub struct Location { pub page: u64, pub top: u64 }
+
+pub struct PlacedNote { pub marker: str, pub line: u64, pub call: Location, pub entry: Location }
+
+pub struct Subject { pub name: str, pub line: u64, pub places: Vec<Occurrence> = [] }
+
+@derive(Copy, std.Json)
+pub struct Occurrence { pub page: u64, pub top: u64, pub line: u64, pub count: u64 = 1 }
+
+priv const TEAL: galley.pdf.Ink = galley.pdf.Ink { red: 9, green: 37, blue: 40 }
+priv const RUST: galley.pdf.Ink = galley.pdf.Ink { red: 81, green: 29, blue: 14 }
+priv const PALE: galley.pdf.Ink = galley.pdf.Ink { red: 91, green: 94, blue: 94 }
+
+pub fn Book.left(book: Book, page: u64) -> u64 {
+    let margin = book.paper.margin
+    if book.design is .Report || book.pages[page].role is .Cover { margin } else if page % 2 == 0 { margin + 8 } else { margin - 8 }
+}
+
+pub fn Run.text(run: Run) -> str { std.text.join([word.text.clone() for word in run.words], " ") }
+
+pub fn Run.width(run: Run) -> u64 {
+    if run.words.is_empty() { return 0 }
+    let last = run.words[run.words.len() - 1]
+    last.x + last.width
+}
+
+pub fn Subject.count(subject: Subject) -> u64 {
+    let count: u64 = 0
+    for place in subject.places { count += place.count }
+    count
+}
+
+priv fn plain_run(
+    faces: galley.text.Faces, role: Role, style: galley.text.Style, x: u64, baseline: u64, text: str, line: Option<u64>,
+) -> Run {
+    let words = text.split_whitespace()
+    let placed = faces.place(style, words, .None)
+    Run {
+        role, style, x, baseline, line,
+        words: [PlacedWord { text: words[i].clone(), line, x: placed[i].x, width: placed[i].width } for i in 0..words.len()],
+    }
+}
+
+pub fn Book.target(book: Book, goal: Goal) -> Anchor {
+    match goal {
+        .Heading { anchor } => book.anchors[anchor].clone()
+        .Note { note } => {
+            let placed = book.notes[note]
+            Anchor { title: "Note ${placed.marker}", page: placed.entry.page, top: placed.entry.top }
+        }
+        .Call { note } => {
+            let placed = book.notes[note]
+            Anchor { title: "Return to ${placed.marker}", page: placed.call.page, top: placed.call.top }
+        }
+        .Subject { subject, place } => {
+            let found = book.subjects[subject].places[place]
+            Anchor { title: book.subjects[subject].name.clone(), page: found.page, top: found.top }
+        }
+    }
+}
+
+pub fn Page.name(page: Page) -> str {
+    match page.role {
+        .Cover => "cover"
+        .Contents => "contents"
+        .Blank => "blank"
+        .Chapter(_) => "chapter"
+        .Index(_) => "index"
+        .Body => if !page.runs.is_empty() && page.runs[0].role is .Title { "title" } else { "body" }
+    }
+}

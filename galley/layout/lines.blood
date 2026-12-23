@@ -1,0 +1,92 @@
+namespace galley
+
+priv struct Line {
+    words: Vec<PlacedWord>
+    first: u64
+    x: u64
+    measure: u64
+    justified: bool
+    hyphen: bool
+    notes: Vec<u64>
+}
+
+@derive(Copy)
+priv struct Frame { x: u64, measure: u64 }
+
+priv fn frame_of(paper: Paper, block: Block, first: bool) -> Frame {
+    if block.kind is .Quote { return Frame { x: 24, measure: paper.measure - 48 } }
+    if block.kind.is_item() { return Frame { x: 24, measure: paper.measure - 24 } }
+    let indent = match block.flow.indent {
+        .First { points } if first => points
+        .Hanging { points } if !first => points
+        _ => 0
+    }
+    let x = block.flow.left + indent
+    Frame { x, measure: paper.measure - x - block.flow.right }
+}
+
+priv fn setting_of(design: Design, block: Block) -> galley.text.Setting {
+    if block.flow.balance { return .Balanced }
+    let natural = block.kind is .Paragraph && design is .Book
+    match block.flow.align {
+        .Justify => .Justified
+        .Natural if natural => .Justified
+        _ => .Ragged
+    }
+}
+
+priv fn shown_text(word: Word, folios: [u64]) -> str {
+    match word.mark {
+        .None => word.text.clone()
+        .Page { heading, at } => "${word.text[..at]}${folios[heading]}${word.text[at..]}"
+        .Note { note, at } => "${word.text[..at]}[${note + 1}]${word.text[at..]}"
+    }
+}
+
+priv fn set_lines(
+    m: Manuscript, faces: galley.text.Faces, folios: [u64], block: Block, dictionary: galley.text.Dictionary,
+) -> Vec<Line> fails { Error } {
+    let style = style_of(block.kind)
+    let paper = m.settings.paper
+    let first = frame_of(paper, block, true)
+    let rest = frame_of(paper, block, false)
+    let setting = setting_of(m.settings.design, block)
+    let shown = [shown_text(word, folios) for word in block.words]
+    let paragraph = try {
+        galley.text.Paragraph.new(faces, style, dictionary, shown, first.measure, rest.measure, setting)?
+    } catch { misfit => fail .Line { line: block.line, message: "$misfit" } }
+    let rows = try {
+        if block.flow.lines is .Some(count) { paragraph.exact_rows(count)? } else { paragraph.rows()? }
+    } catch { misfit => fail .Line { line: block.line, message: "$misfit" } }
+    let lines: Vec<Line> = []
+    for i in 0..rows.len() {
+        let texts = paragraph.words_of(rows[i])
+        let start = paragraph.fragments[rows[i].start].word
+        let frame = if i == 0 { first } else { rest }
+        let justified = setting is .Justified && i + 1 < rows.len()
+        let placed = faces.place(style, texts, if justified { .Some(frame.measure) } else { .None })
+        let last = placed[placed.len() - 1]
+        let room = frame.measure * 1000 - std.num.min(last.x + last.width, frame.measure * 1000)
+        let shift = match block.flow.align {
+            .Center => room / 2000
+            .Right => room / 1000
+            _ => 0
+        }
+        lines.push(Line {
+            words: [PlacedWord {
+                text: texts[j].clone(), line: .Some(block.words[start + j].line), x: placed[j].x, width: placed[j].width,
+            } for j in 0..texts.len()],
+            first: start, x: frame.x + shift, measure: frame.measure, justified, hyphen: paragraph.is_cut(rows[i]),
+            notes: notes_in(block.words.view_of()[start..start + texts.len()]),
+        })
+    }
+    lines
+}
+
+priv fn notes_in(words: [Word]) -> Vec<u64> {
+    let notes: Vec<u64> = []
+    for word in words {
+        if word.mark is .Note { note, .. } { notes.push(note) }
+    }
+    notes
+}

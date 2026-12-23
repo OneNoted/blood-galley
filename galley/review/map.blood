@@ -1,0 +1,77 @@
+namespace galley
+
+@derive(std.Json)
+pub struct PageMap {
+    pub page: u64
+    pub role: str
+    pub width: u64
+    pub height: u64
+    pub frame: Vec<u64>
+    pub runs: Vec<RunMap>
+    pub boxes: Vec<BoxMap>
+    pub links: Vec<LinkMap>
+    pub fields: Vec<FieldMap>
+    pub headings: Vec<HeadingMap>
+}
+
+@derive(std.Json)
+pub struct RunMap {
+    pub role: Role
+    pub line: Option<u64>
+    pub block: Option<u64>
+    pub x: u64
+    pub baseline: u64
+    pub width: u64
+    pub size: u64
+    pub measure: Option<u64>
+    pub hyphen: bool
+    pub words: Vec<PlacedWord>
+}
+
+@derive(std.Json)
+pub struct BoxMap { pub line: Option<u64>, pub rect: Vec<u64> }
+
+@derive(std.Json)
+pub struct LinkMap { pub line: Option<u64>, pub rect: Vec<u64>, pub target: u64, pub top: u64 }
+
+@derive(std.Json)
+pub struct FieldMap { pub line: u64, pub name: str, pub rect: Vec<u64> }
+
+@derive(std.Json)
+pub struct HeadingMap { pub label: Option<str>, pub title: str, pub top: u64 }
+
+priv fn map_run(book: Book, page: u64, run: Run) -> RunMap {
+    let x = (book.left(page) + run.x) * 1000
+    let (block, measure, hyphen): (Option<u64>, Option<u64>, bool) = match run.row {
+        .Some(row) => (.Some(row.block), .Some(row.measure * 1000), row.hyphen)
+        .None => (.None, .None, false)
+    }
+    RunMap {
+        role: run.role, line: run.line, block, x, baseline: run.baseline * 1000, width: run.width(),
+        size: run.style.size * 1000, measure, hyphen,
+        words: [PlacedWord { text: word.text.clone(), line: word.line, x: x + word.x, width: word.width } for word in run.words],
+    }
+}
+
+pub fn Book.map(book: Book, i: u64) -> PageMap {
+    let page = book.pages[i]
+    let paper = book.paper
+    let left = book.left(i)
+    PageMap {
+        page: i + 1, role: page.name(), width: paper.width * 1000, height: paper.height * 1000,
+        frame: rect(left, paper.top, paper.measure, paper.body() - page.note_height),
+        runs: [map_run(book, i, run) for run in page.runs],
+        boxes: [BoxMap { line: box.line, rect: rect(left + box.x, box.top, box.width, box.height) } for box in page.boxes],
+        links: [LinkMap {
+            line: link.line, rect: rect(left + link.x, link.top, link.width, link.height),
+            target: book.target(link.goal).page + 1, top: book.target(link.goal).top * 1000,
+        } for link in page.links],
+        fields: [FieldMap {
+            line: field.line, name: field.name.clone(), rect: rect(left + field.x, field.top, field.width, field.height),
+        } for field in page.fields],
+        headings: [HeadingMap { label: anchor.label.clone(), title: anchor.title.clone(), top: anchor.top * 1000 }
+            for anchor in book.anchors if anchor.page == i],
+    }
+}
+
+priv fn rect(x: u64, top: u64, width: u64, height: u64) -> Vec<u64> { [x * 1000, top * 1000, width * 1000, height * 1000] }

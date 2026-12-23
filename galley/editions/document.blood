@@ -1,0 +1,82 @@
+namespace galley
+
+pub fn Book.to_pdf(book: Book) -> Vec<u8> { screen_edition(book, .None) }
+
+pub fn Book.to_proof(book: Book) -> Vec<u8> { screen_edition(book, .Some(book.review())) }
+
+pub fn Book.extract(book: Book, pages: [u64]) -> Vec<u8> {
+    let media = Media { width: book.paper.width, height: book.paper.height, inset: 0 }
+    let drawn = draw_pages(book, true)
+    let sides = [drawn[page - 1].clone() for page in pages]
+    paper_edition(book, sides, media)
+}
+
+priv fn draw_pages(book: Book, flat: bool) -> Vec<galley.pdf.Canvas> {
+    let heads = running_heads(book)
+    [draw_page(book, i, heads[i], flat) for i in 0..book.pages.len()]
+}
+
+priv fn add_info(mut w: galley.pdf.Writer, book: Book) -> galley.pdf.Ref {
+    let info = "<< /Producer (Galley)"
+    if !book.title.is_empty() { info.push(" /Title ${galley.pdf.text_string(book.title)}") }
+    if !book.author.is_empty() { info.push(" /Author ${galley.pdf.text_string(book.author)}") }
+    if !book.subject.is_empty() { info.push(" /Subject ${galley.pdf.text_string(book.subject)}") }
+    info.push(" >>")
+    w.add(info)
+}
+
+priv fn language_entry(book: Book) -> str { if book.language.is_empty() { "" } else { " /Lang (${book.language})" } }
+
+priv fn screen_edition(book: Book, review: Option<Report>) -> Vec<u8> {
+    let w = galley.pdf.Writer.new()
+    let fonts = add_fonts(mut w, book.faces)
+    let layers = if review.is_some() { add_layers(mut w) } else { Layers {} }
+    let tree = w.reserve()
+    let pages: Vec<galley.pdf.Ref> = []
+    for _ in book.pages { pages.push(w.reserve()) }
+    let form = add_form(mut w, book, pages)
+    let drawn = draw_pages(book, false)
+    let media = "[0 0 ${book.paper.width} ${book.paper.height}]"
+    for i in 0..pages.len() {
+        let ink = if review is .Some(report) { mark_up(book, i, drawn[i], report) } else { drawn[i].clone() }
+        let content = w.stream("", ink.bytes())
+        let annotations = link_annotations(book, i, pages)
+        for field in form.fields[i] { annotations.push("$field ") }
+        let entry = "<< /Type /Page /Parent $tree /MediaBox $media /Contents $content"
+        entry.push(" /Resources << /Font << $fonts${layers.font} >>${layers.resources} >>")
+        if !annotations.is_empty() { entry.push(" /Annots [$annotations]") }
+        entry.push(" >>")
+        w.define(pages[i], entry)
+    }
+    w.define(tree, page_tree(pages))
+    let catalog = "<< /Type /Catalog /Pages $tree"
+    catalog.push(add_outline(mut w, book, pages))
+    catalog.push(named_destinations(book, pages))
+    catalog.push("${language_entry(book)}${form.catalog}${layers.catalog} >>")
+    let root = w.add(catalog)
+    let info = add_info(mut w, book)
+    w.finish(root, info)
+}
+
+priv fn page_tree(pages: [galley.pdf.Ref]) -> str {
+    let kids = std.text.join(["$page" for page in pages], " ")
+    "<< /Type /Pages /Count ${pages.len()} /Kids [$kids] >>"
+}
+
+priv fn paper_edition(book: Book, sides: [galley.pdf.Canvas], media: Media) -> Vec<u8> {
+    let w = galley.pdf.Writer.new()
+    let fonts = add_fonts(mut w, book.faces)
+    let entry = if has_text_answers(book) { " /Entry ${w.add(ENTRY_FONT)}" } else { "" }
+    let tree = w.reserve()
+    let pages: Vec<galley.pdf.Ref> = []
+    let m = media.inset
+    let trim = if m == 0 { "" } else { " /TrimBox [$m $m ${media.width - m} ${media.height - m}]" }
+    for side in sides {
+        let content = w.stream("", side.bytes())
+        pages.push(w.add("<< /Type /Page /Parent $tree /MediaBox [0 0 ${media.width} ${media.height}]$trim /Contents $content /Resources << /Font << $fonts$entry >> >> >>"))
+    }
+    w.define(tree, page_tree(pages))
+    let root = w.add("<< /Type /Catalog /Pages $tree${language_entry(book)} >>")
+    let info = add_info(mut w, book)
+    w.finish(root, info)
+}

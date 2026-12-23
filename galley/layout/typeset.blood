@@ -1,0 +1,283 @@
+namespace galley
+
+priv const MAX_PASSES: u64 = 16
+
+priv struct Composer {
+    book: Book
+    split: Split
+    foot: bool
+    y: u64
+    notes: Vec<NotePlan> = []
+    calls: Vec<Location> = []
+    entries: Vec<Location> = []
+}
+
+priv struct Heading { title: str, chapter: bool }
+
+pub fn Manuscript.typeset(m: Manuscript, move faces: galley.text.Faces) -> Book fails { Error } {
+    for sample in m.repertoire() {
+        if !faces.covers(sample.char) {
+            let face = if faces is .Standard { "the built-in fonts have" } else { "the font has" }
+            fail .Line { line: sample.line, message: "$face no ${galley.truetype.character_name(sample.char)}" }
+        }
+    }
+    let folios: Vec<u64> = Vec.filled(headings_of(m).len(), 1)
+    for pass in 1..=MAX_PASSES {
+        let book = compose(m, faces, folios)?
+        let actual = [anchor.page + 1 for anchor in book.anchors]
+        if m.first_page_reference.is_none() || actual == folios {
+            book.passes = pass
+            book.faces = move faces
+            return book
+        }
+        folios = actual
+    }
+    fail .Line { line: m.first_page_reference ?? 1, message: "the page references never settle, add a page break near one" }
+}
+
+priv fn headings_of(m: Manuscript) -> Vec<Heading> {
+    let headings = [
+        Heading { title: block.text(), chapter: block.kind is .Chapter(_) }
+        for block in m.blocks if block.kind is .Chapter(_) | .Section(_)
+    ]
+    if m.has_endnotes() && m.settings.notes is .End { title, .. } { headings.push(Heading { title: title.clone(), chapter: true }) }
+    if m.settings.index is .Some(index) { headings.push(Heading { title: index.title.clone(), chapter: true }) }
+    headings
+}
+
+priv fn compose(m: Manuscript, faces: galley.text.Faces, folios: [u64]) -> Book fails { Error } {
+    let s = m.settings
+    let c = Composer {
+        split: s.split, foot: s.notes is .Foot, y: s.paper.top, notes: plan_notes(m, faces)?,
+        book: Book {
+            paper: s.paper, design: s.design, crop_marks: s.crop_marks, creep: s.creep,
+            title: s.title.clone(), author: s.author.clone(), subject: s.subject.clone(), language: s.language.clone(),
+            subjects: [Subject { name: term.name.clone(), line: term.line } for term in m.terms],
+        },
+    }
+    if s.cover is .Some(line) { place_cover(mut c.book, faces, line)? }
+    if s.contents is .Some(contents) { place_contents(mut c.book, faces, headings_of(m), contents)? }
+    let pieces: Vec<Piece> = []
+    for block in m.blocks { pieces.push(set_block(m, faces, folios, block)?) }
+    for i in 0..pieces.len() { place_piece(mut c, m, faces, pieces, i)? }
+    match s.notes {
+        .Foot => place_footnotes(mut c, faces)
+        .End { title, line } => place_endnotes(mut c, faces, title, line)?
+    }
+    if s.index is .Some(index) { place_index(mut c.book, faces, index)? }
+    number_contents(mut c.book, faces)
+    c.book.notes = [
+        PlacedNote { marker: c.notes[i].marker.clone(), line: c.notes[i].line, call: c.calls[i], entry: c.entries[i] }
+        for i in 0..c.notes.len()
+    ]
+    c.book
+}
+
+priv fn place_piece(mut c: Composer, m: Manuscript, faces: galley.text.Faces, pieces: [Piece], i: u64) fails { Error } {
+    let block = m.blocks[i]
+    match pieces[i] {
+        .PageBreak => c.y = c.book.paper.top
+        .Lines { lines } => place_lines(mut c, m, faces, pieces, i, lines)?
+        .Grid(grid) => place_grid(mut c, faces, grid)?
+        .Chart(chart) => place_chart(mut c, faces, chart)
+        .Prompt { rows, height } => {
+            let page = make_room(mut c, 10, height)
+            draw_prompt(mut c.book.pages[page], faces, c.book.paper.measure, block, rows, height, c.y)
+            c.y += height
+        }
+        .Rules { count } => {
+            let page = make_room(mut c, 10, count * RULE_HEIGHT)
+            for rule in 1..=count {
+                draw_rule(mut c.book.pages[page], c.book.paper.measure, c.y + rule * RULE_HEIGHT - 1, block.line)
+            }
+            c.y += count * RULE_HEIGHT
+        }
+    }
+}
+
+priv fn reserved(c: Composer) -> u64 {
+    if c.y == c.book.paper.top || c.book.pages.is_empty() { 0 } else { c.book.pages[c.book.pages.len() - 1].note_height }
+}
+
+priv fn bottom(c: Composer) -> u64 { c.book.paper.bottom - reserved(c) }
+
+priv fn make_room(mut c: Composer, gap: u64, height: u64) -> u64 {
+    let top = c.book.paper.top
+    if c.y + gap + height > bottom(c) { c.y = top }
+    if c.y == top { c.book.pages.push(Page {}) } else { c.y += gap }
+    c.book.pages.len() - 1
+}
+
+priv fn open_right_page(mut book: Book) {
+    if book.design is .Book && book.pages.len() % 2 == 1 { book.pages.push(Page { role: .Blank }) }
+}
+
+priv fn gap_above(blocks: [Block], i: u64) -> u64 {
+    let kind = blocks[i].kind
+    if kind.is_item() && i > 0 && blocks[i - 1].kind.is_item() { return 4 }
+    if kind is .Title | .Section(_) { 21 } else { 10 }
+}
+
+priv fn note_cost(c: Composer, lines: [Line], existing: u64) -> u64 {
+    let cost: u64 = 0
+    if !c.foot { return 0 }
+    for line in lines {
+        for note in line.notes {
+            if cost == 0 && existing == 0 { cost = NOTE_SEPARATOR }
+            cost += c.notes[note].height + NOTE_GAP
+        }
+    }
+    cost
+}
+
+priv fn first_fragment(split: Split, lines: u64) -> u64 {
+    if lines < split.before + split.after { lines } else { split.before }
+}
+
+priv fn fragment(split: Split, room: u64, remaining: u64, continues: bool) -> u64 {
+    if room >= remaining { return remaining }
+    let least = if continues { std.num.max(split.before, split.after) } else { split.before }
+    if room < least || remaining < least + split.after { 0 } else { std.num.min(room, remaining - split.after) }
+}
+
+priv fn height_kept(c: Composer, m: Manuscript, pieces: [Piece], from: u64, existing: u64) -> u64 {
+    let reserved = existing
+    let total: u64 = 0
+    for i in from..pieces.len() {
+        let block = m.blocks[i]
+        let lines = match pieces[i] {
+            .PageBreak => return total
+            .Grid(grid) => return total + 16 + grid.rows[0].height + grid.rows[1].height
+            .Chart(chart) => return total + 14 + chart_height(chart)
+            .Prompt { height, .. } => return total + 10 + height
+            .Rules { count } => return total + 10 + count * RULE_HEIGHT
+            .Lines { lines } => lines.view_of()
+        }
+        if block.kind is .Chapter(_) && i > from { return total }
+        if i > from { total += gap_above(m.blocks, i) }
+        let whole = block.kind is .Title | .Section(_) || !(block.flow.keep is .Loose)
+        let count = if whole { lines.len() } else { first_fragment(c.split, lines.len()) }
+        let notes = note_cost(c, lines[..count], reserved)
+        total += count * style_of(block.kind).leading + notes
+        reserved += notes
+        let leads = i == from && block.kind is .Title | .Section(_)
+        if total > c.book.paper.body() || !(leads || block.flow.keep is .WithNext { .. }) { return total }
+    }
+    total
+}
+
+priv fn place_lines(
+    mut c: Composer, m: Manuscript, faces: galley.text.Faces, pieces: [Piece], i: u64, lines: [Line],
+) fails { Error } {
+    let paper = c.book.paper
+    let block = m.blocks[i]
+    let style = style_of(block.kind)
+    let chapter = block.kind is .Chapter(_)
+    let drop: u64 = if chapter { CHAPTER_DROP } else { 0 }
+    if block.kind.is_heading() && drop + style.leading * lines.len() > paper.body() {
+        fail .Line { line: block.line, message: "the heading is taller than a page" }
+    }
+    if chapter {
+        open_right_page(mut c.book)
+        c.book.pages.push(Page { role: .Chapter { title: block.text() } })
+        c.y = paper.top + drop
+    } else {
+        let existing = reserved(c)
+        let kept = height_kept(c, m, pieces, i, existing)
+        if block.flow.keep.line() is .Some(line) && existing + kept > paper.body()
+            && height_kept(c, m, pieces, i, 0) > paper.body() {
+            fail .Line { line, message: "the text kept together is taller than a page" }
+        }
+        if c.y != paper.top {
+            let gap = gap_above(m.blocks, i)
+            if c.y + gap + kept > bottom(c) { c.y = paper.top } else { c.y += gap }
+        }
+    }
+    let at: u64 = 0
+    while at < lines.len() {
+        let count = fitting_lines(c, lines[at..], style.leading, at > 0)
+        if count == 0 {
+            if c.y == paper.top { fail .Line { line: block.line, message: "the text and its footnotes do not fit on one page" } }
+            c.y = paper.top
+            continue
+        }
+        if c.y == paper.top { c.book.pages.push(Page {}) }
+        let page = c.book.pages.len() - 1
+        reserve_notes(mut c, page, lines[at..at + count])
+        if at == 0 { mark_start(mut c.book, faces, block, page, c.y) }
+        for index in at..at + count {
+            let after_hyphen = index > 0 && lines[index - 1].hyphen
+            place_line(mut c, faces, block, lines[index], index, lines.len(), after_hyphen, page)
+            c.y += style.leading
+        }
+        at += count
+        if at < lines.len() { c.y = paper.top }
+    }
+}
+
+priv const CHAPTER_DROP: u64 = 72
+
+priv fn fitting_lines(c: Composer, lines: [Line], leading: u64, continues: bool) -> u64 {
+    let existing = reserved(c)
+    let room = bottom(c) - c.y
+    let count: u64 = 0
+    while count < lines.len() && (count + 1) * leading + note_cost(c, lines[..count + 1], existing) <= room { count += 1 }
+    fragment(c.split, count, lines.len(), continues)
+}
+
+priv fn mark_start(mut book: Book, faces: galley.text.Faces, block: Block, page: u64, top: u64) {
+    match block.kind {
+        .Chapter { label } | .Section { label } => {
+            let chapter = block.kind is .Chapter(_)
+            book.anchors.push(Anchor { title: block.text(), label: label.clone(), chapter, page, top })
+        }
+        .Bullet => mark_item(mut book.pages[page], faces, "-", top, block.line)
+        .Number { number } => mark_item(mut book.pages[page], faces, "$number.", top, block.line)
+        _ => {}
+    }
+}
+
+priv fn mark_item(mut page: Page, faces: galley.text.Faces, mark: str, top: u64, line: u64) {
+    let x = 16 - faces.width(ITEM_MARKER, mark) / 1000
+    page.runs.push(plain_run(faces, .Marker, ITEM_MARKER, x, top + TEXT.size, mark, .Some(line)))
+}
+
+priv fn place_line(
+    mut c: Composer, faces: galley.text.Faces, block: Block, line: Line, index: u64, count: u64, after_hyphen: bool, page: u64,
+) {
+    let style = style_of(block.kind)
+    let top = c.y
+    for j in 0..line.words.len() {
+        let word = block.words[line.first + j]
+        if !after_hyphen || j > 0 {
+            for subject in word.subjects { register(mut c.book.subjects[subject], page, top, word.line) }
+        }
+        let (goal, at): (Goal, u64) = match word.mark {
+            .None => continue
+            .Page { heading, at } => (.Heading { anchor: heading }, at)
+            .Note { note, at } => {
+                c.calls.push(Location { page, top })
+                (.Note { note }, at)
+            }
+        }
+        let placed = line.words[j]
+        let start = line.x * 1000 + placed.x + faces.width(style, word.text[..at])
+        let end = line.x * 1000 + placed.x + placed.width - faces.width(style, word.text[at..])
+        c.book.pages[page].links.push(Link {
+            goal, line: .Some(word.line), x: start / 1000, width: galley.text.round_up(end) - start / 1000, top, height: style.size + 3,
+        })
+    }
+    c.book.pages[page].runs.push(Run {
+        role: role_of(block.kind), style, x: line.x, baseline: top + style.size, words: line.words.clone(), line: line.words[0].line,
+        row: .Some(RowPlace {
+            block: block.line, index, count, measure: line.measure, justified: line.justified, hyphen: line.hyphen,
+        }),
+    })
+}
+
+priv fn register(mut subject: Subject, page: u64, top: u64, line: u64) {
+    let last = subject.places.len()
+    if last > 0 && subject.places[last - 1].page == page { subject.places[last - 1].count += 1 } else {
+        subject.places.push(Occurrence { page, top, line })
+    }
+}

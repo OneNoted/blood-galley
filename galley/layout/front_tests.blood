@@ -1,0 +1,52 @@
+namespace galley
+
+test "a cover, contents and blank versos put every chapter on a right-hand page" {
+    let book = set("@style book\n@cover Crossings\n@author Julian Reed\n@contents\n@chapter North")?
+    assert [page.name() for page in book.pages] == ["cover", "blank", "contents", "blank", "chapter"]
+    assert page_texts(book, 0) == ["Crossings", "Julian Reed"] && page_texts(book, 2) == ["Contents", "North", "5"]
+    let chapters = set("@style book\n@contents\n# Tides\n@chapter Flood\nIn\n## Peak\n@chapter Ebb\nOut")?
+    assert [anchor.page for anchor in chapters.anchors] == [4, 4, 6] && chapters.pages[3].role is .Blank && chapters.pages[5].role is .Blank
+    assert page_texts(chapters, 0)[4] == "5"
+}
+
+test "a report needs no blank pages" {
+    let book = set("Intro\n---\n@chapter Spring\nText")?
+    assert book.pages.len() == 2 && book.anchors[0].page == 1
+    let cover = set("@cover Marshes\n## Blades")?
+    assert cover.pages.len() == 2 && cover.anchors[0].page == 1
+}
+
+test "contents continue on a second page under the given title" {
+    let items = ""
+    for i in 0..15 { items.push("## Item $i\n") }
+    let book = set("@paper a5\n@notes end Sources\n@contents Index\nText[^n]\n@note n About this book.\n$items")?
+    assert page_texts(book, 1)[0] == "Index" && book.pages[2].role is .Body && book.anchors[15].title == "Sources"
+    let plain = set("@contents\n# Notes\n$items$items")?
+    assert page_texts(plain, 0)[0] == "Contents" && page_texts(plain, 1)[0] == "Contents (continued)"
+    let chapter = set("@paper a5\n@style book\n@contents\n@chapter Moss\n$items")?
+    assert chapter.anchors[0].page == 2 && !(chapter.pages[1].role is .Blank)
+}
+
+test "sections under a chapter are indented in the contents" {
+    let runs = set("@contents\n## Preface\n@chapter North\n## Birch")?.pages[0].runs
+    assert runs[1].x == 0 && runs[2].x == 0 && runs[3].x == 16 && runs[2].style.face is .Bold
+}
+
+test "front matter that cannot be set is refused at its setting" {
+    assert refusal("@contents\n# Alone") == "line 1: @contents needs a chapter or section"
+    assert refusal("@paper a5\n@cover${std.text.repeat(" West", 40)}\nText") == "line 2: the cover text is taller than the page"
+    assert refusal("@cover West\n@author Ω\nText").starts_with("line 1") && refusal("@author Ω\nText") == "accepted"
+}
+
+test "running heads name the book on the left and the chapter on the right" {
+    let book = set("@style book\n@paper a5\n# Voyage\n@chapter North\nOne\n---\nTwo\n---\nThree")?
+    assert running_heads(book) == ["", "", "", "Voyage", "North"]
+    let long = "Harbours${std.text.repeat(" west", 15)}"
+    let short = shorten(book, long)
+    assert short.len() < long.len() && book.faces.width(RUNNING, short) <= 324000 && book.faces.width(RUNNING, "$short west") > 324000
+}
+
+test "mirrored margins shift every page but the cover" {
+    let book = set("@paper a5\n@style book\n@cover Song\nBody")?
+    assert book.left(0) == 48 && book.left(1) == 40 && book.left(2) == 56
+}

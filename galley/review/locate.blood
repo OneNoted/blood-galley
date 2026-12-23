@@ -1,0 +1,64 @@
+namespace galley
+
+@derive(std.Json)
+pub struct Spot {
+    pub page: u64
+    pub x: u64
+    pub y: u64
+    pub hit: Hit
+}
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "lowercase")
+pub enum Hit {
+    Field { line: u64, name: str }
+    Link { line: Option<u64>, target: u64, top: u64 }
+    Run { role: Role, line: Option<u64>, word: Option<str> }
+    Box { line: Option<u64> }
+    Paper
+}
+
+pub fn Book.locate(book: Book, page: u64, x: u64, y: u64) -> Spot fails { Error } {
+    if page == 0 || page > book.pages.len() { fail .Place { message: "the book has pages 1 to ${book.pages.len()}, not $page" } }
+    if x >= book.paper.width * 1000 || y >= book.paper.height * 1000 {
+        fail .Place { message: "the page is ${book.paper.width} by ${book.paper.height} pt" }
+    }
+    Spot { page, x, y, hit: find_hit(book, page - 1, x, y) }
+}
+
+priv fn covers(x: u64, y: u64, left: u64, top: u64, width: u64, height: u64) -> bool {
+    x >= left * 1000 && x < (left + width) * 1000 && y >= top * 1000 && y < (top + height) * 1000
+}
+
+priv fn find_hit(book: Book, i: u64, x: u64, y: u64) -> Hit {
+    let page = book.pages[i]
+    let left = book.left(i)
+    for field in page.fields {
+        if covers(x, y, left + field.x, field.top, field.width, field.height) {
+            return .Field { line: field.line, name: field.name.clone() }
+        }
+    }
+    for link in page.links {
+        if covers(x, y, left + link.x, link.top, link.width, link.height) {
+            let target = book.target(link.goal)
+            return .Link { line: link.line, target: target.page + 1, top: target.top * 1000 }
+        }
+    }
+    for back in 1..=page.runs.len() {
+        let run = page.runs[page.runs.len() - back]
+        let start = (left + run.x) * 1000
+        if y < (run.baseline - run.style.size) * 1000 || y >= (run.baseline + 3) * 1000 { continue }
+        if x < start || x >= start + run.width() { continue }
+        for word in run.words {
+            if x >= start + word.x && x < start + word.x + word.width {
+                return .Run { role: run.role, line: word.line, word: .Some(word.text.clone()) }
+            }
+        }
+        return .Run { role: run.role, line: run.line, word: .None }
+    }
+    for back in 1..=page.boxes.len() {
+        let box = page.boxes[page.boxes.len() - back]
+        if covers(x, y, left + box.x, box.top, box.width, box.height) { return .Box { line: box.line } }
+    }
+    .Paper
+}

@@ -1,0 +1,76 @@
+namespace galley
+
+pub struct Term {
+    pub name: str
+    pub line: u64
+    priv spellings: Vec<Vec<str>>
+}
+
+priv struct Spelling { subject: u64, words: Vec<str> }
+
+priv fn term_word(word: str) -> str {
+    let out = ""
+    let pending = ""
+    for char in word.chars() {
+        let letter = std.text.from_scalar(char)
+        if ".,:;!?()[]{}\"'“”‘’".contains(letter) {
+            if !out.is_empty() { pending.push(letter) }
+            continue
+        }
+        out.push(pending)
+        pending = ""
+        out.push(std.text.ascii_lower_str(letter))
+    }
+    out
+}
+
+priv fn declare_term(mut p: Parser, text: str) fails { Error } {
+    let names = text.split("|")
+    let spellings: Vec<Vec<str>> = []
+    for name in names {
+        let words = [term_word(word) for word in name.split_whitespace()]
+        if words.is_empty() || words.contains("") { fail refuse(p, "expected a term or alias") }
+        if spellings.contains(words) { fail refuse(p, "repeated spelling ${std.text.join(words, " ")}") }
+        spellings.push(words)
+    }
+    let term = Term { name: names[0].trim(), line: p.line, spellings }
+    for other in p.manuscript.terms {
+        if other.spellings[0] == term.spellings[0] { fail refuse(p, "term ${term.name} is already on line ${other.line}") }
+    }
+    p.manuscript.terms.push(term)
+}
+
+priv fn Term.key(term: Term) -> str { std.text.join(term.spellings[0], " ") }
+
+priv fn bind_terms(mut m: Manuscript) {
+    m.terms.sort_by { a, b => std.text.cmp(a.key(), b.key()) }
+    let starts: Map<str, Vec<Spelling>> = Map.new()
+    for subject in 0..m.terms.len() {
+        for words in m.terms[subject].spellings {
+            starts.push_entry(words[0].clone(), Spelling { subject, words: words.clone() })
+        }
+    }
+    for block in mut m.blocks {
+        if block.kind.is_prose() || block.kind is .Chapter(_) | .Section(_) { find_terms(mut block.words, starts) }
+    }
+}
+
+priv fn find_terms(mut words: Vec<Word>, starts: Map<str, Vec<Spelling>>) {
+    let keys = [if word.mark is .Page { .. } { "" } else { term_word(word.text) } for word in words]
+    for i in 0..keys.len() {
+        let .Some(spellings) = starts.get_view(keys[i]) else { continue }
+        for spelling in spellings.view_of() {
+            if !words[i].subjects.contains(spelling.subject) && spelled_at(keys, i, spelling.words) {
+                words[i].subjects.push(spelling.subject)
+            }
+        }
+    }
+}
+
+priv fn spelled_at(keys: [str], at: u64, words: [str]) -> bool {
+    if at + words.len() > keys.len() { return false }
+    for i in 0..words.len() {
+        if keys[at + i] != words[i] { return false }
+    }
+    true
+}

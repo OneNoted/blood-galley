@@ -1,0 +1,161 @@
+namespace galley
+
+test "a page break never leaves a single line on either side" {
+    let split = Split {}
+    assert fragment(split, 1, 4, false) == 0 && fragment(split, 2, 3, false) == 0
+    assert fragment(split, 4, 5, false) == 3 && fragment(split, 3, 5, false) == 3 && fragment(split, 4, 1, false) == 1
+    let strict = Split { before: 2, after: 4 }
+    assert fragment(strict, 3, 10, false) == 3 && fragment(strict, 3, 10, true) == 0
+    assert fragment(strict, 6, 8, true) == 4 && fragment(strict, 6, 7, true) == 0 && fragment(strict, 1, 1, false) == 1
+}
+
+test "the split setting moves lines over the page turn" {
+    let plain = set("@paper a5\n${digits(28)}")?
+    let strict = set("@paper a5\n@split 2 4\n${digits(28)}")?
+    assert plain.pages[1].runs.len() == 2 && strict.pages[0].runs.len() == 24 && strict.pages[1].runs.len() == 4
+    let source = "${std.text.repeat("Body\n\n", 14)}## Keep\n${digits(7)}"
+    assert set("@paper a5\n$source")?.anchors[0].page == 0
+    let kept = set("@paper a5\n@split 4 3\n$source")?
+    assert kept.anchors[0].page == 1 && kept.pages[1].runs.len() == 8
+}
+
+test "page breaks coalesce and never make an empty page" {
+    let book = set("---\n# North\n> A pull quote.\n---\n---\nSouth\n---")?
+    assert book.pages.len() == 2 && book.pages[0].runs.len() == 2
+    assert book.pages[0].runs[1].x == 24 && book.pages[1].runs[0].baseline == 86
+}
+
+test "a heading stays with the paragraph, chart or table below it" {
+    let book = set("${std.text.repeat("Line\n\n", 24)}## Section\nNext")?
+    assert book.pages.len() == 2 && page_texts(book, 1) == ["Section", "Next"]
+    let lines = std.text.repeat("Line\n\n", 22)
+    assert page_texts(set("$lines## Survey\n@bar 7 North\n@bar 6 South\n@bar 5 West\n@bar 3 East")?, 1)[0] == "Survey"
+    assert page_texts(set("$lines## Survey\n| Region | Count |\n| East | 4 |")?, 1)[0] == "Survey"
+}
+
+test "list items hang and numbering starts again after a paragraph" {
+    let book = set("+ First\n+ Second\nInterlude\n+ Third\n- Last")?
+    let runs = book.pages[0].runs
+    assert page_texts(book, 0) == ["1.", "First", "2.", "Second", "Interlude", "1.", "Third", "-", "Last"]
+    assert runs[0].baseline == runs[1].baseline && runs[1].x == 24 && runs[3].baseline - runs[1].baseline == 21
+}
+
+test "a heading never runs over more than one page" {
+    assert refusal("@paper a5\n##${std.text.repeat(" Example", 180)}") == "line 2: the heading is taller than a page"
+}
+
+test "kept text moves as one and a chain of captions stays together" {
+    let book = set("@paper a5\n${digits(22)}\n\n@keep\n${digits(7)}\n\nNext.")?
+    assert book.pages[0].runs.len() == 22 && book.pages[1].runs.len() == 8
+    let source = "@paper a5\n${digits(23)}\n@keep next\nSurvey results\n"
+    assert page_texts(set("$source@bar 4 North\n@bar 6 South")?, 1)[0] == "Survey results"
+    assert page_texts(set("$source| Area | Count |\n| North | 4 |")?, 1)[0] == "Survey results"
+    let chain = set("@paper a5\n${digits(23)}\n@keep next\nLead\n@keep next\nDetails\n\n${digits(4)}")?
+    assert chain.pages[0].runs.len() == 23 && page_texts(chain, 1)[0] == "Lead"
+    assert refusal("@paper a5\n@keep\n${digits(28)}") == "line 2: the text kept together is taller than a page"
+    assert refusal("@paper a5\n@keep next\n${digits(20)}\n@keep\n${digits(9)}").starts_with("line 2")
+}
+
+test "alignment works inside the narrowed frame and ends with its block" {
+    let runs = set("@paper a5\n@align center\n@inset 20 24\n@keep\n1234\n@align right\n1234\n\n1234")?.pages[0].runs
+    assert runs[0].x == 148 && runs[1].x == 300 && runs[2].x == 0
+    assert runs[0].row is .Some(row) && row.measure == 280
+}
+
+test "first and continuation lines have their own indents, also after a page turn" {
+    let runs = set("@paper a5\n@inset 90 114\n@indent 60\n1111111111 2222222222 333333")?.pages[0].runs
+    assert runs.len() == 2 && runs[0].x == 150 && runs[1].x == 90
+    assert runs[0].row is .Some(first) && first.measure == 60 && runs[1].row is .Some(rest) && rest.measure == 120
+    let hanging = set("@paper a5\n@hang 30\n${digits(30)}")?
+    assert hanging.pages[0].runs[0].x == 0 && hanging.pages[0].runs[1].x == 30 && hanging.pages[1].runs[0].x == 30
+}
+
+test "book paragraphs are justified except where the text says otherwise" {
+    let book = set("@style book\n@paper a5\n${std.text.repeat("Dawn on the shore. ", 18)}")?
+    let runs = book.pages[0].runs
+    assert runs[0].row is .Some(row) && row.justified && runs[runs.len() - 1].row is .Some(last) && !last.justified
+    for control in ["@balance", "@align left"] {
+        assert set("@style book\n$control\n${digits(3)}")?.pages[0].runs[0].row is .Some(row) && !row.justified
+    }
+    let narrow = set("@paper a5\n@inset 140 140\n@align justify\n1 2 3 4 5 6 7 8")?.pages[0].runs[0]
+    assert narrow.width() <= 44000 && narrow.width() > 43900
+}
+
+test "balanced text shares its slack and keeps the fewest lines" {
+    let source = "@inset 120 120\n111 222 333 444 555 666"
+    assert page_texts(set("@paper a5\n$source")?, 0)[0] == "111 222 333 444"
+    assert page_texts(set("@paper a5\n@balance\n$source")?, 0) == ["111 222 333", "444 555 666"]
+    let split = set("@paper a5\n@hyphen house-boat\n@tie a\n@balance\n@inset 144 144\nhouseboat a b")?
+    assert page_texts(split, 0) == ["house-", "boat", "a b"]
+}
+
+test "balanced headings center every line and leave the bookmark whole" {
+    let title = "North by the waterfront and south by the harbour"
+    let book = set("@paper a5\n@align center\n@balance\n@label start\n## $title\nBody")?
+    let runs = book.pages[0].runs
+    assert runs.len() == 3 && book.anchors[0].title == title && runs[2].x == 0
+    for i in 0..2 { assert runs[i].x == (324000 - runs[i].width()) / 2000 }
+}
+
+test "an exact line count respects ties, frames, notes and page breaks" {
+    assert page_texts(set("@balance\n@lines 3\n111 222 333 444 555 666")?, 0) == ["111 222", "333 444", "555 666"]
+    assert refusal("@tie a\n@lines 2\na b") == "line 3: the text does not fit exactly 2 lines"
+    assert refusal("@paper a5\n@inset 140 140\n@lines 2\n12345678 222").contains("'12345678' is wider than 44 pt")
+    assert refusal("@lines 12\n${std.text.repeat("i ", 1025)}").contains("1024 words")
+    let book = set("@paper a5\n@notes foot\n@hyphen house-boat\n@label start\n## Bay\n@lines 4\n@inset 144 144\nhouseboat [[start]] [^a]\n@note a A dock.")?
+    let page = book.pages[0]
+    assert page_texts(book, 0)[1] == "house-" && page_texts(book, 0)[2] == "boat"
+    assert page.links[0].top == page.runs[3].baseline - 12 && page.links[1].top == page.runs[4].baseline - 12
+    assert set("@paper a5\n${digits(24)}\n\n@keep\n@lines 5\n1 2 3 4 5")?.pages[1].runs.len() == 5
+}
+
+test "tied words share a line and keep the gap between them" {
+    let book = set("@paper a5\n@tie page\n@label here\n## Bay\n@inset 144 144\n11 page [[here]]")?
+    assert page_texts(book, 0) == ["Bay", "11", "page 1"]
+    assert book.pages[0].links[0].top == book.pages[0].runs[2].baseline - 12
+    assert refusal("@paper a5\n@tie Dr.\n@tie A.\n@inset 144 144\nDr. A. Finch").contains("tied after 'Dr.'")
+}
+
+test "words keep their manuscript line when a paragraph is joined or split" {
+    let runs = set("@paper a5\n@hyphen house-boat\n@inset 144 144\nhouseboat\na")?.pages[0].runs
+    assert runs[1].text() == "boat a" && runs[1].line is .Some(4)
+    assert runs[1].words[0].line is .Some(4) && runs[1].words[1].line is .Some(5)
+}
+
+test "page references settle on the page they print" {
+    let book = set("@style book\n@cover Tides\n@contents\n@label first\n@chapter Tide\nTurn to p.[[last]].\n@label last\n@chapter Tide\n- Return ([[first]]).")?
+    assert book.passes == 2 && page_texts(book, 4)[1] == "Turn to p.7." && page_texts(book, 6)[2] == "Return (5)."
+    let both = set("@label here\n## Start\n[[here]] and [[there]].\n---\n@label there\n## End")?
+    assert page_texts(both, 0)[1] == "1 and 2."
+    assert set("@label a\n## A\nSee [[a]].")?.passes == 1
+}
+
+test "a two-digit page number can push a heading and be set again" {
+    let source = "@paper a5\n${std.text.repeat("First\n---\n", 8)}${std.text.repeat("Row\n\n", 14)}${std.text.repeat("1", 52)} [[end]]\n## Turn\nNext\n---\n@label end\n## Last"
+    let book = set(source)?
+    assert book.passes == 3 && book.anchors[0].page == 9 && book.anchors[1].page == 10
+    assert page_texts(book, 8)[15] == "11"
+}
+
+test "link areas leave out punctuation and follow alignment" {
+    let list = set("@style book\n@paper a5\n@label start\n## Home\n---\n- ([[start]]).")?.pages[1].links
+    assert list[0].x == 27 && list[0].width == 7
+    let right = set("@label home\n## Home\n@align right\n@inset 40 20\n[[home]]")?.pages[0].links
+    assert right[0].x == 429 && right[0].width == 6
+    let note = set("@notes foot\n123[^a].\n@note a Background.")?
+    assert note.pages[0].links[0].x == 18 && note.pages[0].links[0].width == 14
+}
+
+test "links over many lines keep their own targets" {
+    let source = "@paper a5\n@label one\n## North\n${std.text.repeat("See [[two]], then [[one]]. ", 150)}\n@label two\n## South"
+    let book = set(source)?
+    let count: u64 = 0
+    for page in book.pages {
+        for link in page.links {
+            assert link.goal == Goal.Heading { anchor: 1 - count % 2 }
+            assert link.width >= 6 && link.width <= 7
+            count += 1
+        }
+    }
+    assert book.pages.len() > 1 && count == 300
+}

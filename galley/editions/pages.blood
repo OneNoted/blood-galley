@@ -1,0 +1,116 @@
+namespace galley
+
+priv const TEXT_INK: galley.pdf.Ink = galley.pdf.Ink { red: 10, green: 18, blue: 20 }
+priv const HEADING_INK: galley.pdf.Ink = galley.pdf.Ink { red: 68, green: 19, blue: 8 }
+
+priv fn font_name(face: galley.text.Face) -> str { if face is .Bold { "Head" } else { "Body" } }
+
+priv fn draw_page(book: Book, i: u64, heading: str, flat: bool) -> galley.pdf.Canvas {
+    let canvas = galley.pdf.Canvas.new(book.paper.height)
+    let page = book.pages[i]
+    let left = book.left(i)
+    if page.role is .Blank { return canvas }
+    if !(page.role is .Cover) { draw_head(mut canvas, book, i, heading) }
+    for box in page.boxes {
+        canvas.fill(box.ink)
+        canvas.rect(left + box.x, box.top, box.width, box.height)
+    }
+    for run in page.runs { draw_run(mut canvas, book.faces, run, left) }
+    if flat { for field in page.fields { draw_answer(mut canvas, field, left, book.paper.height) } }
+    if !(page.role is .Cover) { draw_foot(mut canvas, book, i) }
+    canvas
+}
+
+priv fn draw_run(mut canvas: galley.pdf.Canvas, faces: galley.text.Faces, run: Run, left: u64) {
+    if run.role is .Quote {
+        canvas.fill(RUST)
+        canvas.rect(left, run.baseline - 18, 3, 23)
+    }
+    let numbers_note = run.role is .Note && run.style.face is .Bold
+    canvas.fill(if numbers_note || run.role is .Heading | .Marker { HEADING_INK } else { TEXT_INK })
+    canvas.begin_text(font_name(run.style.face), run.style.size, left + run.x, run.baseline)
+    let gaps = gaps_of(faces, run)
+    if gaps.is_empty() { return canvas.show(faces.encode(run.text())) }
+    let last = run.words.len() - 1
+    let strings: Vec<std.bytes.Bytes> = []
+    for j in 0..last { strings.push(faces.encode("${run.words[j].text} ")) }
+    strings.push(faces.encode(run.words[last].text))
+    canvas.show_spaced(strings, gaps)
+}
+
+priv fn gaps_of(faces: galley.text.Faces, run: Run) -> Vec<i64> {
+    if !(run.row is .Some(row) && row.justified) { return [] }
+    let space = faces.width(run.style, " ")
+    let gaps: Vec<i64> = []
+    let moved = false
+    for j in 1..run.words.len() {
+        let before = run.words[j - 1]
+        let natural = before.x + before.width + space
+        let gap = (natural.to_i64() - run.words[j].x.to_i64()) / run.style.size.to_i64()
+        moved = moved || gap != 0
+        gaps.push(gap)
+    }
+    if moved { gaps } else { [] }
+}
+
+priv fn draw_text(mut canvas: galley.pdf.Canvas, book: Book, i: u64, baseline: u64, text: str) {
+    canvas.fill(TEXT_INK)
+    canvas.begin_text("Head", RUNNING.size, outer_edge(book, i, text), baseline)
+    canvas.show(book.faces.encode(text))
+}
+
+priv fn outer_edge(book: Book, i: u64, text: str) -> u64 {
+    let left = book.left(i)
+    if book.design is .Report || i % 2 == 1 { left } else { left + book.paper.measure - book.faces.points(RUNNING, text) }
+}
+
+priv fn draw_head(mut canvas: galley.pdf.Canvas, book: Book, i: u64, heading: str) {
+    let left = book.left(i)
+    let opens = book.pages[i].role is .Chapter(_) | .Index(_)
+    if book.design is .Book && opens {
+        canvas.fill(RUST)
+        canvas.rect(left, book.paper.top + 45, 44, 3)
+        return
+    }
+    let text = shorten(book, heading)
+    if !text.is_empty() { draw_text(mut canvas, book, i, book.paper.top - 28, text) }
+    if book.design is .Report {
+        canvas.fill(RUST)
+        canvas.rect(left, book.paper.top - 15, book.paper.measure, 1)
+    }
+}
+
+priv fn draw_foot(mut canvas: galley.pdf.Canvas, book: Book, i: u64) {
+    let text = if book.design is .Book { "${i + 1}" } else { "${i + 1}  /  ${book.pages.len()}" }
+    draw_text(mut canvas, book, i, book.paper.bottom + 32, text)
+}
+
+priv fn shorten(book: Book, heading: str) -> str {
+    let text = ""
+    for word in heading.words_views() {
+        let longer = if text.is_empty() { word.to_owned() } else { "$text $word" }
+        if book.faces.width(RUNNING, longer) > book.paper.measure * 1000 { return text }
+        text = longer
+    }
+    text
+}
+
+priv fn running_heads(book: Book) -> Vec<str> {
+    let heads: Vec<str> = []
+    let title = ""
+    let chapter = ""
+    let facing = book.design is .Book
+    for i in 0..book.pages.len() {
+        let page = book.pages[i]
+        let opens = page.role is .Chapter(_) | .Index(_)
+        match page.role {
+            .Chapter { title } | .Index { title } => chapter = title.clone()
+            _ => {}
+        }
+        heads.push(if page.role is .Cover | .Blank || (facing && opens) { "" }
+            else if facing && i % 2 == 0 && !chapter.is_empty() { chapter.clone() }
+            else { title.clone() })
+        for run in page.runs { if run.role is .Title { title = book.title.clone() } }
+    }
+    heads
+}

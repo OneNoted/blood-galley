@@ -1,0 +1,78 @@
+namespace galley
+
+priv const NOTE_SEPARATOR: u64 = 14
+priv const NOTE_GAP: u64 = 6
+
+priv struct NotePlan { marker: str, rows: Vec<str>, height: u64, line: u64 }
+
+priv fn plan_notes(m: Manuscript, faces: galley.text.Faces) -> Vec<NotePlan> fails { Error } {
+    let paper = m.settings.paper
+    let plans: Vec<NotePlan> = []
+    for i in 0..m.notes.len() {
+        let line = m.notes[i].line
+        let marker = "[${i + 1}]"
+        if faces.points(NOTE_MARKER, marker) > 28 { fail .Line { line, message: "the note number is too wide" } }
+        let rows = wrap_at(faces, NOTE, m.notes[i].text, paper.measure - 32, line)?
+        let height = rows.len() * NOTE.leading
+        if height + 54 > paper.body() { fail .Line { line, message: "the note is taller than a page" } }
+        plans.push(NotePlan { marker, rows, height, line })
+    }
+    plans
+}
+
+priv fn reserve_notes(mut c: Composer, page: u64, lines: [Line]) {
+    if !c.foot { return }
+    c.book.pages[page].note_height += note_cost(c, lines, c.book.pages[page].note_height)
+    for line in lines { for note in line.notes { c.book.pages[page].footnotes.push(note) } }
+}
+
+priv fn place_footnotes(mut c: Composer, faces: galley.text.Faces) {
+    for page in 0..c.book.pages.len() {
+        let height = c.book.pages[page].note_height
+        if height == 0 { continue }
+        let y = c.book.paper.bottom - height
+        c.book.pages[page].boxes.push(Box { ink: TEAL, x: 0, top: y + 8, width: 68, height: 1 })
+        y += NOTE_SEPARATOR
+        for i in 0..c.book.pages[page].footnotes.len() {
+            let note = c.book.pages[page].footnotes[i]
+            y += NOTE_GAP
+            place_note(mut c, faces, note, page, y)
+            y += c.notes[note].height
+        }
+    }
+}
+
+priv fn place_note(mut c: Composer, faces: galley.text.Faces, note: u64, page: u64, top: u64) {
+    let plan = c.notes[note]
+    let baseline = top + NOTE.size
+    let width = faces.points(NOTE_MARKER, plan.marker)
+    c.book.pages[page].links.push(Link { goal: .Call { note }, x: 0, top, width, height: NOTE.size + 3 })
+    c.book.pages[page].runs.push(plain_run(faces, .Note, NOTE_MARKER, 0, baseline, plan.marker, .Some(plan.line)))
+    for i in 0..plan.rows.len() {
+        c.book.pages[page].runs.push(plain_run(faces, .Note, NOTE, 32, baseline + i * NOTE.leading, plan.rows[i], .Some(plan.line)))
+    }
+    c.entries.push(Location { page, top })
+}
+
+priv fn place_endnotes(mut c: Composer, faces: galley.text.Faces, title: str, line: u64) fails { Error } {
+    if c.notes.is_empty() { return }
+    open_right_page(mut c.book)
+    let paper = c.book.paper
+    let .Some(style) = shrink_to_fit(faces, CHAPTER, title, paper.measure) else {
+        fail .Line { line, message: "the title of the notes is wider than the page" }
+    }
+    c.book.anchors.push(Anchor { title: title.clone(), chapter: true, page: c.book.pages.len(), top: paper.top })
+    let y = paper.bottom
+    for note in 0..c.notes.len() {
+        if y + 10 + c.notes[note].height > paper.bottom {
+            let page = Page { role: .Chapter { title: title.clone() } }
+            page.runs.push(plain_run(faces, .Chapter, style, 0, paper.top + 26, title, .Some(line)))
+            c.book.pages.push(page)
+            y = paper.top + 44
+        }
+        y += 10
+        let page = c.book.pages.len() - 1
+        place_note(mut c, faces, note, page, y)
+        y += c.notes[note].height
+    }
+}

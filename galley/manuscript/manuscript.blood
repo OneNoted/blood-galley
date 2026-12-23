@@ -1,0 +1,178 @@
+namespace galley
+
+pub struct Manuscript {
+    pub settings: Settings = Settings {}
+    pub blocks: Vec<Block> = []
+    pub notes: Vec<Note> = []
+    pub terms: Vec<Term> = []
+    pub first_page_reference: Option<u64> = .None
+}
+
+pub struct Settings {
+    pub paper: Paper = A4
+    pub design: Design = .Report
+    pub title: str = ""
+    pub author: str = ""
+    pub subject: str = ""
+    pub language: str = ""
+    pub cover: Option<u64> = .None
+    pub contents: Option<Contents> = .None
+    pub notes: NotePlace = .End { title: "Notes", line: 1 }
+    pub index: Option<Index> = .None
+    pub split: Split = Split {}
+    pub dictionary: galley.text.Dictionary = galley.text.Dictionary.new()
+    pub crop_marks: bool = false
+    pub creep: u64 = 0
+}
+
+@derive(Copy, Eq)
+pub enum Design { Report, Book }
+
+@derive(Copy, Eq)
+pub struct Paper {
+    pub width: u64
+    pub height: u64
+    pub margin: u64
+    pub measure: u64
+    pub top: u64
+    pub bottom: u64
+}
+
+pub const A4: Paper = Paper { width: 595, height: 842, margin: 70, measure: 455, top: 74, bottom: 762 }
+pub const A5: Paper = Paper { width: 420, height: 595, margin: 48, measure: 324, top: 60, bottom: 531 }
+pub const LETTER: Paper = Paper { width: 612, height: 792, margin: 72, measure: 468, top: 74, bottom: 712 }
+
+pub fn Paper.body(paper: Paper) -> u64 { paper.bottom - paper.top }
+
+pub struct Contents { pub line: u64, pub title: Option<str> }
+
+pub enum NotePlace { Foot, End { title: str, line: u64 } }
+
+pub struct Index { pub line: u64, pub label: str, pub title: str }
+
+@derive(Copy, Eq)
+pub struct Split { pub before: u64 = 2, pub after: u64 = 2 }
+
+pub struct Block {
+    pub line: u64
+    pub kind: Kind
+    pub words: Vec<Word> = []
+    pub flow: Flow = Flow {}
+}
+
+pub enum Kind {
+    PageBreak
+    Title
+    Chapter { label: Option<str> }
+    Section { label: Option<str> }
+    Paragraph
+    Quote
+    Bullet
+    Number { number: u64 }
+    Table { rows: Vec<TableRow> }
+    Chart { bars: Vec<Bar> }
+    Field { name: str, answer: Answer }
+    Rules { count: u64 }
+}
+
+pub struct TableRow { pub line: u64, pub cells: Vec<str> }
+
+pub struct Bar { pub line: u64, pub name: str, pub value: u64 }
+
+@derive(Eq)
+pub enum Answer { Text(str), Check(bool) }
+
+pub struct Word {
+    pub text: str
+    pub line: u64
+    pub mark: Mark = .None
+    pub subjects: Vec<u64> = []
+}
+
+@derive(Copy, Eq)
+pub enum Mark { None, Page { heading: u64, at: u64 }, Note { note: u64, at: u64 } }
+
+pub struct Note { pub name: str, pub text: str, pub line: u64 }
+
+pub struct Flow {
+    pub align: Align = .Natural
+    pub indent: Indent = .None
+    pub left: u64 = 0
+    pub right: u64 = 0
+    pub keep: Keep = .Loose
+    pub balance: bool = false
+    pub lines: Option<u64> = .None
+}
+
+@derive(Copy, Eq)
+pub enum Align { Natural, Left, Right, Center, Justify }
+
+@derive(Copy, Eq)
+pub enum Indent { None, First { points: u64 }, Hanging { points: u64 } }
+
+@derive(Copy, Eq)
+pub enum Keep { Loose, Together { line: u64 }, WithNext { line: u64 } }
+
+pub fn Keep.line(keep: Keep) -> Option<u64> {
+    match keep {
+        .Loose => .None
+        .Together { line } | .WithNext { line } => .Some(line)
+    }
+}
+
+pub fn Kind.is_item(kind: Kind) -> bool { kind is .Bullet | .Number(_) }
+
+pub fn Kind.is_prose(kind: Kind) -> bool { kind is .Paragraph | .Quote | .Bullet | .Number(_) }
+
+pub fn Kind.is_heading(kind: Kind) -> bool { kind is .Title | .Chapter(_) | .Section(_) }
+
+pub fn Block.text(block: Block) -> str { std.text.join([word.text.clone() for word in block.words], " ") }
+
+pub fn Manuscript.has_endnotes(m: Manuscript) -> bool {
+    !m.notes.is_empty() && m.settings.notes is .End { .. }
+}
+
+@derive(Copy)
+pub struct Sample { pub char: u32, pub line: u64 }
+
+pub fn Manuscript.repertoire(m: Manuscript) -> Vec<Sample> {
+    let samples: Vec<Sample> = []
+    let seen: Set<u32> = Set.new()
+    m.each_text { text, line =>
+        for char in text.chars() {
+            let code: u32 = char
+            if seen.insert(code) { samples.push(Sample { char: code, line }) }
+        }
+    }
+    samples
+}
+
+priv fn Manuscript.each_text(m: Manuscript, visit: (str, u64) -> ()) {
+    visit(" 0123456789/", 1)
+    let settings = m.settings
+    if settings.cover is .Some(line) {
+        visit(settings.title, line)
+        visit(settings.author, line)
+    }
+    if settings.contents is .Some(contents) { visit(contents.title ?? CONTINUED, contents.line) }
+    if settings.index is .Some(index) {
+        visit(index.title, index.line)
+        for term in m.terms { visit(term.name, term.line) }
+    }
+    for block in m.blocks {
+        for word in block.words {
+            visit(word.text, word.line)
+            if word.mark is .Note { .. } { visit("[]", word.line) }
+        }
+        match block.kind {
+            .Bullet => visit("-", block.line)
+            .Number(_) => visit(".", block.line)
+            .Table { rows } => for row in rows { for cell in row.cells { visit(cell, row.line) } }
+            .Chart { bars } => for bar in bars { visit(bar.name, bar.line) }
+            _ => {}
+        }
+    }
+    if settings.dictionary.hyphenates() { visit("-", 1) }
+    for note in m.notes { visit(note.text, note.line) }
+    if m.has_endnotes() && settings.notes is .End { title, line } { visit(title, line) }
+}

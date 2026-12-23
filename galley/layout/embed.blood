@@ -1,0 +1,12 @@
+namespace galley
+
+pub fn Manuscript.embed(m: Manuscript, face: galley.truetype.Face) -> galley.text.Faces fails { Error } {
+    let chars: Vec<u32> = []
+    for sample in m.repertoire() {
+        if face.glyph(sample.char).is_none() {
+            fail .Line { line: sample.line, message: "the font has no ${galley.truetype.character_name(sample.char)}" }
+        }
+        chars.push(sample.char)
+    }
+    .Embedded(try { face.subset(chars)? } catch { problem => fail .Font(problem) })
+}

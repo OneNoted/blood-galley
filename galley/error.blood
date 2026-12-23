@@ -1,0 +1,22 @@
+namespace galley
+
+@derive(Eq)
+pub enum Error {
+    Line { line: u64, message: str }
+    Font(galley.truetype.Error)
+    Selection { token: str, last: u64 }
+    SignatureSize { size: u64 }
+    Place { message: str }
+}
+
+impl std.Show for Error {
+    fn show(error: Self, mut s: str) {
+        match error {
+            .Line { line, message } => s.push("line $line: $message")
+            .Font(problem) => s.push("$problem")
+            .Selection { token, last } => s.push("'$token' selects nothing between 1 and $last")
+            .SignatureSize { size } => s.push("a signature has 4 to 64 pages, a multiple of 4, not $size")
+            .Place { message } => s.push(message)
+        }
+    }
+}

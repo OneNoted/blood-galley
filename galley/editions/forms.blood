@@ -1,0 +1,87 @@
+namespace galley
+
+priv const TICK: str = "q 0.09 0.37 0.40 RG 1.6 w 1 J 1 j 2 6 m 5 3 l 10 10 l S Q"
+priv const ENTRY_FONT: str = "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>"
+
+priv struct Form { fields: Vec<Vec<galley.pdf.Ref>>, catalog: str }
+
+priv fn answer_ink(answer: Answer) -> std.bytes.Bytes {
+    let ink = std.bytes.Bytes.new()
+    match answer {
+        .Check(ticked) => if ticked { ink.push_str(TICK) }
+        .Text(text) => if !text.is_empty() {
+            ink.push_str("q 0 g BT /Entry ${ANSWER.size} Tf 3 6 Td ")
+            ink.push_bytes(galley.text.Faces.Standard.encode(text))
+            ink.push_str(" Tj ET Q")
+        }
+    }
+    ink
+}
+
+priv fn draw_answer(mut canvas: galley.pdf.Canvas, field: FieldBox, left: u64, height: u64) {
+    let ink = answer_ink(field.answer)
+    if ink.is_empty() { return }
+    canvas.push("q 1 0 0 1 ${left + field.x} ${height - field.top - field.height} cm ")
+    canvas.push_bytes(ink)
+    canvas.push(" Q\n")
+}
+
+priv fn has_text_answers(book: Book) -> bool {
+    for page in book.pages {
+        for field in page.fields { if field.answer is .Text(text) && !text.is_empty() { return true } }
+    }
+    false
+}
+
+priv fn field_rect(book: Book, page: u64, field: FieldBox) -> Vec<u64> {
+    let x = book.left(page) + field.x
+    let y = book.paper.height - field.top
+    [x, y - field.height, x + field.width, y]
+}
+
+priv fn add_form(mut w: galley.pdf.Writer, book: Book, pages: [galley.pdf.Ref]) -> Form {
+    let form = Form { fields: [], catalog: "" }
+    let all = ""
+    let entry: Option<galley.pdf.Ref> = .None
+    for i in 0..book.pages.len() {
+        let refs: Vec<galley.pdf.Ref> = []
+        for field in book.pages[i].fields {
+            let font = entry ?? w.add(ENTRY_FONT)
+            entry = .Some(font)
+            let ref = add_field(mut w, book, i, field, pages[i], font)
+            all.push("$ref ")
+            refs.push(ref)
+        }
+        form.fields.push(refs)
+    }
+    if entry is .Some(font) {
+        form.catalog = " /AcroForm << /Fields [$all] /DR << /Font << /Entry $font >> >> /DA (/Entry ${ANSWER.size} Tf 0 g) >>"
+    }
+    form
+}
+
+priv fn add_field(
+    mut w: galley.pdf.Writer, book: Book, i: u64, field: FieldBox, page: galley.pdf.Ref, font: galley.pdf.Ref,
+) -> galley.pdf.Ref {
+    let shape = "/Type /XObject /Subtype /Form /BBox [0 0 ${field.width} ${field.height}]"
+    let kind = match field.answer {
+        .Check(ticked) => {
+            let off = w.stream("$shape /Resources << >>", [])
+            let yes = w.stream("$shape /Resources << >>", answer_ink(.Check(true)))
+            let state = if ticked { "Yes" } else { "Off" }
+            "/FT /Btn /V /$state /DV /$state /AS /$state /AP << /N << /Off $off /Yes $yes >> >>"
+        }
+        .Text(text) => {
+            let ink = std.bytes.Bytes.new()
+            ink.push_str("/Tx BMC\n")
+            ink.push_bytes(answer_ink(field.answer))
+            ink.push_str("\nEMC")
+            let normal = w.stream("$shape /Resources << /Font << /Entry $font >> >>", ink)
+            let value = galley.pdf.text_string(text)
+            "/FT /Tx /Ff 8388608 /V $value /DV $value /DA (/Entry ${ANSWER.size} Tf 0 g) /AP << /N $normal >>"
+        }
+    }
+    let rect = std.text.join(["$edge" for edge in field_rect(book, i, field)], " ")
+    let label = galley.pdf.text_string(field.label)
+    w.add("<< /Type /Annot /Subtype /Widget /F 4 /P $page /Rect [$rect] /Border [0 0 0] /T (${field.name}) /TU $label $kind >>")
+}

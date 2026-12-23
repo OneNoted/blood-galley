@@ -1,0 +1,139 @@
+namespace galley
+
+priv fn kinds(m: Manuscript) -> str {
+    let out = ""
+    for block in m.blocks {
+        out.push(match block.kind {
+            .PageBreak => "|"
+            .Title => "T"
+            .Chapter(_) => "C"
+            .Section(_) => "S"
+            .Paragraph => "p"
+            .Quote => "q"
+            .Bullet => "-"
+            .Number(_) => "+"
+            .Table(_) => "t"
+            .Chart(_) => "b"
+            .Field { .. } => "f"
+            .Rules(_) => "r"
+        })
+    }
+    out
+}
+
+test "physical lines join into paragraphs until a marker" {
+    let m = Manuscript.parse("# Report\r\n\nFirst   day\n of spring.\n## Birds\n> Flight.\n---\nEnd")?
+    assert kinds(m) == "TpSq|p"
+    assert m.blocks[1].text() == "First day of spring." && m.blocks[1].line == 3
+    assert m.blocks[1].words[1].line == 3 && m.blocks[1].words[2].line == 4
+    assert m.settings.title == "Report"
+}
+
+test "blank lines and notes do not split a table, a chart or a numbered list" {
+    let m = Manuscript.parse("| A | B |\n\n| 1 | 2 |\n@bar 1 x\n\n@bar 2 y\n+ One\n@note n Text\n+ Two[^n]\n- Three\n+ One")?
+    assert kinds(m) == "tb++-+"
+    assert m.blocks[0].kind is .Table { rows } && rows.len() == 2
+    assert m.blocks[3].kind is .Number { number: 2 } && m.blocks[5].kind is .Number { number: 1 }
+}
+
+test "an empty or unfinished manuscript is refused at its line" {
+    assert refusal("\n ") == "line 1: the manuscript is empty"
+    assert refusal("---\n---") == "line 1: the manuscript has only page breaks"
+    assert refusal("one\n##") == "line 2: missing text after ##"
+    assert refusal("plain\n\nΩ") == "line 3: the built-in fonts have no 'Ω' (U+03A9)"
+    assert refusal("Text\n@chaptr North") == "line 2: unknown command @chaptr"
+    assert refusal("Write to\n@Ada or a@b.c") == "accepted"
+}
+
+test "settings come first, once, with a value they know" {
+    let bad = [
+        "Text\n@author A", "@author A\n@author B\nText", "@language sv--SE\nText", "@language x\nText", "@paper a6\nText",
+        "@paper a5\n@paper a5\nText", "@style draft\nText", "@style report\n@style book\nText", "@cover X\n@cover Y\nText",
+        "@notes side\nText", "@notes foot Remark\nText", "@notes end\n@notes foot\nText", "@marks black\nText",
+        "@marks crop\n@marks crop\nText", "@creep 0\nText", "@creep 501\nText", "@creep 1\n@creep 2\nText",
+        "@contents\n@contents\n## A", "@author\nText", "@split 1 2\n@split 3 4\nText",
+    ]
+    for source in bad { assert refusal(source).starts_with("line ") }
+    for split in ["0 1", "3 0", "9 1", "1 9", "2", "2 4 5", "2 many"] { assert refusal("@split $split\nText").contains("@split takes") }
+    let m = Manuscript.parse("@split 3 4\n@language es-419\n@notes end Fuentes\nText")?
+    assert m.settings.split == Split { before: 3, after: 4 } && m.settings.language == "es-419"
+    assert m.settings.notes is .End { title, line } && title == "Fuentes" && line == 3
+}
+
+test "labels are unique names in front of a chapter or section" {
+    for label in ["@label", "@label 44", "@label a b", "@label a.b", "@label -x"] { assert refusal("$label\n## Title").starts_with("line 1") }
+    assert refusal("@label twice\n## One\n@label twice\n## Two") == "line 3: duplicate label twice"
+    assert refusal("@label x\nBody") == "line 1: expected a chapter or section after @label x"
+    for tail in ["@label y\n## Heading", "# Title", "| A | B |\n| 1 | 2 |", "@bar 1 x"] { assert refusal("@label x\n$tail").contains("after @label x") }
+    assert refusal("Text\n@label lost").starts_with("line 2")
+}
+
+test "note calls are defined, used once and numbered as they are read" {
+    let m = Manuscript.parse("@note second Beta\nText[^first], then more[^second].\n@note first Alpha")?
+    assert m.notes[0].text == "Alpha" && m.notes[1].text == "Beta"
+    assert m.blocks[0].words[0].text == "Text," && m.blocks[0].words[0].mark == Mark.Note { note: 0, at: 4 }
+    let bad = [
+        "A[^x]", "A\n@note x Lost", "A[^x] B[^x]\n@note x X", "A[^x]\n@note x X\n@note x Y", "A[^x]\n@note x", "A[^x\n@note x X",
+        "A[^x]\n@note x Y[^z]", "## Title[^x]\n@note x X", "A[^x][^y]\n@note x X\n@note y Y", "A[^x]\n@note x See [[y]].",
+        "| a[^x] | b |\n| 1 | 2 |\n@note x X",
+    ]
+    for source in bad { assert refusal(source).starts_with("line ") }
+    assert refusal("Text\nnow[^lost]") == "line 2: unknown note lost"
+}
+
+test "page references are well formed and point at a label" {
+    for word in ["[[a]]]]", "[[[a]]", "[[]]", "[[a]][[a]]", "[[a", "a]]", "[[a b]]", "## [[a]]"] {
+        assert refusal("@label a\n## Heading\n$word").starts_with("line 3")
+    }
+    assert refusal("First line\nwords on a second\nunknown [[here]].") == "line 3: unknown page label here"
+}
+
+test "controls apply once to a block that can take them" {
+    let bad = [
+        "@keep", "@keep\n@keep\nText", "@keep\n## Heading", "@keep\n@bar 3 A", "@keep later\nText", "@keep next\nCaption",
+        "@keep next\nCaption\n---\nText", "@keep next\nCaption\n## Entry", "@align side\nText", "@align right\n@align left\nText",
+        "@align center\n- Item", "@inset 0 0\n- Item", "@inset A 4\nText", "@balance\n@align justify\nText", "@balance\n@balance\nText",
+        "@align justify\n# Title", "@balance\n@bar 2 West", "@hang 2\n@indent 3\nText", "@hang 0\nText",
+        "@lines\nA", "@lines x\nA", "@lines 0\nA", "@lines 2 3\nA", "@lines 65\nA", "@lines 2\n@lines 1\nA",
+        "@paper a5\n@inset 200 200\nText", "@paper a5\n@indent 40\n@inset 140 140\nText", "@paper a5\n@inset 140 140\n@hang 40\nText",
+    ]
+    for source in bad { assert refusal(source).starts_with("line ") }
+    for source in ["@keep\n> Quote", "@keep\n- Item", "@align center\n## Section", "@balance\n@lines 1\n# Title"] { assert refusal(source) == "accepted" }
+}
+
+test "fields have unique names and take their values from the header" {
+    let bad = [
+        "@field", "@field id", "@check bad.id Label", "@field x Label\n@check x Again", "@check x Label[^n]", "@paper a5\n@rule 22", "@rule 0",
+        "@value x yes\n@check y Rain", "@value x yes\n@value x no\n@check x Rain", "@value x maybe\n@check x Rain", "@value x\n@field x Name",
+        "@field f Test\n@value f Text", "@value x Ω\n@field x Entry",
+    ]
+    for source in bad { assert refusal(source).starts_with("line ") }
+    assert refusal("@paper a5\n@value x ${std.text.repeat("W", 50)}\n@field x Entry") == "line 2: the value for x is wider than its field"
+    let m = Manuscript.parse("@value wet yes\n@value place Bay (north)\n@field place Station\n@check wet Rain\n@check dry Sun")?
+    let answers = [answer.clone() for block in m.blocks if block.kind is .Field { answer, .. }]
+    assert answers == [Answer.Text("Bay (north)"), Answer.Check(true), Answer.Check(false)]
+}
+
+test "terms fold case, trim punctuation and refuse repeats" {
+    assert term_word("(South-East)") == "south-east" && term_word("ship's") == "ship's"
+    assert term_word("“Morning!”") == "morning" && term_word("C++") == "c++" && term_word("Räka") == "räka"
+    for term in ["@term", "@term | rest", "@term a |", "@term a || b", "@term ?!", "@term One | ONE", "Late\n@term a"] {
+        assert refusal("$term\nText").starts_with("line ")
+    }
+    assert refusal("@term Cox\n@term Way\n@term cox\nText") == "line 3: term cox is already on line 1"
+}
+
+test "overlapping phrases count once per subject and starting word" {
+    let m = Manuscript.parse("@term Lion | sea lion\n@term Sea | sea lion\n@term Sea lion\nSea lion sealion")?
+    assert [term.name.clone() for term in m.terms] == ["Lion", "Sea", "Sea lion"]
+    let first = m.blocks[0].words[0].subjects.clone()
+    first.sort()
+    assert first == [0, 1, 2] && m.blocks[0].words[1].subjects == [0] && m.blocks[0].words[2].subjects.is_empty()
+}
+
+test "the repertoire holds what is printed and nothing else" {
+    let m = Manuscript.parse("@author Å\n@contents\n## Title\n+ Item\n- Item\n| X | Y |\n| 1 | 2 |\n@bar 5 Z\nWord[^n]\n@note n Ä")?
+    let chars = [sample.char for sample in m.repertoire()]
+    for char in "XZÄ()[].-/".chars() { assert chars.contains(char) }
+    for char in "|@Å^#".chars() { assert !chars.contains(char) }
+}

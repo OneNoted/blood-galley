@@ -1,0 +1,111 @@
+namespace galley
+
+priv enum Piece {
+    PageBreak
+    Lines { lines: Vec<Line> }
+    Grid(Grid)
+    Chart(ChartPlan)
+    Prompt { rows: Vec<str>, height: u64 }
+    Rules { count: u64 }
+}
+
+priv fn set_block(m: Manuscript, faces: galley.text.Faces, folios: [u64], block: Block) -> Piece fails { Error } {
+    match block.kind {
+        .PageBreak => .PageBreak
+        .Table { rows } => .Grid(set_grid(faces, rows, m.settings.paper.measure)?)
+        .Chart { bars } => .Chart(set_chart(faces, bars, m.settings.paper)?)
+        .Rules { count } => .Rules { count }
+        .Field { answer, .. } => set_prompt(faces, m.settings.paper, block, answer)?
+        _ if block.kind.is_prose() => .Lines { lines: set_lines(m, faces, folios, block, m.settings.dictionary)? }
+        _ => .Lines { lines: set_lines(m, faces, folios, block, galley.text.Dictionary.new())? }
+    }
+}
+
+priv fn set_prompt(faces: galley.text.Faces, paper: Paper, block: Block, answer: Answer) -> Piece fails { Error } {
+    let check = answer is .Check(_)
+    let style = if check { TEXT } else { PROMPT }
+    let rows = wrap_at(faces, style, block.text(), if check { paper.measure - 22 } else { paper.measure }, block.line)?
+    let height = rows.len() * style.leading + if check { 0 } else { 22 }
+    if height > paper.body() { fail .Line { line: block.line, message: "the label is taller than a page" } }
+    .Prompt { rows, height }
+}
+
+priv struct Grid { rows: Vec<GridRow>, widths: Vec<u64> }
+
+priv struct GridRow { line: u64, cells: Vec<Vec<str>>, right: Vec<bool>, height: u64 }
+
+priv fn set_grid(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Grid fails { Error } {
+    let widths = column_widths(faces, rows, measure)?
+    let grid = Grid { rows: [], widths }
+    for i in 0..rows.len() {
+        let style = if i == 0 { CELL_HEAD } else { CELL }
+        let row = GridRow { line: rows[i].line, cells: [], right: [], height: 0 }
+        for column in 0..rows[i].cells.len() {
+            let text = rows[i].cells[column]
+            let lines = wrap_at(faces, style, text, grid.widths[column] - 16, rows[i].line)?
+            row.height = std.num.max(row.height, 12 + lines.len() * style.leading)
+            row.cells.push(lines)
+            row.right.push(i > 0 && is_numeric(text))
+        }
+        grid.rows.push(row)
+    }
+    grid
+}
+
+priv fn column_widths(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Vec<u64> fails { Error } {
+    let widths: Vec<u64> = []
+    let weights: Vec<u64> = []
+    for column in 0..rows[0].cells.len() {
+        let longest_word: u64 = 0
+        let longest: u64 = 0
+        for i in 0..rows.len() {
+            let style = if i == 0 { CELL_HEAD } else { CELL }
+            let cell = rows[i].cells[column]
+            longest = std.num.max(longest, faces.width(style, cell))
+            for word in cell.words_views() { longest_word = std.num.max(longest_word, faces.width(style, word)) }
+        }
+        widths.push(16 + galley.text.round_up(longest_word))
+        weights.push(1 + (longest - longest_word) / 1000)
+    }
+    let least = widths.fold(0u64, { sum, width => sum + width })
+    if least > measure { fail .Line { line: rows[0].line, message: "the table needs at least $least pt, the page has $measure pt" } }
+    let spare = measure - least
+    let demand = weights.fold(0u64, { sum, weight => sum + weight })
+    for i in 0..widths.len() {
+        let share = spare * weights[i] / demand
+        widths[i] += share
+        spare -= share
+        demand -= weights[i]
+    }
+    widths
+}
+
+priv fn is_numeric(text: str) -> bool {
+    let digits = false
+    for i in 0..text.len() {
+        let byte = text.byte(i)
+        if std.text.is_ascii_digit(byte) { digits = true } else if byte != '-' && byte != '.' && byte != '%' && byte != ',' {
+            return false
+        }
+    }
+    digits
+}
+
+priv const BAR_HEIGHT: u64 = 24
+
+priv struct ChartPlan { bars: Vec<Bar>, label_width: u64, longest: u64 }
+
+priv fn chart_height(plan: ChartPlan) -> u64 { plan.bars.len() * BAR_HEIGHT }
+
+priv fn set_chart(faces: galley.text.Faces, bars: Vec<Bar>, paper: Paper) -> ChartPlan fails { Error } {
+    let label_width: u64 = 0
+    let longest: u64 = 0
+    for i in 0..bars.len() {
+        let width = faces.points(CELL, bars[i].name)
+        if width > 180 { fail .Line { line: bars[i].line, message: "the bar label is $width pt wide, more than 180 pt" } }
+        if (i + 1) * BAR_HEIGHT > paper.body() { fail .Line { line: bars[i].line, message: "the chart is taller than a page" } }
+        label_width = std.num.max(label_width, width)
+        longest = std.num.max(longest, bars[i].value)
+    }
+    ChartPlan { bars: bars.clone(), label_width, longest }
+}

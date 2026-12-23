@@ -1,0 +1,70 @@
+namespace galley
+
+@derive(Copy)
+priv struct Fonts { body: galley.pdf.Ref, head: galley.pdf.Ref }
+
+impl std.Show for Fonts {
+    fn show(fonts: Self, mut s: str) { s.push("/Body ${fonts.body} /Head ${fonts.head}") }
+}
+
+priv fn add_fonts(mut w: galley.pdf.Writer, faces: galley.text.Faces) -> Fonts {
+    match faces {
+        .Standard => Fonts { body: add_standard(mut w, "Times-Roman"), head: add_standard(mut w, "Helvetica-Bold") }
+        .Embedded(subset) => {
+            let font = add_embedded(mut w, subset)
+            Fonts { body: font, head: font }
+        }
+    }
+}
+
+priv fn add_standard(mut w: galley.pdf.Writer, name: str) -> galley.pdf.Ref {
+    w.add("<< /Type /Font /Subtype /Type1 /BaseFont /$name /Encoding /WinAnsiEncoding >>")
+}
+
+priv fn add_embedded(mut w: galley.pdf.Writer, subset: galley.truetype.Subset) -> galley.pdf.Ref {
+    let name = "GALLEY+${subset.name}"
+    let metrics = subset.metrics
+    let bounds = std.text.join(["$edge" for edge in metrics.bounds], " ")
+    let file = w.stream("/Length1 ${subset.file.len()}", subset.file)
+    let descriptor = w.add("<< /Type /FontDescriptor /FontName /$name /FontBBox [$bounds] /Ascent ${metrics.ascent} /Descent ${metrics.descent} /CapHeight ${metrics.cap_height} /Flags 4 /ItalicAngle 0 /StemV 80 /FontFile2 $file >>")
+    let glyphs = std.bytes.Bytes.new()
+    glyphs.push_u16_be(0)
+    for glyph in subset.glyphs { glyphs.push_u16_be(glyph.id.to_u16()) }
+    let map = w.stream("", glyphs)
+    let widths = std.text.join(["${glyph.advance}" for glyph in subset.glyphs], " ")
+    let system = "<< /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
+    let descendant = w.add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$name /CIDSystemInfo $system /FontDescriptor $descriptor /CIDToGIDMap $map /W [1 [$widths]] >>")
+    let unicode = w.stream("", unicode_map(subset.glyphs))
+    w.add("<< /Type /Font /Subtype /Type0 /BaseFont /$name /Encoding /Identity-H /DescendantFonts [$descendant] /ToUnicode $unicode >>")
+}
+
+priv const BLOCK: u64 = 100
+
+priv fn unicode_map(glyphs: [galley.truetype.Glyph]) -> str {
+    let out = """
+        /CIDInit /ProcSet findresource begin
+        12 dict begin
+        begincmap
+        /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+        /CMapName /Galley-UCS def
+        /CMapType 2 def
+        1 begincodespacerange
+        <0000> <FFFF>
+        endcodespacerange
+
+        """
+    let at: u64 = 0
+    while at < glyphs.len() {
+        let end = std.num.min(at + BLOCK, glyphs.len())
+        out.push("${end - at} beginbfchar\n")
+        for i in at..end {
+            out.push("<")
+            out.push_hex_u64_upper(i + 1, 4)
+            out.push("> <${galley.pdf.utf16(glyphs[i].char)}>\n")
+        }
+        out.push("endbfchar\n")
+        at = end
+    }
+    out.push("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+    out
+}

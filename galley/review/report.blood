@@ -1,0 +1,116 @@
+namespace galley
+
+@derive(std.Json)
+pub struct Report {
+    pub pages: u64 = 0
+    pub blanks: u64 = 0
+    pub runs: u64 = 0
+    pub fields: u64 = 0
+    pub notes: u64 = 0
+    pub links: u64 = 0
+    pub errors: u64 = 0
+    pub warnings: u64 = 0
+    pub issues: Vec<Issue> = []
+}
+
+@derive(std.Json)
+pub struct Issue {
+    pub severity: Severity
+    pub code: Code
+    pub page: Option<u64>
+    pub line: Option<u64>
+    pub message: str
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Severity { Warning, Error }
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Code { ShortEnd, Loose, Ladder, Stranded, ShortPage, UnusedTerm, RunningHead, Manuscript, Font }
+
+pub fn Error.line(error: Error) -> Option<u64> { if error is .Line { line, .. } { .Some(line) } else { .None } }
+
+pub fn Report.refusal(error: Error) -> Report {
+    let (code, message): (Code, str) = match error {
+        .Line { message, .. } => (.Manuscript, message.clone())
+        _ => (.Font, "$error")
+    }
+    Report { errors: 1, issues: [Issue { severity: .Error, code, page: .None, line: error.line(), message }] }
+}
+
+priv fn warn(mut report: Report, code: Code, page: Option<u64>, line: Option<u64>, message: str) {
+    report.warnings += 1
+    report.issues.push(Issue { severity: .Warning, code, page, line, message: message.clone() })
+}
+
+pub fn Book.review(book: Book) -> Report {
+    let report = Report { pages: book.pages.len(), notes: book.notes.len() }
+    for page in book.pages {
+        if page.role is .Blank { report.blanks += 1 }
+        report.runs += page.runs.len()
+        report.links += page.links.len()
+        report.fields += page.fields.len()
+    }
+    for subject in book.subjects {
+        if subject.places.is_empty() {
+            warn(mut report, .UnusedTerm, .None, .Some(subject.line), "the text never mentions ${subject.name}")
+        }
+    }
+    let seen: Set<str> = Set.new()
+    let heads = running_heads(book)
+    for i in 0..heads.len() {
+        if shorten(book, heads[i]) != heads[i] && seen.insert(heads[i].clone()) {
+            warn(mut report, .RunningHead, .Some(i + 1), .None, "the running title is cut at a word")
+        }
+    }
+    for i in 0..book.pages.len() {
+        if book.pages[i].role is .Body | .Chapter(_) { review_page(mut report, book, i) }
+    }
+    report
+}
+
+priv fn review_page(mut report: Report, book: Book, i: u64) {
+    let page = book.pages[i]
+    let number: Option<u64> = .Some(i + 1)
+    let streak: u64 = 0
+    let body = [j for j in 0..page.runs.len() if !(page.runs[j].role is .Note)]
+    for j in body {
+        let run = page.runs[j]
+        review_line(mut report, book, i, run)
+        let .Some(row) = run.row else { streak = 0; continue }
+        streak = if !row.hyphen { 0 } else if row.index == 0 { 1 } else { streak + 1 }
+        if streak == 3 { warn(mut report, .Ladder, number, run.line, "three lines in a row end in hyphens") }
+    }
+    let only_notes_below = page.note_height == 0 && body.len() < page.runs.len()
+    if body.is_empty() || only_notes_below { return }
+    let last = page.runs[body[body.len() - 1]]
+    if last.role is .Heading | .Chapter && !has_box_below(page, last) {
+        warn(mut report, .Stranded, number, last.line, "the page ends with a heading")
+    }
+    let first = page.runs[body[0]]
+    if body.len() <= 2 && first.row is .Some(row) && row.index > 0 && first.role is .Text | .Quote | .Item && page.note_height == 0 {
+        warn(mut report, .ShortPage, number, first.line, "only the end of a paragraph is on this page")
+    }
+}
+
+priv fn has_box_below(page: Page, run: Run) -> bool {
+    for box in page.boxes {
+        if box.line is .Some(line) && run.line is .Some(heading) && line > heading && box.top > run.baseline { return true }
+    }
+    false
+}
+
+priv fn review_line(mut report: Report, book: Book, i: u64, run: Run) {
+    let .Some(row) = run.row else { return }
+    if row.count < 2 || !(run.role is .Text | .Quote | .Item) { return }
+    let measure = row.measure * 1000
+    let width = book.faces.width(run.style, run.text())
+    if row.index + 1 == row.count && run.words.len() == 1 && width * 6 < measure {
+        warn(mut report, .ShortEnd, .Some(i + 1), run.line, "one short word ends the paragraph")
+    }
+    if row.justified && width * 8 < measure * 7 && book.faces.is_loose(run.style, measure - width, run.words.len()) {
+        warn(mut report, .Loose, .Some(i + 1), run.line, "the line stays ragged to avoid wide spaces")
+    }
+}

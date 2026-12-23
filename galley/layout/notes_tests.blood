@@ -1,0 +1,67 @@
+namespace galley
+
+test "footnotes share one rule and keep the order of their calls" {
+    let book = set("@paper a5\n@notes foot\nOne[^a] and two[^b].\n@note b Second.\n@note a First.")?
+    let page = book.pages[0]
+    assert book.pages.len() == 1 && page.boxes.len() == 1
+    assert page_texts(book, 0) == ["One[1] and two[2].", "[1]", "First.", "[2]", "Second."]
+    assert page.runs[4].baseline == 527 && page.boxes[0].top > page.runs[0].baseline && page.boxes[0].top < page.runs[2].baseline
+}
+
+test "a heading group makes room for the note its text calls" {
+    let book = set("@notes foot\n@paper a5\n${std.text.repeat("Row\n\n", 15)}## Keep\nRead[^x].\n@note x A note.")?
+    assert book.pages.len() == 2 && page_texts(book, 1) == ["Keep", "Read[1].", "[1]", "A note."]
+    let kept = set("@notes foot\n@paper a5\n${digits(19)}\n## Entry\n@keep\n${digits(4)} Last[^n].\n@note n Footer.")?
+    assert kept.anchors[0].page == 1 && kept.pages[1].footnotes.len() == 1
+}
+
+test "charts and tables stay above the notes" {
+    let bars = ""
+    let rows = ""
+    for i in 0..18 { bars.push("@bar $i Item\n") }
+    for i in 0..17 { rows.push("| $i | text |\n") }
+    let chart = set("@notes foot\n@paper a5\nFirst[^a]\n@note a Keep here.\n$bars")?
+    assert chart.pages.len() == 2 && page_texts(chart, 0)[2] == "Keep here."
+    let table = set("@notes foot\n@paper a5\nFirst[^a]\n@note a Keep here.\n$rows")?
+    assert table.pages.len() == 2
+    for run in table.pages[0].runs { if run.role is .Table { assert run.baseline < 531 - table.pages[0].note_height } }
+}
+
+test "a chain of captions pays for the rule once" {
+    let book = set("@paper a5\n@notes foot\n${digits(20)}\n@keep next\n- A[^a]\n@keep next\n- B[^b]\n- C\n@note a A.\n@note b B.")?
+    assert book.pages.len() == 1 && book.pages[0].note_height == 54
+}
+
+test "a call and its note cross the page turn together" {
+    let long = "1234567890123456789012345678901234567890"
+    let book = set("@paper a5\n@notes foot\n${digits(25)}$long[^a] ${digits(6)}\n@note a A bottom note for this paragraph.")?
+    assert book.pages.len() == 2 && book.pages[0].footnotes.is_empty() && book.pages[0].runs.len() == 25
+    assert page_texts(book, 1)[0].contains("[1]") && page_texts(book, 1)[8].contains("bottom note")
+    assert refusal("@paper a5\n@notes foot\nA[^a] B[^b].\n@note a ${digits(18)}\n@note b ${digits(18)}") == "line 3: the text and its footnotes do not fit on one page"
+}
+
+test "endnotes follow the text on their own page and continue whole" {
+    let calls = ""
+    let notes = ""
+    for i in 0..28 {
+        calls.push("Text[^n$i]. ")
+        notes.push("\n@note n$i Here is the full reference number $i.")
+    }
+    let book = set("@paper a5\n$calls$notes")?
+    assert book.pages.len() == 3 && page_texts(book, 2)[0] == "Notes" && page_texts(book, 2)[1].starts_with("[")
+    assert set("@notes end\nA[^n]\n@note n End.")?.pages.len() == 2
+}
+
+test "links run both ways between a call and its endnote" {
+    let book = set("@style book\n@contents\n@label first\n## Start\nHere[^a] on [[first]].\n@note a Background.")?
+    assert page_texts(book, 2)[1] == "Here[1] on 3." && book.pages[3].role is .Blank
+    assert book.notes[0].call.page == 2 && book.notes[0].entry.page == 4
+    let there = book.target(.Note { note: 0 })
+    let back = book.target(.Call { note: 0 })
+    assert there.title == "Note [1]" && there.page == 4 && back.title == "Return to [1]" && back.page == 2
+}
+
+test "the title of the endnotes shrinks before it is refused" {
+    assert refusal("@notes end Källor Ω\nHere[^a]\n@note a End.").contains("no 'Ω'")
+    assert refusal("@paper a5\n@notes end ${std.text.repeat("Word ", 24)}\nHere[^a]\n@note a End.") == "line 2: the title of the notes is wider than the page"
+}

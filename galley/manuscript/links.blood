@@ -1,0 +1,68 @@
+namespace galley
+
+priv fn read_note(mut p: Parser, text: str) fails { Error } {
+    let pair = text.split_once(" ") ?? fail refuse(p, "expected @note NAME TEXT")
+    let name = pair.before
+    if !is_identifier(name) { fail refuse(p, "invalid note name $name") }
+    if pair.after.contains("[^") || pair.after.contains("[[") {
+        fail refuse(p, "a note cannot hold note calls or page references")
+    }
+    if p.notes.contains(name) { fail refuse(p, "duplicate note $name") }
+    p.notes.insert(name.clone(), p.manuscript.notes.len())
+    p.manuscript.notes.push(Note { name: name.clone(), text: pair.after.clone(), line: p.line })
+}
+
+priv fn bind_index(mut p: Parser) fails { Error } {
+    let .Some(index) = p.manuscript.settings.index.clone() else { return }
+    if p.manuscript.terms.is_empty() { fail .Line { line: index.line, message: "@index needs @term declarations" } }
+    if p.labels.contains(index.label) { fail .Line { line: index.line, message: "duplicate label ${index.label}" } }
+    p.labels.insert(index.label, p.headings + if p.manuscript.has_endnotes() { 1 } else { 0 })
+}
+
+priv fn bind_words(mut p: Parser) fails { Error } {
+    let blocks = std.mem.take(mut p.manuscript.blocks)
+    let called: Vec<Note> = []
+    let used: Set<u64> = Set.new()
+    for block in mut blocks {
+        if !block.kind.is_prose() { continue }
+        for word in mut block.words {
+            if word.text.contains("[^") { bind_call(p, mut word, mut called, mut used)? } else if word.text.contains("[[") || word.text.contains("]]") {
+                bind_page(p, mut word)?
+                if p.manuscript.first_page_reference.is_none() { p.manuscript.first_page_reference = .Some(word.line) }
+            }
+        }
+    }
+    for i in 0..p.manuscript.notes.len() {
+        let note = p.manuscript.notes[i]
+        if !used.contains(i) { fail .Line { line: note.line, message: "nothing calls note ${note.name}" } }
+    }
+    p.manuscript.blocks = blocks
+    p.manuscript.notes = called
+}
+
+priv fn bind_call(p: Parser, mut word: Word, mut called: Vec<Note>, mut used: Set<u64>) fails { Error } {
+    let head = word.text.split_once("[^") ?? return
+    let tail = head.after.split_once("]") ?? fail .Line { line: word.line, message: "missing ] in ${word.text}" }
+    if !is_identifier(tail.before) || tail.after.contains("[^") || word.text.contains("[[") {
+        fail .Line { line: word.line, message: "malformed note call ${word.text}" }
+    }
+    let .Some(id) = p.notes.lookup(tail.before) else { fail .Line { line: word.line, message: "unknown note ${tail.before}" } }
+    if !used.insert(id) { fail .Line { line: word.line, message: "note ${tail.before} is already called" } }
+    word.mark = .Note { note: called.len(), at: head.before.len() }
+    word.text = "${head.before}${tail.after}"
+    called.push(p.manuscript.notes[id].clone())
+}
+
+priv fn bind_page(p: Parser, mut word: Word) fails { Error } {
+    let malformed: Error = .Line { line: word.line, message: "malformed page reference ${word.text}" }
+    let head = word.text.split_once("[[") ?? fail malformed
+    let tail = head.after.split_once("]]") ?? fail malformed
+    if !is_identifier(tail.before) || head.before.contains("]]") || tail.after.contains("[[") || tail.after.contains("]]") {
+        fail malformed
+    }
+    let .Some(heading) = p.labels.lookup(tail.before) else {
+        fail .Line { line: word.line, message: "unknown page label ${tail.before}" }
+    }
+    word.mark = .Page { heading, at: head.before.len() }
+    word.text = "${head.before}${tail.after}"
+}

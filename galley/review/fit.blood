@@ -1,0 +1,76 @@
+namespace galley
+
+@derive(std.Json)
+pub struct Fitting {
+    pub line: u64
+    pub requested: Option<u64>
+    pub balanced: bool
+    pub automatic: Fit
+    pub choices: Vec<Fit>
+}
+
+@derive(std.Json)
+pub struct Fit {
+    pub lines: u64
+    pub review: Report
+    pub rows: Vec<FitRow>
+    pub moved: Vec<MovedHeading>
+}
+
+@derive(std.Json)
+pub struct FitRow { pub page: u64, pub run: RunMap }
+
+@derive(std.Json)
+pub struct MovedHeading { pub label: Option<str>, pub title: str, pub from: u64, pub to: u64 }
+
+pub fn Manuscript.fit(m: Manuscript, move faces: galley.text.Faces, line: u64) -> Fitting fails { Error } {
+    let .Some(i) = text_block_at(m, line) else { fail .Line { line, message: "expected a heading or prose block" } }
+    let draft = m.clone()
+    let requested = m.blocks[i].flow.lines
+    draft.blocks[i].flow.lines = .None
+    let natural = draft.typeset(faces.clone())?
+    let start = m.blocks[i].line
+    let rows = rows_of(natural, start)
+    let count = rows.len()
+    if count > galley.text.MAX_EXACT_ROWS { fail .Line { line: start, message: "expected a block of at most 64 lines" } }
+    let choices: Vec<Fit> = []
+    for lines in 1..=galley.text.MAX_EXACT_ROWS {
+        let near = lines + 2 >= count && lines <= count + 2
+        if !near && !(requested is .Some(wanted) && wanted == lines) { continue }
+        draft.blocks[i].flow.lines = .Some(lines)
+        choices.push(try {
+            let book = draft.typeset(faces.clone())?
+            Fit { lines, review: book.review(), rows: rows_of(book, start), moved: moved_headings(natural.anchors, book.anchors) }
+        } catch { error => Fit { lines, review: Report.refusal(error), rows: [], moved: [] } })
+    }
+    Fitting {
+        line: start, requested, balanced: m.blocks[i].flow.balance,
+        automatic: Fit { lines: count, review: natural.review(), rows, moved: [] }, choices,
+    }
+}
+
+priv fn text_block_at(m: Manuscript, line: u64) -> Option<u64> {
+    let found: Option<u64> = .None
+    for i in 0..m.blocks.len() {
+        let block = m.blocks[i]
+        if block.words.is_empty() || !(block.kind.is_prose() || block.kind.is_heading()) { continue }
+        if line >= block.line && line <= block.words[block.words.len() - 1].line { found = .Some(i) }
+    }
+    found
+}
+
+priv fn rows_of(book: Book, block: u64) -> Vec<FitRow> {
+    let rows: Vec<FitRow> = []
+    for i in 0..book.pages.len() {
+        for run in book.pages[i].runs {
+            if run.row is .Some(row) && row.block == block { rows.push(FitRow { page: i + 1, run: map_run(book, i, run) }) }
+        }
+    }
+    rows
+}
+
+priv fn moved_headings(before: [Anchor], after: [Anchor]) -> Vec<MovedHeading> {
+    [MovedHeading {
+        label: before[i].label.clone(), title: before[i].title.clone(), from: before[i].page + 1, to: after[i].page + 1,
+    } for i in 0..before.len() if before[i].page != after[i].page]
+}

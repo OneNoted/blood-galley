@@ -1,0 +1,270 @@
+namespace galley
+
+priv const MAX_NUMBER: u64 = 999_999
+
+priv struct Label { name: str, line: u64 }
+
+priv struct Controls { line: u64, given: Vec<str> = [], flow: Flow = Flow {} }
+
+priv struct Value { line: u64, text: str }
+
+priv struct Parser {
+    manuscript: Manuscript = Manuscript {}
+    line: u64 = 0
+    given: Set<str> = Set.new()
+    paragraph: Vec<Word> = []
+    rows: Vec<TableRow> = []
+    bars: Vec<Bar> = []
+    label: Option<Label> = .None
+    controls: Option<Controls> = .None
+    labels: Map<str, u64> = Map.new()
+    headings: u64 = 0
+    values: Map<str, Value> = Map.new()
+    fields: Map<str, u64> = Map.new()
+    notes: Map<str, u64> = Map.new()
+}
+
+pub fn Manuscript.parse(source: str) -> Manuscript fails { Error } {
+    let p = Parser {}
+    for line in source.lines_views() {
+        p.line += 1
+        read_line(mut p, line)?
+    }
+    end_paragraph(mut p)?
+    end_group(mut p)?
+    finish(move p)?
+}
+
+priv fn refuse(p: Parser, message: str) -> Error { .Line { line: p.line, message: message.clone() } }
+
+priv fn whole(text: str, low: u64, high: u64) -> Option<u64> {
+    let number = std.num.parse_u64(text) ?? return .None
+    if number < low || number > high { .None } else { .Some(number) }
+}
+
+priv fn is_identifier(name: str) -> bool {
+    if name.is_empty() || name.len() > 64 || !std.text.is_ascii_alpha(name.byte(0)) { return false }
+    for i in 0..name.len() {
+        let byte = name.byte(i)
+        if !std.text.is_ascii_alnum(byte) && byte != '-' && byte != '_' { return false }
+    }
+    true
+}
+
+priv fn words_of(text: str, line: u64) -> Vec<Word> {
+    [Word { text: word.to_owned(), line } for word in text.words_views()]
+}
+
+priv fn read_line(mut p: Parser, raw: str) fails { Error } {
+    let line = std.text.join(raw.split_whitespace(), " ")
+    let end = line.find(" ") ?? line.len()
+    let key = line[..end].clone()
+    let rest = if end < line.len() { line[end + 1..].clone() } else { "" }
+    if is_setting(key) { return read_setting(mut p, key, rest)? }
+    match key {
+        "" => return end_paragraph(mut p)?
+        "---" if rest.is_empty() => return add(mut p, .PageBreak, [])?
+        "@keep" | "@balance" | "@lines" | "@align" | "@inset" | "@indent" | "@hang" => {
+            end_paragraph(mut p)?
+            end_group(mut p)?
+            return read_control(mut p, key, rest)?
+        }
+        "#" | "##" | ">" | "-" | "+" | "@chapter" | "@label" | "@note" | "@bar" | "@field" | "@check" | "@rule" => {
+            if rest.is_empty() { fail refuse(p, "missing text after $key") }
+            end_paragraph(mut p)?
+        }
+        _ if key.starts_with("|") => {
+            end_paragraph(mut p)?
+            return read_row(mut p, line)?
+        }
+        _ if is_command(key) => fail refuse(p, "unknown command $key")
+        _ => {
+            for word in move words_of(line, p.line) { p.paragraph.push(word) }
+            return
+        }
+    }
+    match key {
+        "#" => add(mut p, .Title, plain_words(p, rest)?)?
+        "##" => add(mut p, .Section { label: .None }, plain_words(p, rest)?)?
+        "@chapter" => add(mut p, .Chapter { label: .None }, plain_words(p, rest)?)?
+        ">" => add(mut p, .Quote, words_of(rest, p.line))?
+        "-" => add(mut p, .Bullet, words_of(rest, p.line))?
+        "+" => add(mut p, .Number { number: next_number(p) }, words_of(rest, p.line))?
+        "@label" => read_label(mut p, rest)?
+        "@note" => read_note(mut p, rest)?
+        "@bar" => read_bar(mut p, rest)?
+        "@rule" => read_rules(mut p, rest)?
+        _ => read_field(mut p, key == "@check", rest)?
+    }
+}
+
+priv fn is_command(key: str) -> bool {
+    if key.len() < 2 || key.byte(0) != '@' { return false }
+    for i in 1..key.len() {
+        if !std.text.is_ascii_lower(key.byte(i)) { return false }
+    }
+    true
+}
+
+priv fn plain_words(p: Parser, text: str) -> Vec<Word> fails { Error } {
+    if text.contains("[^") || text.contains("[[") || text.contains("]]") {
+        fail refuse(p, "note calls and page references belong in paragraphs, quotes and list items")
+    }
+    words_of(text, p.line)
+}
+
+priv fn next_number(p: Parser) -> u64 {
+    let blocks = p.manuscript.blocks
+    if blocks.is_empty() || !p.rows.is_empty() || !p.bars.is_empty() { return 1 }
+    if blocks[blocks.len() - 1].kind is .Number { number } { number + 1 } else { 1 }
+}
+
+priv fn end_paragraph(mut p: Parser) fails { Error } {
+    if p.paragraph.is_empty() { return }
+    let words = std.mem.take(mut p.paragraph)
+    let line = p.line
+    p.line = words[0].line
+    add(mut p, .Paragraph, move words)?
+    p.line = line
+}
+
+priv fn end_group(mut p: Parser) fails { Error } {
+    let line = p.line
+    if !p.rows.is_empty() {
+        p.line = p.rows[0].line
+        push_block(mut p, .Table { rows: std.mem.take(mut p.rows) }, [])?
+    }
+    if !p.bars.is_empty() {
+        p.line = p.bars[0].line
+        push_block(mut p, .Chart { bars: std.mem.take(mut p.bars) }, [])?
+    }
+    p.line = line
+}
+
+priv fn add(mut p: Parser, move kind: Kind, move words: Vec<Word>) fails { Error } {
+    end_group(mut p)?
+    push_block(mut p, move kind, move words)?
+}
+
+priv fn push_block(mut p: Parser, move kind: Kind, move words: Vec<Word>) fails { Error } {
+    if kind is .Chapter(_) | .Section(_) {
+        let label = std.mem.replace(mut p.label, .None)
+        let name: Option<str> = if label is .Some(found) { .Some(found.name.clone()) } else { .None }
+        if name is .Some(known) { p.labels.insert(known.clone(), p.headings) }
+        kind = if kind is .Chapter(_) { .Chapter { label: name } } else { .Section { label: name } }
+        p.headings += 1
+    }
+    expect_heading(p)?
+    let flow = take_flow(mut p, kind)?
+    if kind is .Title && p.manuscript.settings.title.is_empty() {
+        p.manuscript.settings.title = std.text.join([word.text.clone() for word in words], " ")
+    }
+    p.manuscript.blocks.push(Block { line: p.line, kind, words, flow })
+}
+
+priv fn expect_heading(p: Parser) fails { Error } {
+    if p.label is .Some(label) {
+        fail .Line { line: label.line, message: "expected a chapter or section after @label ${label.name}" }
+    }
+}
+
+priv fn read_label(mut p: Parser, name: str) fails { Error } {
+    expect_heading(p)?
+    if !is_identifier(name) { fail refuse(p, "invalid label $name") }
+    if p.labels.contains(name) { fail refuse(p, "duplicate label $name") }
+    p.label = .Some(Label { name: name.clone(), line: p.line })
+}
+
+priv fn read_row(mut p: Parser, line: str) fails { Error } {
+    let _ = plain_words(p, line)?
+    let parts = line.split("|")
+    if parts.len() < 4 || parts.len() > 10 || !line.ends_with("|") {
+        fail refuse(p, "expected 2 to 8 cells enclosed by vertical bars")
+    }
+    let row = TableRow { line: p.line, cells: [parts[i].trim() for i in 1..parts.len() - 1] }
+    if p.rows.is_empty() {
+        end_group(mut p)?
+        if row.cells.contains("") { fail refuse(p, "empty column heading") }
+    } else if row.cells.len() != p.rows[0].cells.len() {
+        fail refuse(p, "expected ${p.rows[0].cells.len()} cells like the heading, found ${row.cells.len()}")
+    }
+    p.rows.push(row)
+}
+
+priv fn read_bar(mut p: Parser, text: str) fails { Error } {
+    let _ = plain_words(p, text)?
+    let pair = text.split_once(" ") ?? fail refuse(p, "expected @bar VALUE LABEL")
+    let .Some(value) = whole(pair.before, 0, MAX_NUMBER) else { fail refuse(p, "expected a value from 0 to $MAX_NUMBER") }
+    if p.bars.is_empty() { end_group(mut p)? }
+    p.bars.push(Bar { line: p.line, name: pair.after.clone(), value })
+}
+
+priv fn read_rules(mut p: Parser, text: str) fails { Error } {
+    let most = p.manuscript.settings.paper.body() / RULE_HEIGHT
+    let .Some(count) = whole(text, 1, most) else { fail refuse(p, "expected 1 to $most writing lines") }
+    add(mut p, .Rules { count }, [])?
+}
+
+priv fn read_field(mut p: Parser, check: bool, text: str) fails { Error } {
+    let pair = text.split_once(" ") ?? fail refuse(p, "expected a field name and a label")
+    let name = pair.before.clone()
+    if !is_identifier(name) { fail refuse(p, "invalid field name $name") }
+    if p.fields.lookup(name) is .Some(line) { fail refuse(p, "field $name is already on line $line") }
+    p.fields.insert(name.clone(), p.line)
+    let words = plain_words(p, pair.after)?
+    let value = p.values.remove(name)
+    let answer = if check { check_answer(name, value)? } else { text_answer(p, name, value)? }
+    add(mut p, .Field { name, answer }, words)?
+}
+
+priv fn check_answer(name: str, value: Option<Value>) -> Answer fails { Error } {
+    let .Some(given) = value else { return .Check(false) }
+    match given.text {
+        "yes" => .Check(true)
+        "no" => .Check(false)
+        _ => fail .Line { line: given.line, message: "expected yes or no for $name" }
+    }
+}
+
+priv fn text_answer(p: Parser, name: str, value: Option<Value>) -> Answer fails { Error } {
+    let .Some(given) = value else { return .Text("") }
+    for char in given.text.chars() {
+        if !galley.text.Faces.Standard.covers(char) {
+            fail .Line { line: given.line, message: "a form field cannot hold ${galley.truetype.character_name(char)}" }
+        }
+    }
+    if galley.text.Faces.Standard.width(ANSWER, given.text) > (p.manuscript.settings.paper.measure - 6) * 1000 {
+        fail .Line { line: given.line, message: "the value for $name is wider than its field" }
+    }
+    .Text(given.text.clone())
+}
+
+priv fn finish(move p: Parser) -> Manuscript fails { Error } {
+    expect_heading(p)?
+    if p.controls is .Some(controls) {
+        fail .Line { line: controls.line, message: "expected a block after ${controls.given[0]}" }
+    }
+    for value in p.values.values_view() { fail .Line { line: value.line, message: "no field takes this value" } }
+    if p.manuscript.blocks.is_empty() { fail .Line { line: 1, message: "the manuscript is empty" } }
+    check_blocks(p.manuscript.blocks)?
+    bind_index(mut p)?
+    bind_words(mut p)?
+    bind_terms(mut p.manuscript)
+    p.manuscript
+}
+
+priv fn check_blocks(blocks: [Block]) fails { Error } {
+    let printable = false
+    for i in 0..blocks.len() {
+        let block = blocks[i]
+        if !(block.kind is .PageBreak) { printable = true }
+        if block.kind is .Table { rows } && rows.len() < 2 {
+            fail .Line { line: block.line, message: "a table needs a row below its heading" }
+        }
+        if block.flow.keep is .WithNext { line } {
+            if i + 1 < blocks.len() && !(blocks[i + 1].kind is .PageBreak) && !blocks[i + 1].kind.is_heading() { continue }
+            fail .Line { line, message: "@keep next needs prose, a field, a table or a chart to follow" }
+        }
+    }
+    if !printable { fail .Line { line: 1, message: "the manuscript has only page breaks" } }
+}

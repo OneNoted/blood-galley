@@ -1,0 +1,53 @@
+namespace galley
+
+priv const TEXT: galley.text.Style = galley.text.Style { face: .Roman, size: 12, leading: 17 }
+priv const CELL: galley.text.Style = galley.text.Style { face: .Roman, size: 11, leading: 15 }
+priv const CELL_HEAD: galley.text.Style = galley.text.Style { face: .Bold, size: 11, leading: 15 }
+priv const NOTE: galley.text.Style = galley.text.Style { face: .Roman, size: 10, leading: 14 }
+priv const NOTE_MARKER: galley.text.Style = galley.text.Style { face: .Bold, size: 9, leading: 14 }
+priv const ITEM_MARKER: galley.text.Style = galley.text.Style { face: .Bold, size: 10, leading: 17 }
+priv const PROMPT: galley.text.Style = galley.text.Style { face: .Bold, size: 10, leading: 14 }
+priv const ANSWER: galley.text.Style = galley.text.Style { face: .Roman, size: 11, leading: 14 }
+priv const RUNNING: galley.text.Style = galley.text.Style { face: .Bold, size: 9, leading: 12 }
+priv const TITLE: galley.text.Style = galley.text.Style { face: .Bold, size: 32, leading: 39 }
+priv const CHAPTER: galley.text.Style = galley.text.Style { face: .Bold, size: 26, leading: 32 }
+
+priv const RULE_HEIGHT: u64 = 22
+priv const CONTINUED: str = "Contents (continued)"
+
+priv fn style_of(kind: Kind) -> galley.text.Style {
+    match kind {
+        .Title => TITLE
+        .Chapter(_) => CHAPTER
+        .Section(_) => galley.text.Style { face: .Bold, size: 18, leading: 24 }
+        .Quote => galley.text.Style { face: .Roman, size: 17, leading: 23 }
+        _ => TEXT
+    }
+}
+
+priv fn role_of(kind: Kind) -> Role {
+    match kind {
+        .Title => .Title
+        .Chapter(_) => .Chapter
+        .Section(_) => .Heading
+        .Quote => .Quote
+        .Bullet | .Number(_) => .Item
+        _ => .Text
+    }
+}
+
+priv fn shrink_to_fit(faces: galley.text.Faces, style: galley.text.Style, text: str, measure: u64) -> Option<galley.text.Style> {
+    let fitted = style
+    while fitted.size > 14 && faces.width(fitted, text) > measure * 1000 { fitted.size -= 1 }
+    if faces.width(fitted, text) > measure * 1000 { .None } else { .Some(fitted) }
+}
+
+priv fn wrap(faces: galley.text.Faces, style: galley.text.Style, text: str, points: u64) -> Vec<str> fails { galley.text.Misfit } {
+    let words = text.split_whitespace()
+    let paragraph = galley.text.Paragraph.new(faces, style, galley.text.Dictionary.new(), words, points, points, .Ragged)?
+    [std.text.join(paragraph.words_of(row), " ") for row in paragraph.rows()?]
+}
+
+priv fn wrap_at(faces: galley.text.Faces, style: galley.text.Style, text: str, points: u64, line: u64) -> Vec<str> fails { Error } {
+    try { wrap(faces, style, text, points)? } catch { misfit => fail .Line { line, message: "$misfit" } }
+}

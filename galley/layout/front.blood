@@ -1,0 +1,93 @@
+namespace galley
+
+priv const ENTRY_LINE: galley.pdf.Ink = galley.pdf.Ink { red: 89, green: 92, blue: 91 }
+
+priv fn place_cover(mut book: Book, faces: galley.text.Faces, line: u64) fails { Error } {
+    let page = Page { role: .Cover }
+    let middle = book.paper.width / 2 - book.paper.margin
+    let y = book.paper.height / 3
+    for i in 0..7u64 {
+        let half = 6 + 8 * std.num.min(i, 6 - i)
+        page.boxes.push(Box {
+            ink: if i == 3 { RUST } else { TEAL }, x: middle - half, top: y - 96 + i * 7, width: half * 2, height: 4,
+        })
+    }
+    center(mut page, faces, book.paper, .Title, TITLE, book.title, mut y, line)?
+    if !book.author.is_empty() {
+        y += 26
+        let style = galley.text.Style { face: .Roman, size: 16, leading: 22 }
+        center(mut page, faces, book.paper, .Text, style, book.author, mut y, line)?
+    }
+    book.pages.push(page)
+    open_right_page(mut book)
+}
+
+priv fn center(
+    mut page: Page, faces: galley.text.Faces, paper: Paper, role: Role, style: galley.text.Style, text: str, mut y: u64, line: u64,
+) fails { Error } {
+    for row in wrap_at(faces, style, text, paper.measure, line)? {
+        if y + style.leading > paper.bottom { fail .Line { line, message: "the cover text is taller than the page" } }
+        let x = (paper.measure * 1000 - faces.width(style, row)) / 2000
+        page.runs.push(plain_run(faces, role, style, x, y + style.size, row, .None))
+        y += style.leading
+    }
+}
+
+priv fn place_contents(mut book: Book, faces: galley.text.Faces, headings: [Heading], contents: Contents) fails { Error } {
+    let line = contents.line
+    if headings.is_empty() { fail .Line { line, message: "@contents needs a chapter or section" } }
+    let paper = book.paper
+    let y = paper.top
+    let in_chapter = false
+    for i in 0..headings.len() {
+        let chapter = headings[i].chapter
+        in_chapter = in_chapter || chapter
+        let indent: u64 = if in_chapter && !chapter { 16 } else { 0 }
+        let style = galley.text.Style { face: if chapter { .Bold } else { .Roman }, size: 14, leading: 19 }
+        let rows = wrap_at(faces, style, headings[i].title, paper.measure - 58 - indent, line)?
+        let height = rows.len() * style.leading + 12
+        if height + CONTENTS_DROP > paper.body() { fail .Line { line, message: "a heading is too long for the contents page" } }
+        if y + height > paper.bottom { y = paper.top }
+        if y == paper.top {
+            open_contents_page(mut book, faces, contents, i == 0)?
+            y += CONTENTS_DROP
+        }
+        let page = book.pages.len() - 1
+        book.pages[page].links.push(Link { goal: .Heading { anchor: i }, x: 0, top: y, width: paper.measure, height })
+        for row in rows {
+            book.pages[page].runs.push(plain_run(faces, .Contents, style, indent, y + style.size, row, .None))
+            y += style.leading
+        }
+        book.pages[page].boxes.push(Box { ink: ENTRY_LINE, x: 0, top: y + 4, width: paper.measure, height: 1 })
+        y += 12
+    }
+    open_right_page(mut book)
+}
+
+priv const CONTENTS_DROP: u64 = 66
+
+priv fn open_contents_page(mut book: Book, faces: galley.text.Faces, contents: Contents, first: bool) fails { Error } {
+    let title = contents.title ?? if first { "Contents" } else { CONTINUED }
+    let .Some(style) = shrink_to_fit(faces, TITLE, title, book.paper.measure) else {
+        fail .Line { line: contents.line, message: "the title of the contents is wider than the page" }
+    }
+    let page = Page { role: .Contents }
+    page.runs.push(plain_run(faces, .Contents, style, 0, book.paper.top + 32, title, .None))
+    book.pages.push(page)
+}
+
+priv fn number_contents(mut book: Book, faces: galley.text.Faces) {
+    let style = galley.text.Style { face: .Bold, size: 12, leading: 19 }
+    let folios = [anchor.page + 1 for anchor in book.anchors]
+    let measure = book.paper.measure
+    for page in mut book.pages {
+        if !(page.role is .Contents) { continue }
+        for i in 0..page.links.len() {
+            let .Heading { anchor } = page.links[i].goal else { continue }
+            let baseline = page.links[i].top + 14
+            let folio = "${folios[anchor]}"
+            let x = measure - faces.width(style, folio) / 1000
+            page.runs.push(plain_run(faces, .Marker, style, x, baseline, folio, .None))
+        }
+    }
+}

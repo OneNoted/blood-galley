@@ -1,0 +1,32 @@
+namespace galley
+
+pub fn select(text: str, last: u64) -> Vec<u64> fails { Error } {
+    let chosen: Vec<bool> = Vec.filled(last + 1, false)
+    for token in text.split(",") {
+        for number in read_range(token, last)? { chosen[number] = true }
+    }
+    let numbers = [n for n in 1..=last if chosen[n]]
+    if numbers.is_empty() { fail .Selection { token: text.clone(), last } }
+    numbers
+}
+
+priv fn read_range(token: str, last: u64) -> Vec<u64> fails { Error } {
+    let refused: Error = .Selection { token: token.clone(), last }
+    match token {
+        "all" => return [n for n in 1..=last]
+        "odd" => return [n for n in 1..=last if n % 2 == 1]
+        "even" => return [n for n in 1..=last if n % 2 == 0]
+        "" | "-" => fail refused
+        _ => {}
+    }
+    let ends = token.split_once("-") ?? {
+        let .Some(n) = read_end(token, last) else { fail refused }
+        return [n]
+    }
+    let .Some(from) = read_end(if ends.before.is_empty() { "1" } else { ends.before }, last) else { fail refused }
+    let .Some(to) = read_end(if ends.after.is_empty() { "last" } else { ends.after }, last) else { fail refused }
+    if from > to { fail refused }
+    [n for n in from..=to]
+}
+
+priv fn read_end(text: str, last: u64) -> Option<u64> { if text == "last" { .Some(last) } else { whole(text, 1, last) } }
