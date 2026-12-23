@@ -3,7 +3,7 @@ namespace galley
 priv fn read_note(mut p: Parser, text: str) fails { Error } {
     let pair = text.split_once(" ") ?? fail refuse(p, "expected @note NAME TEXT")
     let name = pair.before
-    if !is_identifier(name) { fail refuse(p, "invalid note name $name") }
+    if !is_identifier(name) { fail refuse(p, "invalid note name ${galley.text.excerpt(name)}") }
     if pair.after.contains("[^") || pair.after.contains("[[") {
         fail refuse(p, "a note cannot hold note calls or page references")
     }
@@ -43,12 +43,12 @@ priv fn bind_words(mut p: Parser) fails { Error } {
 
 priv fn bind_call(p: Parser, mut word: Word, mut called: Vec<Note>, mut used: Set<u64>) fails { Error } {
     let head = word.text.split_once("[^") ?? return
-    let tail = head.after.split_once("]") ?? fail .Line { line: word.line, message: "missing ] in ${word.text}" }
+    let tail = head.after.split_once("]") ?? fail .Line { line: word.line, message: "missing ] in ${galley.text.excerpt(word.text)}" }
     if word.text.contains("[[") || tail.after.contains("[^") {
-        fail .Line { line: word.line, message: "put each note call and page reference in a word of its own, not ${word.text}" }
+        fail .Line { line: word.line, message: "put each note call and page reference in a word of its own, not ${galley.text.excerpt(word.text)}" }
     }
     if !is_identifier(tail.before) {
-        fail .Line { line: word.line, message: "malformed note call ${word.text}" }
+        fail .Line { line: word.line, message: "malformed note call ${galley.text.excerpt(word.text)}" }
     }
     let .Some(id) = p.notes.lookup(tail.before) else { fail .Line { line: word.line, message: "unknown note ${tail.before}" } }
     if !used.insert(id) { fail .Line { line: word.line, message: "note ${tail.before} is already called" } }
@@ -58,7 +58,7 @@ priv fn bind_call(p: Parser, mut word: Word, mut called: Vec<Note>, mut used: Se
 }
 
 priv fn bind_page(p: Parser, mut word: Word) fails { Error } {
-    let malformed: Error = .Line { line: word.line, message: "malformed page reference ${word.text}" }
+    let malformed: Error = .Line { line: word.line, message: "malformed page reference ${galley.text.excerpt(word.text)}" }
     let head = word.text.split_once("[[") ?? fail malformed
     let tail = head.after.split_once("]]") ?? fail malformed
     if !is_identifier(tail.before) || head.before.contains("]]") || tail.after.contains("[[") || tail.after.contains("]]") {

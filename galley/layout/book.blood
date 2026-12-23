@@ -3,10 +3,10 @@ namespace galley
 pub struct Book {
     pub paper: Paper
     pub design: Design
-    pub title: str
-    pub author: str
-    pub subject: str
-    pub language: str
+    pub title: Option<str>
+    pub author: Option<str>
+    pub subject: Option<str>
+    pub language: Option<str>
     pub crop_marks: bool
     pub creep: u64
     pub faces: galley.text.Faces = .Standard

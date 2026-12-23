@@ -23,13 +23,26 @@ pub enum Misfit {
 impl std.Show for Misfit {
     fn show(misfit: Self, mut s: str) {
         s.push(match misfit {
-            .WideWord { word, points } => "'$word' is wider than $points pt"
+            .WideWord { word, points } => "'${excerpt(word)}' is wider than $points pt"
             .Indents => "the words do not fit between the indents"
-            .Tie { word } => "the words tied after '$word' do not fit on one line"
+            .Tie { word } => "the words tied after '${excerpt(word)}' do not fit on one line"
             .Rows { count } => "the text does not fit exactly $count lines"
             .TooLong => "an exact line count needs at most $MAX_EXACT_ROWS lines and $MAX_EXACT_FRAGMENTS words"
         })
     }
+}
+
+priv const LONGEST_EXCERPT: u64 = 40
+
+pub fn excerpt(text: str) -> str {
+    let out = ""
+    let count: u64 = 0
+    for char in text.chars() {
+        if count == LONGEST_EXCERPT { return "$out…" }
+        out.push_scalar(if galley.truetype.is_control(char) { 0xFFFD } else { char })
+        count += 1
+    }
+    out
 }
 
 pub struct Paragraph {

@@ -18,14 +18,14 @@ priv fn draw_pages(book: Book, flat: bool) -> Vec<galley.pdf.Canvas> {
 
 priv fn add_info(mut w: galley.pdf.Writer, book: Book) -> galley.pdf.Ref {
     let info = "<< /Producer (Galley)"
-    if !book.title.is_empty() { info.push(" /Title ${galley.pdf.text_string(book.title)}") }
-    if !book.author.is_empty() { info.push(" /Author ${galley.pdf.text_string(book.author)}") }
-    if !book.subject.is_empty() { info.push(" /Subject ${galley.pdf.text_string(book.subject)}") }
+    if book.title is .Some(title) { info.push(" /Title ${galley.pdf.text_string(title)}") }
+    if book.author is .Some(author) { info.push(" /Author ${galley.pdf.text_string(author)}") }
+    if book.subject is .Some(subject) { info.push(" /Subject ${galley.pdf.text_string(subject)}") }
     info.push(" >>")
     w.add(info)
 }
 
-priv fn language_entry(book: Book) -> str { if book.language.is_empty() { "" } else { " /Lang (${book.language})" } }
+priv fn language_entry(book: Book) -> str { if book.language is .Some(tag) { " /Lang ($tag)" } else { "" } }
 
 priv fn screen_edition(book: Book, review: Option<Report>) -> Vec<u8> {
     let w = galley.pdf.Writer.new()

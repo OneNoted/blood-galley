@@ -55,13 +55,13 @@ pub fn Book.review(book: Book) -> Report {
     }
     for subject in book.subjects {
         if subject.places.is_empty() {
-            warn(mut report, .UnusedTerm, .None, .Some(subject.line), "the text never mentions ${subject.name}")
+            warn(mut report, .UnusedTerm, .None, .Some(subject.line), "the text never mentions ${galley.text.excerpt(subject.name)}")
         }
     }
     let seen: Set<str> = Set.new()
     let heads = running_heads(book)
     for i in 0..heads.len() {
-        if shorten(book, heads[i]) != heads[i] && seen.insert(heads[i].clone()) {
+        if heads[i] is .Some(head) && shorten(book, head) != head && seen.insert(head.clone()) {
             warn(mut report, .RunningHead, .Some(i + 1), .None, "the running title is cut at a word")
         }
     }

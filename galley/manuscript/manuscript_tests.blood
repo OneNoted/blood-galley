@@ -26,7 +26,7 @@ test "physical lines join into paragraphs until a marker" {
     assert kinds(m) == "TpSq|p"
     assert m.blocks[1].text() == "First day of spring." && m.blocks[1].line == 3
     assert m.blocks[1].words[1].line == 3 && m.blocks[1].words[2].line == 4
-    assert m.settings.title == "Report"
+    assert m.settings.title is .Some("Report")
 }
 
 test "blank lines and notes do not split a table, a chart or a numbered list" {
@@ -43,7 +43,7 @@ test "a marker right below prose, a table or a chart starts its own block" {
 }
 
 test "bytes may start with a byte order mark and must be UTF-8" {
-    assert Manuscript.from_utf8("\u{feff}# Title")?.settings.title == "Title"
+    assert Manuscript.from_utf8("\u{feff}# Title")?.settings.title is .Some("Title")
     assert (try Manuscript.from_utf8(b"One\nTwo \xFF")) is .Err(.Line { line: 2, .. })
 }
 
@@ -59,7 +59,7 @@ test "an empty or unfinished manuscript is refused at its line" {
     assert refusal("one\n##") == "line 2: missing text after ##"
     assert refusal("plain\n\nΩ") == "line 3: the built-in fonts have no 'Ω' (U+03A9)"
     assert refusal("Text\n@chaptr North") == "line 2: unknown command @chaptr"
-    assert refusal("Write to\n@Ada or a@b.c") == "accepted"
+    assert refusal("Write to\n@Ada or a@b.c") == "accepted" && refusal("@Paper or @ alone\n@") == "accepted"
 }
 
 test "settings come first, once, with a value they know" {
@@ -73,7 +73,7 @@ test "settings come first, once, with a value they know" {
     for source in bad { assert refusal(source).starts_with("line ") }
     for split in ["0 1", "3 0", "9 1", "1 9", "2", "2 4 5", "2 many"] { assert refusal("@split $split\nText").contains("@split takes") }
     let m = Manuscript.parse("@split 3 4\n@language es-419\n@notes end Fuentes\nText")?
-    assert m.settings.split == Split { before: 3, after: 4 } && m.settings.language == "es-419"
+    assert m.settings.split == Split { before: 3, after: 4 } && m.settings.language is .Some("es-419")
     assert m.settings.notes is .End { title, line } && title == "Fuentes" && line == 3
 }
 
@@ -119,6 +119,8 @@ test "controls apply once to a block that can take them" {
         "@paper a5\n@inset 200 200\nText", "@paper a5\n@indent 40\n@inset 140 140\nText", "@paper a5\n@inset 140 140\n@hang 40\nText",
     ]
     for source in bad { assert refusal(source).starts_with("line ") }
+    assert refusal("@hang 3\n@bar 2 West") == "line 1: @hang does not apply to the block that follows"
+    assert refusal("@indent 2\n@hang 2\nText") == "line 2: @hang repeats a control of the same block"
     for source in [
         "@keep\n> Quote", "@keep\n- Item", "@align center\n## Section", "@balance\n@lines 1\n# Title",
     ] { assert refusal(source) == "accepted" }

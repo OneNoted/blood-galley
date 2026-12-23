@@ -11,10 +11,10 @@ pub struct Manuscript {
 pub struct Settings {
     pub paper: Paper = A4
     pub design: Design = .Report
-    pub title: str = ""
-    pub author: str = ""
-    pub subject: str = ""
-    pub language: str = ""
+    pub title: Option<str> = .None
+    pub author: Option<str> = .None
+    pub subject: Option<str> = .None
+    pub language: Option<str> = .None
     pub cover: Option<u64> = .None
     pub contents: Option<Contents> = .None
     pub notes: NotePlace = .End { title: "Notes", line: 1 }
@@ -25,7 +25,7 @@ pub struct Settings {
     pub creep: u64 = 0
 }
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.FromName)
 pub enum Design { Report, Book }
 
 @derive(Copy, Eq)
@@ -151,8 +151,8 @@ priv fn Manuscript.each_text(m: Manuscript, visit: (str, u64) -> ()) {
     visit(" 0123456789/", 1)
     let settings = m.settings
     if settings.cover is .Some(line) {
-        visit(settings.title, line)
-        visit(settings.author, line)
+        visit(settings.title ?? "", line)
+        visit(settings.author ?? "", line)
     }
     if settings.contents is .Some(contents) { visit(contents.title ?? CONTINUED, contents.line) }
     if settings.index is .Some(index) {

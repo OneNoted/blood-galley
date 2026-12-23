@@ -53,6 +53,8 @@ test "an even paragraph wins over a lonely final word" {
 test "an exact fit is accepted and an overlong word is named" {
     assert broken("111", sample(18))?.len() == 1
     assert (try broken("111", sample(17))) is .Err(.WideWord { word: "111", points: 17 })
+    let long = "${Misfit.WideWord { word: std.text.repeat("W", 9000), points: 17 }}"
+    assert long == "'${std.text.repeat("W", 40)}…' is wider than 17 pt" && excerpt("a\u{1b}[31mb") == "a\u{fffd}[31mb"
     assert broken(" ", sample(40))?.is_empty()
 }
 

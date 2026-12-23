@@ -29,8 +29,11 @@ impl std.Show for Error {
     }
 }
 
+pub fn is_control(char: u32) -> bool { char < 32 || (char >= 127 && char < 160) }
+
 pub fn character_name(char: u32) -> str {
-    "'${std.text.from_scalar(char)}' (U+${std.text.fmt_hex_u64_upper(char.to_u64(), 4)})"
+    let code = "U+${std.text.fmt_hex_u64_upper(char.to_u64(), 4)}"
+    if is_control(char) { code } else { "'${std.text.from_scalar(char)}' ($code)" }
 }
 
 @derive(Copy)

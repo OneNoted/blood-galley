@@ -40,7 +40,8 @@ test "front matter that cannot be set is refused at its setting" {
 
 test "running heads name the book on the left and the chapter on the right" {
     let book = set("@style book\n@paper a5\n# Voyage\n@chapter North\nOne\n---\nTwo\n---\nThree")?
-    assert running_heads(book) == ["", "", "", "Voyage", "North"]
+    let named = [head.clone() for some in running_heads(book) if some is .Some(head)]
+    assert named == ["Voyage", "North"] && running_heads(book)[2].is_none() && running_heads(book)[3].is_some()
     let long = "Harbours${std.text.repeat(" west", 15)}"
     let short = shorten(book, long)
     assert short.len() < long.len()

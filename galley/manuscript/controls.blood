@@ -2,50 +2,49 @@ namespace galley
 
 priv const LEAST_MEASURE: u64 = 36
 
-priv fn read_control(mut p: Parser, key: str, rest: str) fails { Error } {
+priv fn read_control(mut p: Parser, control: Control, rest: str) fails { Error } {
     let controls = std.mem.replace(mut p.controls, .None) ?? Controls { line: p.line }
-    let slot = if key == "@hang" { "@indent" } else { key.clone() }
-    if controls.given.contains(slot) { fail refuse(p, "$key repeats a control of the same block") }
-    controls.given.push(slot)
-    let paper = p.manuscript.settings.paper
-    match key {
-        "@keep" => controls.flow.keep = match rest {
+    let indents = control is .Indent | .Hang && (controls.given.contains(.Indent) || controls.given.contains(.Hang))
+    if indents || controls.given.contains(control) { fail refuse(p, "@${control.name()} repeats a control of the same block") }
+    controls.given.push(control)
+    match control {
+        .Keep => controls.flow.keep = match rest {
             "" => .Together { line: p.line }
             "next" => .WithNext { line: p.line }
             _ => fail refuse(p, "@keep takes nothing or next")
         }
-        "@balance" => {
+        .Balance => {
             if !rest.is_empty() { fail refuse(p, "@balance takes no argument") }
             controls.flow.balance = true
         }
-        "@lines" => {
+        .Lines => {
             let .Some(count) = whole(rest, 1, galley.text.MAX_EXACT_ROWS) else { fail refuse(p, "@lines takes 1 to 64") }
             controls.flow.lines = .Some(count)
         }
-        "@align" => controls.flow.align = match rest {
+        .Align => controls.flow.align = match rest {
             "left" => .Left
             "right" => .Right
             "center" => .Center
             "justify" => .Justify
             _ => fail refuse(p, "@align takes left, right, center or justify")
         }
-        "@inset" => {
+        .Inset => {
             let pair = rest.split_once(" ") ?? fail refuse(p, "@inset takes a left and a right width in points")
-            controls.flow.left = points_of(p, key, pair.before, 0)?
-            controls.flow.right = points_of(p, key, pair.after, 0)?
+            controls.flow.left = points_of(p, control, pair.before, 0)?
+            controls.flow.right = points_of(p, control, pair.after, 0)?
         }
-        "@indent" => controls.flow.indent = .First { points: points_of(p, key, rest, 1)? }
-        _ => controls.flow.indent = .Hanging { points: points_of(p, key, rest, 1)? }
+        .Indent => controls.flow.indent = .First { points: points_of(p, control, rest, 1)? }
+        .Hang => controls.flow.indent = .Hanging { points: points_of(p, control, rest, 1)? }
     }
     let flow = controls.flow
-    if flow.left + flow.right + indent_points(flow) + LEAST_MEASURE > paper.measure {
-        fail refuse(p, "$key leaves less than $LEAST_MEASURE pt for the text")
+    if flow.left + flow.right + indent_points(flow) + LEAST_MEASURE > p.manuscript.settings.paper.measure {
+        fail refuse(p, "@${control.name()} leaves less than $LEAST_MEASURE pt for the text")
     }
     p.controls = .Some(controls)
 }
 
-priv fn points_of(p: Parser, key: str, text: str, least: u64) -> u64 fails { Error } {
-    whole(text, least, MAX_NUMBER) ?? fail refuse(p, "$key takes whole points, not $text")
+priv fn points_of(p: Parser, control: Control, text: str, least: u64) -> u64 fails { Error } {
+    whole(text, least, MAX_NUMBER) ?? fail refuse(p, "@${control.name()} takes whole points, not ${galley.text.excerpt(text)}")
 }
 
 priv fn indent_points(flow: Flow) -> u64 {
@@ -60,12 +59,12 @@ priv fn take_flow(mut p: Parser, kind: Kind) -> Flow fails { Error } {
     let given = controls.given
     let flow = controls.flow.clone()
     let problem = if !kind.is_prose() && !kind.is_heading() {
-        "${given[0]} does not apply to the block that follows"
-    } else if kind.is_heading() && given.contains("@keep") {
+        "@${given[0].name()} does not apply to the block that follows"
+    } else if kind.is_heading() && given.contains(.Keep) {
         "headings already stay with the text below, remove @keep"
-    } else if !(kind is .Paragraph) && (given.contains("@inset") || given.contains("@indent")) {
+    } else if !(kind is .Paragraph) && (given.contains(.Inset) || !(flow.indent is .None)) {
         "insets and indents apply to paragraphs only"
-    } else if !(kind is .Paragraph) && !kind.is_heading() && given.contains("@align") {
+    } else if !(kind is .Paragraph) && !kind.is_heading() && given.contains(.Align) {
         "@align applies to paragraphs and headings only"
     } else if flow.align is .Justify && (flow.balance || kind.is_heading()) {
         "headings and balanced text cannot be justified"

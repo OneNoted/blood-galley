@@ -12,11 +12,11 @@ priv fn place_cover(mut book: Book, faces: galley.text.Faces, line: u64) fails {
             ink: if i == 3 { RUST } else { TEAL }, x: middle - half, top: y - 96 + i * 7, width: half * 2, height: 4,
         })
     }
-    center(mut page, faces, book.paper, .Title, TITLE, book.title, mut y, line)?
-    if !book.author.is_empty() {
+    center(mut page, faces, book.paper, .Title, TITLE, book.title ?? "", mut y, line)?
+    if book.author is .Some(author) {
         y += 26
         let style = galley.text.Style { face: .Roman, size: 16, leading: 22 }
-        center(mut page, faces, book.paper, .Text, style, book.author, mut y, line)?
+        center(mut page, faces, book.paper, .Text, style, author, mut y, line)?
     }
     book.pages.push(page)
     open_right_page(mut book)

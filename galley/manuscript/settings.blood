@@ -1,35 +1,11 @@
 namespace galley
 
-priv fn is_setting(key: str) -> bool {
-    match key {
-        "@paper" | "@style" | "@cover" | "@author" | "@subject" | "@language" | "@contents" | "@notes" | "@index" => true
-        "@term" | "@split" | "@hyphen" | "@tie" | "@value" | "@marks" | "@creep" => true
-        _ => false
-    }
-}
-
-priv fn read_setting(mut p: Parser, key: str, rest: str) fails { Error } {
-    if has_begun(p) {
-        fail refuse(p, "$key belongs before the first block")
-    }
-    if rest.is_empty() && key != "@contents" { fail refuse(p, "missing text after $key") }
-    match key {
-        "@term" => return declare_term(mut p, rest)?
-        "@value" => return read_value(mut p, rest)?
-        "@tie" => {
-            if !p.manuscript.settings.dictionary.tie(rest) { fail refuse(p, "expected one new word after @tie") }
-            return
-        }
-        "@hyphen" => {
-            if !p.manuscript.settings.dictionary.hyphenate(rest) {
-                fail refuse(p, "expected a new word with hyphens between its parts, like house-boat")
-            }
-            return
-        }
-        _ => {}
-    }
-    if !p.given.insert(key.clone()) { fail refuse(p, "$key is already set") }
-    set_once(mut p, key, rest)?
+priv fn read_setting(mut p: Parser, setting: Setting, rest: str) fails { Error } {
+    if has_begun(p) { fail refuse(p, "@${setting.name()} belongs before the first block") }
+    if rest.is_empty() && !(setting is .Contents) { fail refuse(p, "missing text after @${setting.name()}") }
+    let repeats = setting is .Term | .Hyphen | .Tie | .Value
+    if !repeats && !p.given.insert(setting) { fail refuse(p, "@${setting.name()} is already set") }
+    apply_setting(mut p, setting, rest)?
 }
 
 priv fn has_begun(p: Parser) -> bool {
@@ -37,52 +13,58 @@ priv fn has_begun(p: Parser) -> bool {
         || p.label.is_some() || p.controls.is_some()
 }
 
-priv fn set_once(mut p: Parser, key: str, rest: str) fails { Error } {
+priv fn apply_setting(mut p: Parser, setting: Setting, rest: str) fails { Error } {
     let line = p.line
-    match key {
-        "@paper" => p.manuscript.settings.paper = match rest {
+    match setting {
+        .Paper => p.manuscript.settings.paper = match rest {
             "a4" => A4
             "a5" => A5
             "letter" => LETTER
             _ => fail refuse(p, "@paper takes a4, a5 or letter")
         }
-        "@style" => p.manuscript.settings.design = match rest {
-            "report" => .Report
-            "book" => .Book
-            _ => fail refuse(p, "@style takes report or book")
-        }
-        "@cover" => {
+        .Style => p.manuscript.settings.design = Design.from_name(rest) ?? fail refuse(p, "@style takes report or book")
+        .Cover => {
             p.manuscript.settings.cover = .Some(line)
-            p.manuscript.settings.title = rest.clone()
+            p.manuscript.settings.title = .Some(rest.clone())
         }
-        "@author" => p.manuscript.settings.author = rest.clone()
-        "@subject" => p.manuscript.settings.subject = rest.clone()
-        "@language" => {
+        .Author => p.manuscript.settings.author = .Some(rest.clone())
+        .Subject => p.manuscript.settings.subject = .Some(rest.clone())
+        .Language => {
             if !is_language_tag(rest) { fail refuse(p, "@language takes a tag like en or pt-BR") }
-            p.manuscript.settings.language = rest.clone()
+            p.manuscript.settings.language = .Some(rest.clone())
         }
-        "@contents" => {
+        .Contents => {
             let title: Option<str> = if rest.is_empty() { .None } else { .Some(rest.clone()) }
             p.manuscript.settings.contents = .Some(Contents { line, title })
         }
-        "@notes" => p.manuscript.settings.notes = match rest {
+        .Notes => p.manuscript.settings.notes = match rest {
             "foot" => .Foot
             "end" => .End { title: "Notes", line }
             _ => .End { title: rest.strip_prefix("end ") ?? fail refuse(p, "@notes takes foot or end"), line }
         }
-        "@index" => {
+        .Index => {
             let end = rest.find(" ") ?? rest.len()
             let label: str = rest[..end]
-            if !is_identifier(label) { fail refuse(p, "invalid label $label") }
+            if !is_identifier(label) { fail refuse(p, "invalid label ${galley.text.excerpt(label)}") }
             let title: str = if end < rest.len() { rest[end + 1..] } else { "Index" }
             p.manuscript.settings.index = .Some(Index { line, label: label.clone(), title: title.clone() })
         }
-        "@split" => p.manuscript.settings.split = split_of(rest) ?? fail refuse(p, "@split takes two counts from 1 to 8")
-        "@marks" => {
+        .Split => p.manuscript.settings.split = split_of(rest) ?? fail refuse(p, "@split takes two counts from 1 to 8")
+        .Marks => {
             if rest != "crop" { fail refuse(p, "@marks takes crop") }
             p.manuscript.settings.crop_marks = true
         }
-        _ => p.manuscript.settings.creep = whole(rest, 1, 500) ?? fail refuse(p, "@creep takes 1 to 500 micrometres")
+        .Creep => p.manuscript.settings.creep = whole(rest, 1, 500) ?? fail refuse(p, "@creep takes 1 to 500 micrometres")
+        .Term => declare_term(mut p, rest)?
+        .Value => read_value(mut p, rest)?
+        .Tie => {
+            if !p.manuscript.settings.dictionary.tie(rest) { fail refuse(p, "expected one new word after @tie") }
+        }
+        .Hyphen => {
+            if !p.manuscript.settings.dictionary.hyphenate(rest) {
+                fail refuse(p, "expected a new word with hyphens between its parts, like house-boat")
+            }
+        }
     }
 }
 
@@ -106,6 +88,6 @@ priv fn is_language_tag(text: str) -> bool {
 
 priv fn read_value(mut p: Parser, text: str) fails { Error } {
     let pair = text.split_once(" ") ?? fail refuse(p, "expected @value FIELD TEXT")
-    if p.values.contains(pair.before) { fail refuse(p, "duplicate value for ${pair.before}") }
+    if p.values.contains(pair.before) { fail refuse(p, "duplicate value for ${galley.text.excerpt(pair.before)}") }
     p.values.insert(pair.before.clone(), Value { line: p.line, text: pair.after.clone() })
 }

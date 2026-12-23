@@ -19,12 +19,12 @@ priv fn declare_term(mut p: Parser, text: str) fails { Error } {
     for name in names {
         let words = [term_word(word) for word in name.split_whitespace()]
         if words.is_empty() || words.contains("") { fail refuse(p, "expected a term or alias") }
-        if spellings.contains(words) { fail refuse(p, "repeated spelling ${std.text.join(words, " ")}") }
+        if spellings.contains(words) { fail refuse(p, "repeated spelling ${galley.text.excerpt(std.text.join(words, " "))}") }
         spellings.push(words)
     }
     let term = Term { name: names[0].trim(), line: p.line, spellings }
     for other in p.manuscript.terms {
-        if other.spellings[0] == term.spellings[0] { fail refuse(p, "term ${term.name} is already on line ${other.line}") }
+        if other.spellings[0] == term.spellings[0] { fail refuse(p, "term ${galley.text.excerpt(term.name)} is already on line ${other.line}") }
     }
     p.manuscript.terms.push(term)
 }

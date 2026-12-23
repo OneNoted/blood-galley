@@ -5,7 +5,7 @@ priv const HEADING_INK: galley.pdf.Ink = galley.pdf.Ink { red: 68, green: 19, bl
 
 priv fn font_name(face: galley.text.Face) -> str { if face is .Bold { "Head" } else { "Body" } }
 
-priv fn draw_page(book: Book, i: u64, heading: str, flat: bool) -> galley.pdf.Canvas {
+priv fn draw_page(book: Book, i: u64, heading: Option<str>, flat: bool) -> galley.pdf.Canvas {
     let canvas = galley.pdf.Canvas.new(book.paper.height)
     let page = book.pages[i]
     let left = book.left(i)
@@ -64,7 +64,7 @@ priv fn outer_edge(book: Book, i: u64, text: str) -> u64 {
     if book.design is .Report || i % 2 == 1 { left } else { left + book.paper.measure - book.faces.points(RUNNING, text) }
 }
 
-priv fn draw_head(mut canvas: galley.pdf.Canvas, book: Book, i: u64, heading: str) {
+priv fn draw_head(mut canvas: galley.pdf.Canvas, book: Book, i: u64, heading: Option<str>) {
     let left = book.left(i)
     let opens = book.pages[i].role is .Chapter(_) | .Index(_)
     if book.design is .Book && opens {
@@ -72,7 +72,7 @@ priv fn draw_head(mut canvas: galley.pdf.Canvas, book: Book, i: u64, heading: st
         canvas.rect(left, book.paper.top + 45, 44, 3)
         return
     }
-    let text = shorten(book, heading)
+    let text = if heading is .Some(words) { shorten(book, words) } else { "" }
     if !text.is_empty() { draw_text(mut canvas, book, i, book.paper.top - 28, text) }
     if book.design is .Report {
         canvas.fill(RUST)
@@ -95,21 +95,23 @@ priv fn shorten(book: Book, heading: str) -> str {
     text
 }
 
-priv fn running_heads(book: Book) -> Vec<str> {
-    let heads: Vec<str> = []
-    let title = ""
-    let chapter = ""
+priv fn running_heads(book: Book) -> Vec<Option<str>> {
+    let heads: Vec<Option<str>> = []
+    let title: Option<str> = .None
+    let chapter: Option<str> = .None
     let facing = book.design is .Book
     for i in 0..book.pages.len() {
         let page = book.pages[i]
-        let opens = page.role is .Chapter(_) | .Index(_)
         match page.role {
-            .Chapter { title } | .Index { title } => chapter = title.clone()
+            .Chapter { title } | .Index { title } => chapter = .Some(title.clone())
             _ => {}
         }
-        heads.push(if page.role is .Cover | .Blank || (facing && opens) { "" }
-            else if facing && i % 2 == 0 && !chapter.is_empty() { chapter.clone() }
-            else { title.clone() })
+        heads.push(match page.role {
+            .Cover | .Blank => .None
+            .Chapter(_) | .Index(_) if facing => .None
+            _ if facing && i % 2 == 0 && chapter.is_some() => chapter.clone()
+            _ => title.clone()
+        })
         for run in page.runs { if run.role is .Title { title = book.title.clone() } }
     }
     heads

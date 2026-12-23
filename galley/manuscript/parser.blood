@@ -4,14 +4,14 @@ priv const MAX_NUMBER: u64 = 999_999
 
 priv struct Label { name: str, line: u64 }
 
-priv struct Controls { line: u64, given: Vec<str> = [], flow: Flow = Flow {} }
+priv struct Controls { line: u64, given: Vec<Control> = [], flow: Flow = Flow {} }
 
 priv struct Value { line: u64, text: str }
 
 priv struct Parser {
     manuscript: Manuscript = Manuscript {}
     line: u64 = 0
-    given: Set<str> = Set.new()
+    given: Set<Setting> = Set.new()
     paragraph: Vec<Word> = []
     rows: Vec<TableRow> = []
     bars: Vec<Bar> = []
@@ -70,53 +70,46 @@ priv fn read_line(mut p: Parser, raw: str) fails { Error } {
     let end = line.find(" ") ?? line.len()
     let key = line[..end].clone()
     let rest = if end < line.len() { line[end + 1..].clone() } else { "" }
-    if is_setting(key) { return read_setting(mut p, key, rest)? }
-    match key {
-        "" => return end_paragraph(mut p)?
-        "---" if rest.is_empty() => {
+    match line_kind(key, rest) {
+        .Setting(setting) => read_setting(mut p, setting, rest)?
+        .Prose => for word in move words_of(line, p.line) { p.paragraph.push(word) }
+        .Unknown => fail refuse(p, "unknown command ${galley.text.excerpt(key)}")
+        .Blank => end_paragraph(mut p)?
+        .PageBreak => {
             end_paragraph(mut p)?
-            return add(mut p, .PageBreak, [])?
+            add(mut p, .PageBreak, [])?
         }
-        "@keep" | "@balance" | "@lines" | "@align" | "@inset" | "@indent" | "@hang" => {
+        .Row => {
+            end_paragraph(mut p)?
+            read_row(mut p, line)?
+        }
+        .Control(control) => {
             end_paragraph(mut p)?
             end_group(mut p)?
-            return read_control(mut p, key, rest)?
+            read_control(mut p, control, rest)?
         }
-        "#" | "##" | ">" | "-" | "+" | "@chapter" | "@label" | "@note" | "@bar" | "@field" | "@check" | "@rule" => {
+        .Opener(opener) => {
             if rest.is_empty() { fail refuse(p, "missing text after $key") }
             end_paragraph(mut p)?
+            open_block(mut p, opener, rest)?
         }
-        _ if key.starts_with("|") => {
-            end_paragraph(mut p)?
-            return read_row(mut p, line)?
-        }
-        _ if is_command(key) => fail refuse(p, "unknown command $key")
-        _ => {
-            for word in move words_of(line, p.line) { p.paragraph.push(word) }
-            return
-        }
-    }
-    match key {
-        "#" => add(mut p, .Title, plain_words(p, rest)?)?
-        "##" => add(mut p, .Section { label: .None }, plain_words(p, rest)?)?
-        "@chapter" => add(mut p, .Chapter { label: .None }, plain_words(p, rest)?)?
-        ">" => add(mut p, .Quote, words_of(rest, p.line))?
-        "-" => add(mut p, .Bullet, words_of(rest, p.line))?
-        "+" => add(mut p, .Number { number: next_number(p) }, words_of(rest, p.line))?
-        "@label" => read_label(mut p, rest)?
-        "@note" => read_note(mut p, rest)?
-        "@bar" => read_bar(mut p, rest)?
-        "@rule" => read_rules(mut p, rest)?
-        _ => read_field(mut p, key == "@check", rest)?
     }
 }
 
-priv fn is_command(key: str) -> bool {
-    if key.len() < 2 || key.byte(0) != '@' { return false }
-    for i in 1..key.len() {
-        if !std.text.is_ascii_lower(key.byte(i)) { return false }
+priv fn open_block(mut p: Parser, opener: Opener, text: str) fails { Error } {
+    match opener {
+        .Title => add(mut p, .Title, plain_words(p, text)?)?
+        .Section => add(mut p, .Section { label: .None }, plain_words(p, text)?)?
+        .Chapter => add(mut p, .Chapter { label: .None }, plain_words(p, text)?)?
+        .Quote => add(mut p, .Quote, words_of(text, p.line))?
+        .Bullet => add(mut p, .Bullet, words_of(text, p.line))?
+        .Number => add(mut p, .Number { number: next_number(p) }, words_of(text, p.line))?
+        .Label => read_label(mut p, text)?
+        .Note => read_note(mut p, text)?
+        .Bar => read_bar(mut p, text)?
+        .Rule => read_rules(mut p, text)?
+        .Field | .Check => read_field(mut p, opener is .Check, text)?
     }
-    true
 }
 
 priv fn plain_words(p: Parser, text: str) -> Vec<Word> fails { Error } {
@@ -169,8 +162,8 @@ priv fn push_block(mut p: Parser, move kind: Kind, move words: Vec<Word>) fails 
     }
     expect_heading(p)?
     let flow = take_flow(mut p, kind)?
-    if kind is .Title && p.manuscript.settings.title.is_empty() {
-        p.manuscript.settings.title = std.text.join([word.text.clone() for word in words], " ")
+    if kind is .Title && p.manuscript.settings.title.is_none() {
+        p.manuscript.settings.title = .Some(std.text.join([word.text.clone() for word in words], " "))
     }
     p.manuscript.blocks.push(Block { line: p.line, kind, words, flow })
 }
@@ -184,7 +177,7 @@ priv fn expect_heading(p: Parser) fails { Error } {
 priv fn read_label(mut p: Parser, name: str) fails { Error } {
     end_group(mut p)?
     expect_heading(p)?
-    if !is_identifier(name) { fail refuse(p, "invalid label $name") }
+    if !is_identifier(name) { fail refuse(p, "invalid label ${galley.text.excerpt(name)}") }
     if p.labels.contains(name) { fail refuse(p, "duplicate label $name") }
     p.label = .Some(Label { name: name.clone(), line: p.line })
 }
@@ -222,7 +215,7 @@ priv fn read_rules(mut p: Parser, text: str) fails { Error } {
 priv fn read_field(mut p: Parser, check: bool, text: str) fails { Error } {
     let pair = text.split_once(" ") ?? fail refuse(p, "expected a field name and a label")
     let name = pair.before.clone()
-    if !is_identifier(name) { fail refuse(p, "invalid field name $name") }
+    if !is_identifier(name) { fail refuse(p, "invalid field name ${galley.text.excerpt(name)}") }
     if p.fields.lookup(name) is .Some(line) { fail refuse(p, "field $name is already on line $line") }
     p.fields.insert(name.clone(), p.line)
     let words = plain_words(p, pair.after)?
@@ -256,7 +249,7 @@ priv fn text_answer(p: Parser, name: str, value: Option<Value>) -> Answer fails 
 priv fn finish(move p: Parser) -> Manuscript fails { Error } {
     expect_heading(p)?
     if p.controls is .Some(controls) {
-        fail .Line { line: controls.line, message: "expected a block after ${controls.given[0]}" }
+        fail .Line { line: controls.line, message: "expected a block after @${controls.given[0].name()}" }
     }
     for value in p.values.values_view() { fail .Line { line: value.line, message: "no field takes this value" } }
     if p.manuscript.blocks.is_empty() { fail .Line { line: 1, message: "the manuscript is empty" } }

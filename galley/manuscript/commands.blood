@@ -1,0 +1,82 @@
+namespace galley
+
+@derive(Copy, Eq, std.Hash, std.Name, std.FromName)
+priv enum Setting {
+    Paper
+    Style
+    Cover
+    Author
+    Subject
+    Language
+    Contents
+    Notes
+    Index
+    Split
+    Marks
+    Creep
+    Term
+    Hyphen
+    Tie
+    Value
+}
+
+@derive(Copy, Eq, std.Name, std.FromName)
+priv enum Control { Keep, Balance, Lines, Align, Inset, Indent, Hang }
+
+@derive(Copy, Eq, std.Name, std.FromName)
+priv enum Opener {
+    @std.Name(text: "#")
+    Title
+    @std.Name(text: "##")
+    Section
+    @std.Name(text: "@chapter")
+    Chapter
+    @std.Name(text: ">")
+    Quote
+    @std.Name(text: "-")
+    Bullet
+    @std.Name(text: "+")
+    Number
+    @std.Name(text: "@label")
+    Label
+    @std.Name(text: "@note")
+    Note
+    @std.Name(text: "@bar")
+    Bar
+    @std.Name(text: "@field")
+    Field
+    @std.Name(text: "@check")
+    Check
+    @std.Name(text: "@rule")
+    Rule
+}
+
+@derive(Copy)
+priv enum LineKind {
+    Blank
+    PageBreak
+    Row
+    Prose
+    Setting(Setting)
+    Control(Control)
+    Opener(Opener)
+    Unknown
+}
+
+priv fn line_kind(key: str, rest: str) -> LineKind {
+    if key.is_empty() { return .Blank }
+    if key == "---" && rest.is_empty() { return .PageBreak }
+    if key.starts_with("|") { return .Row }
+    if Opener.from_name(key) is .Some(opener) { return .Opener(opener) }
+    let name = key.strip_prefix("@") ?? return .Prose
+    if Setting.from_name(name) is .Some(setting) { return .Setting(setting) }
+    if Control.from_name(name) is .Some(control) { return .Control(control) }
+    if is_lower_word(name) { .Unknown } else { .Prose }
+}
+
+priv fn is_lower_word(name: str) -> bool {
+    for i in 0..name.len() {
+        if !std.text.is_ascii_lower(name.byte(i)) { return false }
+    }
+    !name.is_empty()
+}
