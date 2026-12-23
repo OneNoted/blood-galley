@@ -1,7 +1,12 @@
 namespace galley_cli
 
+priv const OPENING: u64 = 4
+priv const NEW_FILE: u32 = 0o644
+priv const PERMISSIONS: u32 = 0o777
+
 priv enum Failure {
     Manuscript { path: str, error: galley.Error }
+    Option { name: str, error: galley.Error }
     File { path: str, kind: std.sys.IoKind }
     Occupied { path: str }
 }
@@ -11,6 +16,7 @@ impl std.Show for Failure {
         s.push(match failure {
             .Manuscript { path, error: .Line { line, message } } => "$path:$line: $message"
             .Manuscript { path, error } => "$path: $error"
+            .Option { name, error } => "--$name: $error"
             .File { path, kind } => "$path: $kind"
             .Occupied { path } => "$path: already exists and is another kind of file, choose a different name"
         })
@@ -49,24 +55,44 @@ priv fn beside(manuscript: str, suffix: str) -> str {
 }
 
 priv fn write_output(path: str, bytes: [u8]) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
-    let replaces = try {
-        if path == "-" {
-            let _ = std.sys.Stdio.write_out_or_broken_pipe(bytes)?
-            return
+    if path == "-" { return print_bytes(bytes)? }
+    try {
+        let target = std.sys.Fs.resolve(path)?
+        let .Some(mode) = mode_to_write(target, bytes)? else { fail Failure.Occupied { path: path.clone() } }
+        replace(target, mode, bytes)?
+    } catch {
+        std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind }
+        _ => ?
+    }
+}
+
+priv fn mode_to_write(target: str, bytes: [u8]) -> Option<u32> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(target)? { return .Some(NEW_FILE) }
+    let file = std.sys.Fs.open(target, .ReadWrite)?
+    defer std.sys.Fs.close_quiet(move file)
+    let found = std.sys.Fs.stat_fd(file)?
+    if !(found.kind is .File) { return .None }
+    let start = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(file, 0, OPENING, mut start)?
+    if !start.is_empty() && !start.view_of().eq(bytes[..OPENING]) { return .None }
+    .Some(if found.mode == 0 { NEW_FILE } else { found.mode.to_u32() & PERMISSIONS })
+}
+
+priv fn replace(target: str, mode: u32, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.AtomicFile.create(target, mode)?
+    try { file.write_all(bytes)? } catch {
+        error => {
+            std.sys.AtomicFile.abort(move file)
+            fail error
         }
-        let free = can_replace(path, bytes)?
-        if free { std.sys.Fs.write_atomic(path, bytes)? }
-        free
-    } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
-    if !replaces { fail .Occupied { path: path.clone() } }
+    }
+    std.sys.AtomicFile.commit(move file)?
 }
 
-priv fn can_replace(path: str, bytes: [u8]) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
-    !std.sys.Fs.exists(path)? || std.sys.Fs.read(path)?.view_of().starts_with(bytes[..4])
-}
+priv fn print(text: str) needs { std.sys.Stdio } fails { Failure } { print_bytes("$text\n")? }
 
-priv fn print(text: str) needs { std.sys.Stdio } fails { Failure } {
-    try { let _ = std.sys.Stdio.write_out_or_broken_pipe("$text\n")? } catch {
+priv fn print_bytes(bytes: [u8]) needs { std.sys.Stdio } fails { Failure } {
+    try { let _ = std.sys.Stdio.write_out_or_broken_pipe(bytes)? } catch {
         std.sys.IoError { kind, .. } => fail .File { path: "standard output", kind }
     }
 }

@@ -64,9 +64,9 @@ pub enum Command {
         @cli.Command(positional: true, value_name: "PAGE", help: "Page number, counted from 1")
         page: u64
         @cli.Command(positional: true, value_name: "X", help: "Points from the left edge")
-        x: f64
+        x: Distance
         @cli.Command(positional: true, value_name: "Y", help: "Points from the top edge")
-        y: f64
+        y: Distance
         @cli.Command(value_name: "FACE.ttf", help: "Measure with this TrueType face")
         font: Option<str>
     }
@@ -98,6 +98,22 @@ pub enum Command {
 @derive(cli.Value, Copy, Eq)
 pub enum View { Plan, References, Subjects, Fields, Map }
 
+priv const FARTHEST: f64 = 1_000_000.0
+
+@derive(Copy)
+pub struct Distance { pub thousandths: u64 }
+
+impl cli.Value for Distance {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = texts.pop() ?? ""
+        let points = std.num.parse_f64(text) ?? std.f64.NAN
+        if !(points >= 0.0 && points <= FARTHEST) { fail cli.ValueError { text, expected: "points from the edge, such as 149.7" } }
+        Distance { thousandths: (points * 1000.0).round().to_u64() }
+    }
+    fn choices() -> Vec<str> { [] }
+}
+
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
     let command = try { cli.parse_versioned<Command>("galley", "galley $VERSION", std.os.args())? } catch {
         usage => return cli.report(move usage)
@@ -120,7 +136,7 @@ priv fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { 
         .Show { view, manuscript, font } => show(view, manuscript, font)?
         .Locate { manuscript, page, x, y, font } => {
             let book = open_book(manuscript, font)?
-            let spot = try { book.locate(page, (x * 1000.0).round().to_u64(), (y * 1000.0).round().to_u64())? } catch {
+            let spot = try { book.locate(page, x.thousandths, y.thousandths)? } catch {
                 error => fail .Manuscript { path: manuscript.clone(), error }
             }
             print(std.json.encode(spot))?
@@ -151,7 +167,7 @@ priv fn build(
     let count = book.pages.len()
     let bytes = match pages {
         .Some(list) => {
-            let chosen = try { galley.select(list, count)? } catch { error => fail .Manuscript { path: "--pages", error } }
+            let chosen = try { galley.select(list, count)? } catch { error => fail .Option { name: "pages", error } }
             count = chosen.len()
             book.extract(chosen)
         }
@@ -166,9 +182,9 @@ priv fn impose(
     manuscript: str, output: Option<str>, font: Option<str>, signature: u64, wanted: Option<str>, plan: bool,
 ) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
     let book = open_book(manuscript, font)?
-    let sheets = try { book.gather(signature)? } catch { error => fail .Manuscript { path: "--signature", error } }
+    let sheets = try { book.gather(signature)? } catch { error => fail .Option { name: "signature", error } }
     if wanted is .Some(list) {
-        let chosen = try { galley.select(list, sheets.len())? } catch { error => fail .Manuscript { path: "--sheets", error } }
+        let chosen = try { galley.select(list, sheets.len())? } catch { error => fail .Option { name: "sheets", error } }
         sheets = [sheets[number - 1].clone() for number in chosen]
     }
     if plan { return print(book.folding_plan(sheets))? }

@@ -48,7 +48,8 @@ test "a problem prints its place and leaves no file" {
         assert command("check bad.gal --json") == 1 && command("check lone.gal") == 0 && command("check lone.gal --strict") == 1
         assert std.sys.Stdio.Capture.stdout_text()?.contains("lone.gal:3: the page ends with a heading (page 2)")
         for line in [
-            "", "build", "build a b c", "polish a", "show colours a", "build a --pages 1 --proof", "locate a 1 x 2",
+            "", "build", "build a b c", "polish a", "show colours a", "build a --pages 1 --proof", "locate a 1 x 2", "locate a 1 nan 2", "locate a 1 2 inf",
+            "locate a 1 -- -1 2",
         ] { assert command(line) == 2 }
     }
 }
@@ -62,6 +63,9 @@ test "a PDF is replaced and any other file is left alone" {
         assert command("build a.gal out.pdf") == 0 && std.sys.Fs.read("out.pdf")? != first
         assert command("build a.gal a.gal") == 1 && std.sys.Fs.read_text("a.gal")? == "Two"
         assert std.sys.Stdio.Capture.stderr_text()?.contains("a.gal: already exists and is another kind of file")
+        std.sys.write_text("empty.pdf", "")?
+        std.sys.Fs.make_dir_all("folder")?
+        assert command("build a.gal empty.pdf") == 0 && command("build a.gal folder") == 1
         assert command("build a.gal -") == 0 && std.sys.Stdio.Capture.stdout_bytes().view_of().starts_with("%PDF-")
     }
 }
@@ -73,6 +77,8 @@ test "fonts are inspected, subset and embedded" {
         std.sys.write_text("text", "Ω A\n")?
         assert command("font face.ttf") == 0 && command("font locked.ttf") == 1 && command("font text") == 1
         assert command("subset face.ttf text small.ttf") == 0 && command("font small.ttf") == 0
+        std.sys.write_text("blank", "\n")?
+        assert command("subset face.ttf blank none.ttf") == 1 && !std.sys.Fs.exists("none.ttf")?
         std.sys.write_text("a.gal", "Ω")?
         assert command("build a.gal") == 1 && command("build a.gal --font face.ttf") == 1
         let errors = std.sys.Stdio.Capture.stderr_text()?
