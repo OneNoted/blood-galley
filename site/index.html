@@ -56,7 +56,7 @@
   <header class="masthead">
     <p class="brand"><img src="mark.svg" alt="" width="34" height="34"> Galley</p>
     <nav aria-label="Project">
-      <a href="https://github.com/OneNoted/blood-galley/blob/master/docs/reference.md">Syntax guide</a>
+      <a href="https://github.com/OneNoted/blood-galley/blob/main/docs/reference.md">Syntax guide</a>
       <a href="https://github.com/OneNoted/blood-galley">Source</a>
     </nav>
     <h1>Type plain text. Get a typeset PDF.</h1>
@@ -197,7 +197,7 @@
   <article>
     <div class="typed">
 <pre class="shell">tar xzf galley-linux-x86_64.tar.gz
-galley/galley build walk.gal</pre>
+export PATH="$PWD/galley:$PATH"</pre>
     </div>
     <div class="said">
       <h3>Download the program</h3>
@@ -213,7 +213,9 @@ export PATH="$HOME/.blood/bin:$PATH"
 
 git clone https://github.com/OneNoted/blood-galley
 cd blood-galley
-blood build -o galley</pre>
+mkdir -p build
+blood build -o build/galley
+export PATH="$PWD/build:$PATH"</pre>
     </div>
     <div class="said">
       <h3>Or build it</h3>
@@ -222,16 +224,16 @@ blood build -o galley</pre>
   </article>
   <article>
     <div class="typed">
-<pre class="shell">$ ./galley build examples/dawn.gal dawn.pdf
+<pre class="shell">$ galley build examples/dawn.gal dawn.pdf
 dawn.pdf: 12 pages
-$ ./galley impose examples/dawn.gal --signature 12
+$ galley impose examples/dawn.gal --signature 12
 examples/dawn-sheets.pdf: 3 sheets, print on both sides and flip on the short edge
-$ ./galley check walk.gal
+$ galley check walk.gal
 walk.gal:3: unknown page label quay</pre>
     </div>
     <div class="said">
       <h3>Then use it</h3>
-      <p><code>build</code> writes the PDF, <code>impose</code> the sheets for a booklet, and <code>check</code> lists mistakes with their line and exits with 1, so a script can stop there. The <a href="https://github.com/OneNoted/blood-galley/blob/master/docs/reference.md">reference</a> has the whole syntax and every command.</p>
+      <p><code>build</code> writes the PDF, <code>impose</code> the sheets for a booklet, and <code>check</code> lists mistakes with their line and exits with 1, so a script can stop there. The <a href="https://github.com/OneNoted/blood-galley/blob/main/docs/reference.md">reference</a> has the whole syntax and every command.</p>
     </div>
   </article>
 </section>
@@ -264,7 +266,7 @@ walk.gal:3: unknown page label quay</pre>
     <li><a href="https://github.com/OneNoted/blood-quarry">Quarry</a> runs SQL on CSV files.</li>
     <li><a href="https://github.com/OneNoted/blood-folio">Folio</a> is a spreadsheet that works offline.</li>
   </ul>
-  <p><a href="https://github.com/OneNoted/blood-galley">Source code</a>, <a href="https://github.com/OneNoted/blood-galley/tree/master/docs">documentation</a> and <a href="https://github.com/OneNoted/blood-galley/releases">releases</a> are on GitHub.</p>
+  <p><a href="https://github.com/OneNoted/blood-galley">Source code</a>, <a href="https://github.com/OneNoted/blood-galley/tree/main/docs">documentation</a> and <a href="https://github.com/OneNoted/blood-galley/releases">releases</a> are on GitHub.</p>
 </footer>
 </body>
 </html>
