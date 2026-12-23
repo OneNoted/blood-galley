@@ -101,7 +101,7 @@ def main(folder):
     words = 0
     for source in sorted((ROOT / "examples").glob("*.gal")):
         for name, face in (("base", []), ("face", ["--font", FACE])):
-            if name == "base" and not source.read_text().isascii():
+            if name == "base" and source.stem == "archipelago":
                 continue
             work = folder / f"{source.stem}-{name}"
             work.mkdir()
