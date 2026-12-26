@@ -7,8 +7,7 @@ pub fn Book.to_proof(book: Book) -> Vec<u8> { screen_edition(book, .Some(book.re
 pub fn Book.extract(book: Book, pages: [u64]) -> Vec<u8> {
     let media = Media { width: book.paper.width, height: book.paper.height, inset: 0 }
     let drawn = draw_pages(book, true)
-    let sides = [drawn[page - 1].clone() for page in pages]
-    paper_edition(book, sides, media)
+    paper_edition(book, [drawn[page - 1].clone() for page in pages], media)
 }
 
 priv fn draw_pages(book: Book, flat: bool) -> Vec<galley.pdf.Canvas> {
