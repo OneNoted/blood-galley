@@ -7,7 +7,7 @@ run = "blood check"
 
 [tasks.lint]
 description = "Lint Galley's own packages"
-run = "blood lint galley cli wasm"
+run = "blood lint"
 
 [tasks.test]
 description = "Run the tests"
