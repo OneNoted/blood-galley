@@ -75,8 +75,5 @@ priv fn line_kind(key: str, rest: str) -> LineKind {
 }
 
 priv fn is_lower_word(name: str) -> bool {
-    for i in 0..name.len() {
-        if !std.text.is_ascii_lower(name.byte(i)) { return false }
-    }
-    !name.is_empty()
+    !name.is_empty() && std.slice.all<u8>(name) { byte => std.text.is_ascii_lower(byte) }
 }

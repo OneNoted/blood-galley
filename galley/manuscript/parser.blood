@@ -54,11 +54,7 @@ priv fn whole(text: str, low: u64, high: u64) -> Option<u64> {
 
 priv fn is_identifier(name: str) -> bool {
     if name.is_empty() || name.len() > 64 || !std.text.is_ascii_alpha(name.byte(0)) { return false }
-    for i in 0..name.len() {
-        let byte = name.byte(i)
-        if !std.text.is_ascii_alnum(byte) && byte != '-' && byte != '_' { return false }
-    }
-    true
+    std.slice.all<u8>(name) { byte => std.text.is_ascii_alnum(byte) || byte == '-' || byte == '_' }
 }
 
 priv fn words_of(text: str, line: u64) -> Vec<Word> {
