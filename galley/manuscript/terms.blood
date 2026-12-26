@@ -48,7 +48,7 @@ priv fn find_terms(mut words: Vec<Word>, starts: Map<str, Vec<Spelling>>) {
     let keys = [if word.mark is .Page { .. } { "" } else { term_word(word.text) } for word in words]
     for i in 0..keys.len() {
         let .Some(spellings) = starts.get_view(keys[i]) else { continue }
-        for spelling in spellings.view_of() {
+        for spelling in spellings {
             if !words[i].subjects.contains(spelling.subject) && spelled_at(keys, i, spelling.words) {
                 words[i].subjects.push(spelling.subject)
             }
