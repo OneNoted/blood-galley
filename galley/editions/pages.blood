@@ -104,10 +104,7 @@ priv fn running_heads(book: Book) -> Vec<Option<str>> {
     let facing = book.design is .Book
     for i in 0..book.pages.len() {
         let page = book.pages[i]
-        match page.role {
-            .Chapter { title } | .Index { title } => chapter = .Some(title.clone())
-            _ => {}
-        }
+        if page.role is .Chapter { title } | .Index { title } { chapter = .Some(title.clone()) }
         heads.push(match page.role {
             .Cover | .Blank => .None
             .Chapter(_) | .Index(_) if facing => .None
