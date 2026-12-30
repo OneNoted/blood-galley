@@ -13,12 +13,32 @@ priv fn term_word(word: str) -> str {
     std.text.ascii_lower_str(word[start..end].clone())
 }
 
+priv const JOINERS: str = "—–…/"
+
+priv fn term_words(word: str) -> Vec<str> {
+    let parts: Vec<str> = [""]
+    for char in word.chars() {
+        let letter = std.text.from_scalar(char)
+        if JOINERS.contains(letter) {
+            parts.push(letter)
+            parts.push("")
+        } else { parts[parts.len() - 1].push(letter) }
+    }
+    let words = [term_word(part) for part in parts]
+    [part.clone() for part in words if part != ""]
+}
+
 priv fn declare_term(mut p: Parser, text: str) fails { Error } {
     let names = text.split("|")
     let spellings: Vec<Vec<str>> = []
     for name in names {
-        let words = [term_word(word) for word in name.split_whitespace()]
-        if words.is_empty() || words.contains("") { fail refuse(p, "expected a term or alias") }
+        let words: Vec<str> = []
+        for word in name.split_whitespace() {
+            let parts = term_words(word)
+            if parts.is_empty() { fail refuse(p, "expected a term or alias") }
+            for part in parts { words.push(part.clone()) }
+        }
+        if words.is_empty() { fail refuse(p, "expected a term or alias") }
         if spellings.contains(words) { fail refuse(p, "repeated spelling ${galley.text.excerpt(std.text.join(words, " "))}") }
         spellings.push(words)
     }
@@ -45,12 +65,22 @@ priv fn bind_terms(mut m: Manuscript) {
 }
 
 priv fn find_terms(mut words: Vec<Word>, starts: Map<str, Vec<Spelling>>) {
-    let keys = [if word.mark is .Page { .. } { "" } else { term_word(word.text) } for word in words]
+    let keys: Vec<str> = []
+    let owners: Vec<u64> = []
+    for i in 0..words.len() {
+        let parts: Vec<str> = if words[i].mark is .Page { .. } { [] } else { term_words(words[i].text) }
+        if parts.is_empty() { parts.push("") }
+        for part in parts {
+            keys.push(part.clone())
+            owners.push(i)
+        }
+    }
     for i in 0..keys.len() {
         let .Some(spellings) = starts.get_view(keys[i]) else { continue }
+        let owner = owners[i]
         for spelling in spellings {
-            if !words[i].subjects.contains(spelling.subject) && spelled_at(keys, i, spelling.words) {
-                words[i].subjects.push(spelling.subject)
+            if !words[owner].subjects.contains(spelling.subject) && spelled_at(keys, i, spelling.words) {
+                words[owner].subjects.push(spelling.subject)
             }
         }
     }

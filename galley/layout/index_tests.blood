@@ -29,6 +29,13 @@ test "matches span joined lines, not paragraphs, and skip page numbers" {
     assert split.pages[0].runs.len() == 4 && split.subjects[0].count() == 2 && split.subjects[0].places[0].top == 60
 }
 
+test "a dash, an ellipsis or a slash ends a word" {
+    let text = "Harbour—old. North–harbour, (harbour… Market/harbour/quay — harbour"
+    let subjects = set("@term Harbour\n@term Market/harbour\n@term Old quay\n$text old—quay")?.subjects
+    assert [subject.count() for subject in subjects] == [5, 1, 0]
+    assert refusal("@term — | a\na") == "accepted" && refusal("@term ()\na").starts_with("line 1")
+}
+
 test "a long index fills its columns in order and balances the last page" {
     let terms = ""
     let text = ""

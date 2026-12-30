@@ -61,7 +61,7 @@ Two letters mention Ferry Lane. A map gives the name Dock Street.
 See page [[find]] for other references.
 ```
 
-`@index` takes a label and a title. Each `@term` is a subject, followed by other ways to write it. Galley looks for them in paragraphs, quotes, lists and headings, but not in tables, forms or notes. Upper and lower case count as the same for the letters A to Z, and a phrase may run over the end of a line. In the index each page number links to the first mention on that page.
+`@index` takes a label and a title. Each `@term` is a subject, followed by other ways to write it. Galley looks for them in paragraphs, quotes, lists and headings, but not in tables, forms or notes. Upper and lower case count as the same for the letters A to Z, and a phrase may run over the end of a line. A dash, an ellipsis or a slash ends a word, so harbour is also found in harbour—the and harbour/market. In the index each page number links to the first mention on that page.
 
 `galley show subjects` prints every subject with its pages as JSON, also without `@index`. A term that the text never mentions is a warning in `galley check`.
 
