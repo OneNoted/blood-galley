@@ -40,7 +40,7 @@ priv fn bind_terms(mut m: Manuscript) {
         }
     }
     for block in mut m.blocks {
-        if block.kind.is_prose() || block.kind is .Chapter(_) | .Section(_) { find_terms(mut block.words, starts) }
+        if block.kind.is_prose() || block.kind is .Title | .Chapter(_) | .Section(_) { find_terms(mut block.words, starts) }
     }
 }
 
