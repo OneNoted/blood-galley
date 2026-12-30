@@ -74,7 +74,7 @@ test "a PDF is replaced and any other file is left alone" {
         std.sys.write_text("a.gal", "Two")?
         assert command("build a.gal out.pdf") == 0 && std.sys.Fs.read("out.pdf")? != first
         assert command("build a.gal a.gal") == 1 && std.sys.Fs.read_text("a.gal")? == "Two"
-        assert std.sys.Stdio.Capture.stderr_text()?.contains("a.gal: already exists and is another kind of file")
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("a.gal: already exists and is not a PDF")
         std.sys.write_text("empty.pdf", "")?
         std.sys.Fs.make_dir_all("folder")?
         assert command("build a.gal empty.pdf") == 0 && command("build a.gal folder") == 1
@@ -84,8 +84,8 @@ test "a PDF is replaced and any other file is left alone" {
 
 test "only regular files are written over" {
     provide { std.sys.SystemFs } {
-        for device in ["/dev/null", "/dev/zero"] { assert mode_to_write(device, "%PDF-1.5")? is .None }
-        assert mode_to_write("package.blood", "%PDF-1.5")? is .None && mode_to_write("no such file", "%PDF-1.5")? is .Some(NEW_FILE)
+        for device in ["/dev/null", "/dev/zero"] { assert mode_to_write(device)? is .None }
+        assert mode_to_write("package.blood")? is .None && mode_to_write("no such file")? is .Some(NEW_FILE)
     }
 }
 
@@ -96,6 +96,9 @@ test "fonts are inspected, subset and embedded" {
         std.sys.write_text("text", "Ω A\n")?
         assert command("font face.ttf") == 0 && command("font locked.ttf") == 1 && command("font text") == 1
         assert command("subset face.ttf text small.ttf") == 0 && command("font small.ttf") == 0
+        let small = std.sys.Fs.read("small.ttf")?
+        for font in ["face.ttf", "small.ttf"] { assert command("subset face.ttf text $font") == 1 }
+        assert std.sys.Fs.read("face.ttf")? == galley.truetype.sample_font(0, 1) && std.sys.Fs.read("small.ttf")? == small
         std.sys.write_text("blank", "\n")?
         assert command("subset face.ttf blank none.ttf") == 1 && !std.sys.Fs.exists("none.ttf")?
         std.sys.write_text("a.gal", "Ω")?

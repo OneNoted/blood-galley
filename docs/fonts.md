@@ -38,3 +38,5 @@ small.ttf: 27 characters, 37 glyphs, 15100 bytes
 ```
 
 There are more glyphs than characters because an accented letter can be made of several. The new font keeps its name, so don't install it next to the original. Kerning and other layout tables are left out.
+
+It never replaces a font that is already there, so give each one a new name.
