@@ -36,6 +36,11 @@ test "a dash, an ellipsis or a slash ends a word" {
     assert refusal("@term — | a\na") == "accepted" && refusal("@term ()\na").starts_with("line 1")
 }
 
+test "each starting word counts once even when several share a slash or dash" {
+    let subject = set("@term Port | quay | port/port\nPort/port—quay")?.subjects[0]
+    assert subject.count() == 3 && subject.places.len() == 1
+}
+
 test "a long index fills its columns in order and balances the last page" {
     let terms = ""
     let text = ""

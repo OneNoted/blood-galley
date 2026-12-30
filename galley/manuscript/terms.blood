@@ -78,8 +78,10 @@ priv fn find_terms(mut words: Vec<Word>, starts: Map<str, Vec<Spelling>>) {
     for i in 0..keys.len() {
         let .Some(spellings) = starts.get_view(keys[i]) else { continue }
         let owner = owners[i]
+        let matched: Vec<u64> = []
         for spelling in spellings {
-            if !words[owner].subjects.contains(spelling.subject) && spelled_at(keys, i, spelling.words) {
+            if !matched.contains(spelling.subject) && spelled_at(keys, i, spelling.words) {
+                matched.push(spelling.subject)
                 words[owner].subjects.push(spelling.subject)
             }
         }
