@@ -24,6 +24,14 @@ test "numbers align right, prices too, and so does a heading above nothing else"
     assert edges[1] == edges[4] && edges[4] == edges[7] && runs[2].x == runs[8].x && runs[5].x > runs[2].x
 }
 
+test "signed numbers and grouped thousands align right" {
+    for number in ["±0.00", "1\u{a0}250", "−2.80", "1\u{202f}250"] { assert is_numeric(number) }
+    for text in ["±", "−", "1:50", "\u{a0}"] { assert !is_numeric(text) }
+    let runs = set("| Level | Height |\n| Ground | ±0.00 |\n| Roof | +8.40 |\n| Total | 1\u{a0}250 |")?.pages[0].runs
+    let edges = [run.x + run.width().to_i64() for run in runs]
+    assert edges[1] == edges[3] && edges[3] == edges[5] && edges[5] == edges[7]
+}
+
 test "digits of different widths share their right edge" {
     let page = set("| Weight |  Bars |\n| 7 | 10 |\n| 13 | 8 |\n| 118 | 9 |\n\nBelow\n@bar 7 One\n@bar 118 Two")?.pages[0]
     let edges = [run.x + run.width().to_i64() for run in page.runs if run.style.face is .Roman || run.role is .Bar]
