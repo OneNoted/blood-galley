@@ -14,7 +14,7 @@ priv fn sample(points: u64) -> Sample { Sample { first: points, rest: points } }
 priv fn row_text(p: Paragraph, row: Row) -> str {
     let text = ""
     for i in row.start..row.end {
-        if i > row.start && !(p.fragments[i - 1].joint is .Hyphen) { text.push(" ") }
+        if i > row.start && !(p.fragments[i - 1].joint is .Hyphen | .Break) { text.push(" ") }
         text.push(p.fragments[i].text)
     }
     if p.fragments[row.end - 1].joint is .Hyphen { text.push("-") }
@@ -104,6 +104,15 @@ test "listed words break beside an ellipsis or a call mark" {
     assert broken("(houseboat[1])", bracket)? == ["(house-", "boat[1])"]
 }
 
+test "words offer breaks after hyphens, address marks and zero width spaces" {
+    let parts = Dictionary {}.fragments(.Standard, BODY, ["masonry-and-concrete", "https://example.org/plates", "house\u{200b}boat"])
+    assert [part.text.clone() for part in parts] == [
+        "masonry-", "and-", "concrete", "https://example.", "org/", "plates", "house", "boat",
+    ]
+    assert [part.joint for part in parts] == [.Break, .Break, .Space, .Break, .Break, .Space, .Break, .Space]
+    assert broken("house\u{200b}boat", sample(32))? == ["house", "boat"]
+}
+
 test "patterns are unique and made of letters" {
     let d = Dictionary {}
     for pattern in ["word", "-word", "foo-", "foo--bar", "a-b c", "1-2"] { assert !d.hyphenate(pattern) }
@@ -143,9 +152,12 @@ priv fn row_loss(p: Paragraph, row: Row, measure: u64) -> Option<u64> {
     let length = Faces.Standard.width(BODY, text)
     if length > measure && (last || !(p.setting is .Justified) || (length - measure) * 5 > spaces) { return .None }
     let slack = if length > measure { length - measure } else { measure - length }
-    let hyphen: u64 = if !text.ends_with("-") { 0 } else if row.start > 0 && p.fragments[row.start - 1].joint is .Hyphen { 170_000 } else { 30_000 }
+    let joint = p.fragments[row.end - 1].joint
+    let hyphen: u64 = if joint is .Hyphen {
+        if row.start > 0 && p.fragments[row.start - 1].joint is .Hyphen { 170_000 } else { 30_000 }
+    } else if joint is .Break { 10_000 } else { 0 }
     if last && !(p.setting is .Balanced) {
-        return .Some(if spaces == 0 && slack * 1000 / measure > 600 { 160_000 } else { 0 })
+        return .Some(if spaces == 0 && slack * 1000 / measure > 600 { 160_000 } else { 0 } + hyphen)
     }
     let square = (slack * 1000 / measure) * (slack * 1000 / measure)
     if !(p.setting is .Justified) { return .Some(square + hyphen) }

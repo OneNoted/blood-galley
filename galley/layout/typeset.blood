@@ -249,8 +249,8 @@ priv fn place_lines(
         reserve_notes(mut c, page, lines[at..at + count])
         if at == 0 { mark_start(mut c.book, faces, block, page, c.y)? }
         for index in at..at + count {
-            let after_hyphen = index > 0 && lines[index - 1].hyphen
-            place_line(mut c, faces, block, lines[index], index, lines.len(), after_hyphen, page)
+            let after_split = index > 0 && lines[index - 1].split
+            place_line(mut c, faces, block, lines[index], index, lines.len(), after_split, page)
             c.y += style.leading
         }
         at += count
@@ -294,13 +294,13 @@ priv fn mark_item(mut page: Page, faces: galley.text.Faces, mark: str, top: u64,
 }
 
 priv fn place_line(
-    mut c: Composer, faces: galley.text.Faces, block: Block, line: Line, index: u64, count: u64, after_hyphen: bool, page: u64,
+    mut c: Composer, faces: galley.text.Faces, block: Block, line: Line, index: u64, count: u64, after_split: bool, page: u64,
 ) {
     let style = style_of(block.kind)
     let top = c.y
     for j in 0..line.words.len() {
         let word = block.words[line.first + j]
-        if !after_hyphen || j > 0 {
+        if !after_split || j > 0 {
             for subject in word.subjects { register(mut c.book.subjects[subject], page, top, word.line) }
         }
     }
