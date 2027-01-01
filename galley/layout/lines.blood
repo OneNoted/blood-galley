@@ -10,6 +10,7 @@ priv struct Line {
     measure: u64
     justified: bool
     hyphen: bool
+    split: bool
     notes: Vec<u64>
     links: Vec<LineLink>
 }
@@ -39,12 +40,17 @@ priv fn setting_of(design: Design, block: Block) -> galley.text.Setting {
     }
 }
 
-priv fn shown_text(word: Word, folios: [u64]) -> str {
+priv fn shown_word(word: Word, folios: [u64]) -> (str, u64, str) {
     match word.mark {
-        .None => word.text.clone()
-        .Page { heading, at } => "${word.text[..at]}${folios[heading]}${word.text[at..]}"
-        .Note { note, at } => "${word.text[..at]}[${note + 1}]${word.text[at..]}"
+        .None => (word.text.clone(), 0, "")
+        .Page { heading, at } => ("${word.text[..at]}${folios[heading]}${word.text[at..]}", at, "${folios[heading]}")
+        .Note { note, at } => ("${word.text[..at]}[${note + 1}]${word.text[at..]}", at, "[${note + 1}]")
     }
+}
+
+priv fn shown_text(word: Word, folios: [u64]) -> str {
+    let (text, _, _) = shown_word(word, folios)
+    text
 }
 
 priv fn add_mark(
@@ -67,7 +73,15 @@ priv fn set_lines(
     let first = frame_of(paper, block, true)
     let rest = frame_of(paper, block, false)
     let setting = setting_of(m.settings.design, block)
-    let shown = [shown_text(word, folios) for word in block.words]
+    let shown: Vec<str> = []
+    let mark_at: Vec<u64> = []
+    let markers: Vec<str> = []
+    for word in block.words {
+        let (text, at, marker) = shown_word(word, folios)
+        shown.push(text)
+        mark_at.push(at)
+        markers.push(marker)
+    }
     let paragraph = try {
         galley.text.Paragraph.new(faces, style, dictionary, shown, first.measure, rest.measure, setting)?
     } catch { misfit => fail .Line { line: block.line, message: "$misfit" } }
@@ -105,12 +119,12 @@ priv fn set_lines(
             let at = x + placed[owner - start].x
             match word.mark {
                 .None => {}
-                .Page { heading, at: mark_at } => add_mark(
-                    mut links, mut notes, faces, style, shown[owner], mark_at, "${folios[heading]}",
+                .Page { heading, .. } => add_mark(
+                    mut links, mut notes, faces, style, shown[owner], mark_at[owner], markers[owner],
                     .Heading { anchor: heading }, word.line, lo, hi, at,
                 )
-                .Note { note, at: mark_at } => add_mark(
-                    mut links, mut notes, faces, style, shown[owner], mark_at, "[${note + 1}]",
+                .Note { note, .. } => add_mark(
+                    mut links, mut notes, faces, style, shown[owner], mark_at[owner], markers[owner],
                     .Note { note }, word.line, lo, hi, at,
                 )
             }
@@ -120,7 +134,8 @@ priv fn set_lines(
             words: [PlacedWord {
                 text: texts[j].clone(), line: .Some(block.words[start + j].line), x: placed[j].x, width: placed[j].width,
             } for j in 0..texts.len()],
-            first: start, x, measure: frame.measure, justified, hyphen: paragraph.is_cut(row), notes, links,
+            first: start, x, measure: frame.measure, justified, hyphen: paragraph.ends_hyphen(row),
+            split: paragraph.is_split(row), notes, links,
         })
     }
     lines

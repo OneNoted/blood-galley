@@ -3,6 +3,7 @@ namespace galley.text
 priv const SHORT_ENDING: u64 = 160_000
 priv const HYPHEN: u64 = 30_000
 priv const HYPHEN_AFTER_HYPHEN: u64 = 170_000
+priv const BREAK: u64 = 10_000
 priv const TOO_LOOSE: u64 = 2_000_000
 priv const TOO_SHORT: u64 = 32
 priv const MAX_EXACT_FRAGMENTS: u64 = 1024
@@ -116,7 +117,7 @@ priv fn Paragraph.choose(p: Paragraph, start: u64, after: [Option<Choice>]) -> O
     let spaces: u64 = 0
     for i in start..p.fragments.len() {
         let end = i + 1
-        if i > start && !(p.fragments[i - 1].joint is .Hyphen) {
+        if i > start && !(p.fragments[i - 1].joint is .Hyphen | .Break) {
             used += p.space
             spaces += p.space
         }
@@ -129,7 +130,9 @@ priv fn Paragraph.choose(p: Paragraph, start: u64, after: [Option<Choice>]) -> O
         let .Some(tail) = after[end] else { continue }
         if length > limit { continue }
         let cost = tail.cost + p.badness(Row { start, end }, length, measure, spaces)
-        if joint is .Hyphen { cost += if after_hyphen { HYPHEN_AFTER_HYPHEN } else { HYPHEN } }
+        if joint is .Hyphen { cost += if after_hyphen { HYPHEN_AFTER_HYPHEN } else { HYPHEN } } else if joint is .Break {
+            cost += BREAK
+        }
         let choice = Choice { cost, rows: tail.rows + 1, next: end }
         if p.prefers(choice, best) { best = .Some(choice) }
     }
@@ -182,10 +185,22 @@ pub fn Paragraph.exact_rows(p: Paragraph, count: u64) -> Vec<Row> fails { Misfit
 
 pub fn Paragraph.is_cut(p: Paragraph, row: Row) -> bool { p.fragments[row.end - 1].joint is .Hyphen }
 
+pub fn Paragraph.is_split(p: Paragraph, row: Row) -> bool {
+    let joint = p.fragments[row.end - 1].joint
+    joint is .Hyphen || joint is .Break
+}
+
+pub fn Paragraph.ends_hyphen(p: Paragraph, row: Row) -> bool {
+    let fragment = p.fragments[row.end - 1]
+    fragment.joint is .Hyphen || (fragment.joint is .Break && fragment.text.ends_with("-"))
+}
+
 pub fn Paragraph.words_of(p: Paragraph, row: Row) -> Vec<str> {
     let words: Vec<str> = []
     for i in row.start..row.end {
-        if i > row.start && p.fragments[i - 1].joint is .Hyphen { words[words.len() - 1].push(p.fragments[i].text) } else {
+        if i > row.start && (p.fragments[i - 1].joint is .Hyphen || p.fragments[i - 1].joint is .Break) {
+            words[words.len() - 1].push(p.fragments[i].text)
+        } else {
             words.push(p.fragments[i].text.clone())
         }
     }

@@ -141,7 +141,7 @@ pub fn Manuscript.repertoire(m: Manuscript) -> Vec<Sample> {
     m.each_text { text, line =>
         for char in text.chars() {
             let code: u32 = char
-            if seen.insert(code) { samples.push(Sample { char: code, line }) }
+            if code != galley.text.ZERO_WIDTH_SPACE && seen.insert(code) { samples.push(Sample { char: code, line }) }
         }
     }
     samples

@@ -191,6 +191,39 @@ test "a listed word hyphenates beside an ellipsis or a note call" {
     assert dotted_rows[1] == "tion… ffff gggg hhhh iiii jjjj"
 }
 
+test "a long web address and a compound break inside the measure" {
+    let address = "https://www.example.org/library/catalogue/2026/interwar-houses/photographs"
+    let book = set("@paper a5\n\nSee $address for the plates.")?
+    assert book.pages.len() == 1 && page_texts(book, 0).len() > 1
+    let pieces: Vec<str> = []
+    for run in book.pages[0].runs { for word in run.words { pieces.push(word.text.clone()) } }
+    assert std.text.join(pieces, "").contains(address)
+    for run in book.pages[0].runs {
+        assert run.row is .Some(row) && run.width() <= row.measure * 1000
+    }
+    let compound = set("@paper a5\n@inset 0 100\nThe reinforced masonry-and-concrete-and-timber-and-steel structure stays.")?
+    let broken = page_texts(compound, 0)
+    assert broken[0] == "The reinforced masonry-and-concrete-and-" && broken[1] == "timber-and-steel structure stays."
+    let note = set("@paper a5\n@notes foot\nSee.[^a]\n@note a $address for the plates.")?
+    let noted: Vec<str> = []
+    let note_runs: u64 = 0
+    for run in note.pages[0].runs {
+        if run.role is .Note {
+            note_runs += 1
+            for word in run.words { noted.push(word.text.clone()) }
+        }
+    }
+    assert std.text.join(noted, "").contains(address) && note_runs > 1
+}
+
+test "a zero width space breaks a word and prints nothing" {
+    let book = set("@paper a5\n@inset 0 264\nrecon\u{200b}struction")?
+    assert page_texts(book, 0) == ["recon", "struction"]
+    let m = Manuscript.parse("recon\u{200b}struction")?
+    let chars = [sample.char for sample in m.repertoire()]
+    assert !chars.contains(galley.text.ZERO_WIDTH_SPACE)
+}
+
 test "links over many lines keep their own targets" {
     let source = "@paper a5\n@label one\n## North\n${std.text.repeat("See [[two]], then [[one]]. ", 150)}\n@label two\n## South"
     let book = set(source)?

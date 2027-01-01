@@ -1,6 +1,8 @@
 namespace galley.text
 
 priv const MARKS: str = ".,:;!?()[]{}\"'“”‘’«»„…"
+priv const URL_BREAKS: str = "/?&=#._-"
+pub const ZERO_WIDTH_SPACE: u32 = 0x200B
 
 pub struct Dictionary {
     priv syllables: Map<str, Vec<str>> = Map.new()
@@ -8,7 +10,7 @@ pub struct Dictionary {
 }
 
 @derive(Copy, Eq)
-pub enum Joint { Space, Tie, Hyphen }
+pub enum Joint { Space, Tie, Hyphen, Break }
 
 pub struct Fragment {
     pub text: str
@@ -17,6 +19,8 @@ pub struct Fragment {
     pub width: u64
     pub joint: Joint = .Space
 }
+
+priv struct Part { text: str, joint: Joint, offset: u64 }
 
 pub fn Dictionary.new() -> Dictionary { Dictionary {} }
 
@@ -39,6 +43,47 @@ pub fn Dictionary.hyphenate(mut d: Dictionary, pattern: str) -> bool {
     if d.syllables.contains(word) { return false }
     d.syllables.insert(word, syllables)
     true
+}
+
+pub fn without_zero_width(text: str) -> str {
+    let out = ""
+    for char in text.chars() {
+        if char != ZERO_WIDTH_SPACE { out.push_scalar(char) }
+    }
+    out
+}
+
+priv fn natural_parts(word: str) -> Vec<Part> {
+    let parts: Vec<Part> = []
+    let url = word.starts_with("https://") || word.starts_with("http://")
+    let prefix: u64 = if word.starts_with("https://") { 8 } else if word.starts_with("http://") { 7 } else { 0 }
+    let start: u64 = 0
+    let at: u64 = 0
+    for char in word.chars() {
+        let letter = std.text.from_scalar(char)
+        let next = at + letter.len()
+        if char == ZERO_WIDTH_SPACE {
+            if at > start { parts.push(Part { text: word[start..at].clone(), joint: .Break, offset: start }) }
+            start = next
+        } else if next < word.len() {
+            let hyphen = letter == "-" && at > 0
+            let address = url && at >= prefix && URL_BREAKS.contains(letter)
+            if hyphen || address {
+                parts.push(Part { text: word[start..next].clone(), joint: .Break, offset: start })
+                start = next
+            }
+        }
+        at = next
+    }
+    if start < word.len() {
+        parts.push(Part { text: word[start..].clone(), joint: .Space, offset: start })
+    } else if !parts.is_empty() {
+        let last = parts.len() - 1
+        parts[last].joint = .Space
+    } else {
+        parts.push(Part { text: "", joint: .Space, offset: 0 })
+    }
+    parts
 }
 
 pub fn without_marks(word: str) -> (u64, u64) {
@@ -76,16 +121,21 @@ pub fn Dictionary.fragments(d: Dictionary, faces: Faces, style: Style, words: [s
     for i in 0..words.len() {
         let word = words[i]
         if i + 1 < words.len() && d.ties.contains(word) {
-            out.push(Fragment { text: word.clone(), word: i, offset: 0, width: faces.width(style, word), joint: .Tie })
+            let text = without_zero_width(word)
+            out.push(Fragment { text, word: i, offset: 0, width: faces.width(style, text), joint: .Tie })
             continue
         }
-        let parts = d.split(word)
-        if parts.is_empty() { parts.push(word.clone()) }
-        let offset: u64 = 0
-        for j in 0..parts.len() {
-            let joint: Joint = if j + 1 < parts.len() { .Hyphen } else { .Space }
-            out.push(Fragment { text: parts[j].clone(), word: i, offset, width: faces.width(style, parts[j]), joint })
-            offset += parts[j].len()
+        for part in natural_parts(word) {
+            let split = d.split(part.text)
+            if split.is_empty() { split.push(part.text.clone()) }
+            let inside: u64 = 0
+            for j in 0..split.len() {
+                let joint: Joint = if j + 1 < split.len() { .Hyphen } else { part.joint }
+                out.push(Fragment {
+                    text: split[j].clone(), word: i, offset: part.offset + inside, width: faces.width(style, split[j]), joint,
+                })
+                inside += split[j].len()
+            }
         }
     }
     out

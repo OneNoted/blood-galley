@@ -39,6 +39,8 @@ These go in the header and apply to the whole text:
 - `@tie Lot` never ends a line between the word Lot and the next word.
 - `@hyphen obser-va-tory` lets observatory break at the hyphens. Galley knows no language, so it hyphenates only the words you list. A table, a heading or a note never hyphenates.
 
+A line also breaks after a hyphen typed in the text, after `/`, `.`, `?` and similar signs in a web address, and at a zero width space (U+200B). These breaks add no hyphen, and the zero width space prints nothing.
+
 [The Dome Sale](../examples/auction.gal) is a one-page auction catalogue that uses all of this.
 
 ## Headlines and handbills
