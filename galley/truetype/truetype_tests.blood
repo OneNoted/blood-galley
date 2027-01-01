@@ -28,6 +28,11 @@ pub fn sample_digits(units: u64) -> Vec<u8> {
     build_font(chars, units, 0, 1)
 }
 
+pub fn sample_alphabet(chars: [u32]) -> Vec<u8> {
+    let glyphs = [Glyph { char, id: 1, advance: 0 } for char in chars]
+    build_font(glyphs, 2000, 0, 1)
+}
+
 priv fn sample_names() -> std.bytes.Bytes {
     let out = words([0, 2, 30, 3, 1, 0x409, 4, 10, 0, 3, 1, 0x409, 6, 24, 10])
     for char in "Wrong(Sample) One".chars() { out.push_u16_be(char.to_u16()) }

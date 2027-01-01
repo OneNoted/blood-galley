@@ -80,7 +80,7 @@ pub struct TableRow { pub line: u64, pub cells: Vec<str> }
 pub struct Bar { pub line: u64, pub name: str, pub value: u64 }
 
 @derive(Eq)
-pub enum Answer { Text(str), Check(bool) }
+pub enum Answer { Text { text: str, line: u64 }, Check(bool) }
 
 pub struct Word {
     pub text: str
@@ -169,6 +169,10 @@ priv fn Manuscript.each_text(m: Manuscript, visit: (str, u64) -> ()) {
             .Number(_) => visit(".", block.line)
             .Table { rows } => for row in rows { for cell in row.cells { visit(cell, row.line) } }
             .Chart { bars } => for bar in bars { visit(bar.name, bar.line) }
+            .Field { answer, .. } => match answer {
+                .Text { text, line } => visit(text, line)
+                _ => {}
+            }
             _ => {}
         }
     }

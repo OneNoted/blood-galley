@@ -229,7 +229,7 @@ priv fn read_field(mut p: Parser, check: bool, text: str) fails { Error } {
     p.fields.insert(name.clone(), p.line)
     let words = plain_words(p, pair.after)?
     let value = p.values.remove(name)
-    let answer = if check { check_answer(name, value)? } else { text_answer(p, name, value)? }
+    let answer = if check { check_answer(name, value)? } else { text_answer(value, p.line) }
     add(mut p, .Field { name, answer }, words)?
 }
 
@@ -242,17 +242,9 @@ priv fn check_answer(name: str, value: Option<Value>) -> Answer fails { Error } 
     }
 }
 
-priv fn text_answer(p: Parser, name: str, value: Option<Value>) -> Answer fails { Error } {
-    let .Some(given) = value else { return .Text("") }
-    for char in given.text.chars() {
-        if !galley.text.Faces.Standard.covers(char) {
-            fail .Line { line: given.line, message: "a form field cannot hold ${galley.truetype.character_name(char)}" }
-        }
-    }
-    if galley.text.Faces.Standard.width(ANSWER, given.text) > (p.manuscript.settings.paper.measure - 6) * 1000 {
-        fail .Line { line: given.line, message: "the value for $name is wider than its field" }
-    }
-    .Text(given.text.clone())
+priv fn text_answer(value: Option<Value>, line: u64) -> Answer {
+    let .Some(given) = value else { return .Text { text: "", line } }
+    .Text { text: given.text.clone(), line: given.line }
 }
 
 priv fn finish(move p: Parser) -> Manuscript fails { Error } {

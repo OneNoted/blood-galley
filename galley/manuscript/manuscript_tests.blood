@@ -206,10 +206,11 @@ test "fields have unique names and take their values from the header" {
         "@field f Test\n@value f Text", "@value x Ω\n@field x Entry",
     ]
     for source in bad { assert refusal(source).starts_with("line ") }
+    assert refusal("@value school Școala\n@field school Școala") == "line 1: a form field cannot hold 'Ș' (U+0218)"
     assert refusal("@paper a5\n@value x ${std.text.repeat("W", 50)}\n@field x Entry") == "line 2: the value for x is wider than its field"
     let m = Manuscript.parse("@value wet yes\n@value place Bay (north)\n@field place Station\n@check wet Rain\n@check dry Sun")?
     let answers = [answer.clone() for block in m.blocks if block.kind is .Field { answer, .. }]
-    assert answers == [Answer.Text("Bay (north)"), Answer.Check(true), Answer.Check(false)]
+    assert answers == [Answer.Text { text: "Bay (north)", line: 2 }, Answer.Check(true), Answer.Check(false)]
 }
 
 test "terms fold case, trim punctuation and refuse repeats" {

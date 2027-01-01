@@ -109,6 +109,31 @@ test "field values can be edited on screen and are ink on paper" {
     assert !source_of(book.impose(book.gather(4)?)).contains("/Widget")
 }
 
+test "an embedded face draws default form answers" {
+    let chars: Vec<u32> = []
+    for char in "0123456789/ Școala Exemplu".chars() {
+        let code: u32 = char
+        if !chars.contains(code) { chars.push(code) }
+    }
+    chars.sort()
+    let face = galley.truetype.Face.parse(galley.truetype.sample_alphabet(chars))?
+    let m = Manuscript.parse("@value school Școala Exemplu\n@field school Școala")?
+    let book = m.typeset(m.embed(face)?)?
+    let encoded = std.text.from_utf8_lossy(book.faces.encode("Școala Exemplu"))
+    assert encoded.starts_with("<") && !encoded.contains("?")
+    let screen = source_of(book.to_pdf())
+    assert screen.contains("/T (school) /TU <FEFF") && screen.contains("/V <FEFF")
+    let appearance = std.text.from_utf8_lossy(answer_ink(book.faces, book.pages[0].fields[0].answer))
+    assert appearance.contains("/Body 11 Tf 3 6 Td $encoded Tj")
+    let flat = ink(book, 0, true)
+    assert flat.contains("BT /Body 11 Tf 3 6 Td $encoded Tj")
+    let sheets = book.gather(4)?
+    let side = std.text.from_utf8_lossy(draw_side(book, draw_pages(book, true), stock(book), sheets[0].front, 0).bytes())
+    assert side.contains("BT /Body 11 Tf 3 6 Td $encoded Tj")
+    let pages = source_of(book.extract([1]))
+    assert pages.contains("/Body") && !pages.contains("/Entry")
+}
+
 test "a proof draws its layers in physical coordinates and flags warnings" {
     let book = set("@paper a5\n@style book\nA\n---\n1")?
     let page = std.text.from_utf8_lossy(mark_up(book, 1, galley.pdf.Canvas.new(595), Report {}).bytes())
