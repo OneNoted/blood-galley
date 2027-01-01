@@ -38,7 +38,9 @@ pub fn Manuscript.typeset(m: Manuscript, move faces: galley.text.Faces) -> Book 
 
 priv fn check_digits(faces: galley.text.Faces) fails { Error } {
     for digit in "0123456789".chars() {
-        if faces.width(TEXT, std.text.from_scalar(digit)) > TEXT.size * 1000 { fail .Font(.WideDigits) }
+        let code: u32 = digit
+        if !faces.covers(code) { fail .Font(.MissingDigit { char: code }) }
+        if faces.width(TEXT, std.text.from_scalar(code)) > TEXT.size * 1000 { fail .Font(.WideDigits) }
     }
 }
 

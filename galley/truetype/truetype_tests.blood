@@ -64,6 +64,14 @@ priv fn build_font(chars: [Glyph], units: u64, permissions: u64, composite_of: u
 
 priv fn refusal(move data: Vec<u8>) -> Option<Error> { (try Face.parse(move data)).err() }
 
+test "page digits must be present and narrow enough" {
+    let missing = Face.parse(sample_font(0, 1))?
+    assert missing.page_digit_problem() is .Some(.MissingDigit { char: '0' })
+    assert "${Error.MissingDigit { char: '0' }}" == "the font has no '0' (U+0030) for page numbers"
+    assert Face.parse(sample_digits(2000))?.page_digit_problem() is .None
+    assert Face.parse(sample_digits(1000))?.page_digit_problem() is .Some(.WideDigits)
+}
+
 test "a face reports its metrics and finds characters inside and beyond the first plane" {
     let face = Face.parse(sample_font(0, 1))?
     assert face.units == 2000 && face.glyphs == 4 && face.advances == 2

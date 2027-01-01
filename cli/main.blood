@@ -148,7 +148,14 @@ priv fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { 
         }
         .Font { face } => {
             let parsed = open_face(face)?
-            print("$face: ${parsed.glyphs} glyphs, ${parsed.units} units per em, can be embedded")?
+            let summary = "$face: ${parsed.glyphs} glyphs, ${parsed.units} units per em, can be embedded"
+            let problem = parsed.page_digit_problem()
+            if problem is .Some(_) {
+                let why = if problem is .Some(.WideDigits) { "the digits are too wide for page numbers" } else { "has no digits for page numbers" }
+                print("$summary, but $why")?
+                return 1
+            }
+            print(summary)?
         }
         .Subset { face, text, output } => subset(face, text, output)?
     }

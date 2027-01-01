@@ -125,7 +125,7 @@ test "a proof draws its layers in physical coordinates and flags warnings" {
 test "an embedded face is subset, mapped back to text and used for every width" {
     let m = Manuscript.parse("A Ω\nA")?
     let face = galley.truetype.Face.parse(galley.truetype.sample_font(0, 1))?
-    assert (try m.embed(face)) is .Err(.Line { line: 1, message }) && message.contains("no '0'")
+    assert (try m.embed(face)) is .Err(.Font(.MissingDigit { char: '0' }))
     let faces: galley.text.Faces = .Embedded(face.subset(['A', ' ', 0x3A9])?)
     assert faces.width(TEXT, "Ω Ω") == 27000 && std.text.from_utf8_lossy(faces.encode("Ω A")) == "<000300010002>"
     let book = set("Text")?
@@ -145,7 +145,7 @@ test "a font needs digits that fit a page number" {
     let fair = galley.truetype.Face.parse(galley.truetype.sample_digits(2000))?
     assert m.typeset(m.embed(fair)?)?.pages.len() == 2
     let wide = galley.truetype.Face.parse(galley.truetype.sample_digits(1000))?
-    assert (try m.typeset(m.embed(wide)?)) is .Err(.Font(.WideDigits))
+    assert (try m.embed(wide)) is .Err(.Font(.WideDigits))
 }
 
 test "page lists combine in order without repeats" {
