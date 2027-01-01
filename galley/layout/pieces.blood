@@ -55,6 +55,7 @@ priv fn set_grid(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Gr
 
 priv fn column_widths(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Vec<u64> fails { Error } {
     let widths: Vec<u64> = []
+    let natural: Vec<u64> = []
     let weights: Vec<u64> = []
     for column in 0..rows[0].cells.len() {
         let longest_word: u64 = 0
@@ -66,15 +67,50 @@ priv fn column_widths(faces: galley.text.Faces, rows: [TableRow], measure: u64) 
             for word in cell.words_views() { longest_word = std.num.max(longest_word, faces.width(style, word)) }
         }
         widths.push(16 + galley.text.round_up(longest_word))
+        natural.push(16 + galley.text.round_up(longest))
         weights.push(1 + (longest - longest_word) / 1000)
     }
     let least = widths.fold(0u64, { sum, width => sum + width })
     if least > measure {
         fail .Line { line: rows[0].line, message: "the table needs at least $least pt, the page has $measure pt" }
     }
-    let spare = measure - least
-    let demand = weights.fold(0u64, { sum, weight => sum + weight })
+    let fixed: Vec<bool> = Vec.filled(widths.len(), false)
+    let committed = least
+    let fixed_width: u64 = 0
+    let fixed_count: u64 = 0
+    loop {
+        let remaining_count = widths.len() - fixed_count
+        if remaining_count == 0 { break }
+        let remaining_measure = measure - fixed_width
+        let slack = measure - committed
+        let pick = widths.len()
+        let pick_width: u64 = 0
+        for column in 0..widths.len() {
+            if fixed[column] { continue }
+            let width = natural[column]
+            if width - widths[column] > slack || width * remaining_count > remaining_measure { continue }
+            if pick == widths.len() || width < pick_width {
+                pick = column
+                pick_width = width
+            }
+        }
+        if pick == widths.len() { break }
+        let least_width = widths[pick]
+        fixed[pick] = true
+        widths[pick] = natural[pick]
+        fixed_width += natural[pick]
+        committed += natural[pick] - least_width
+        fixed_count += 1
+    }
+    let all_fixed = fixed_count == widths.len()
+    let demand: u64 = 0
     for i in 0..widths.len() {
+        if !all_fixed && fixed[i] { continue }
+        demand += weights[i]
+    }
+    let spare = measure - committed
+    for i in 0..widths.len() {
+        if !all_fixed && fixed[i] { continue }
         let share = spare * weights[i] / demand
         widths[i] += share
         spare -= share

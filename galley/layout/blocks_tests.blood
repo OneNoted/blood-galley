@@ -18,6 +18,24 @@ test "tables size columns by their words and repeat the heading on every page" {
     assert widths[0] + widths[1] == 250 && widths[1] > widths[0]
 }
 
+test "short table columns keep their cells on one line beside a long one" {
+    let finish = "Lime render in three coats on the existing brick, with a skirting of local stone, cleaned joints and two coats of white mineral paint applied after the render has dried for four weeks. The old render is removed first and the brick is brushed, washed and left to dry. Damaged bricks are replaced with bricks of the same size and colour."
+    let source = "| Room | Finish | Area |\n| Ground floor hall | $finish | 24.50 |\n| First floor landing | Paint | 8.20 |\n| Main staircase | Oak treads | 11.75 |\n| North classroom | Paint | 48.00 |"
+    let runs = set(source)?.pages[0].runs
+    let texts = [run.text() for run in runs if run.role is .Table]
+    for text in ["Ground floor hall", "First floor landing", "Main staircase", "North classroom", "24.50", "8.20", "11.75", "48.00"] {
+        assert texts.contains(text)
+    }
+    let cells: Vec<TableRow> = [
+        TableRow { line: 1, cells: ["Room", "Finish", "Area"] },
+        TableRow { line: 2, cells: ["Ground floor hall", finish, "24.50"] },
+    ]
+    let widths = column_widths(.Standard, cells, 455)?
+    assert widths[0] + widths[1] + widths[2] == 455 && widths[1] > widths[0] && widths[1] > widths[2]
+    assert widths[0] >= 16 + galley.text.round_up(galley.text.Faces.Standard.width(CELL, "Ground floor hall"))
+    assert widths[2] >= 16 + galley.text.round_up(galley.text.Faces.Standard.width(CELL, "24.50"))
+}
+
 test "numbers align right, prices too, and so does a heading above nothing else" {
     let runs = set("| Dish | Price | Note |\n| Soup | €6.20 | 2 |\n| Bread | €12.50 | few |")?.pages[0].runs
     let edges = [run.x + run.width().to_i64() for run in runs]
