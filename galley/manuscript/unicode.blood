@@ -1,0 +1,60 @@
+namespace galley
+
+priv fn decompose_into(mut out: Vec<std.text.Char>, c: std.text.Char) {
+    match std.text.decompose(c) {
+        .None => out.push(c)
+        .Some(.Single(part)) => decompose_into(mut out, part)
+        .Some(.Pair(a, b)) => {
+            decompose_into(mut out, a)
+            decompose_into(mut out, b)
+        }
+    }
+}
+
+priv fn order_marks(mut flat: Vec<std.text.Char>) {
+    let i: u64 = 1
+    while i < flat.len() {
+        let class = std.text.combining_class(flat[i])
+        if class != 0 {
+            let j = i
+            while j > 0 {
+                let previous = std.text.combining_class(flat[j - 1])
+                if previous == 0 || previous <= class { break }
+                let held = flat[j - 1]
+                flat[j - 1] = flat[j]
+                flat[j] = held
+                j -= 1
+            }
+        }
+        i += 1
+    }
+}
+
+priv fn nfc(text: str) -> str {
+    let flat: Vec<std.text.Char> = []
+    for c in text.chars() {
+        if c < 0x80 { flat.push(c) } else { decompose_into(mut flat, c) }
+    }
+    order_marks(mut flat)
+    let out: Vec<std.text.Char> = []
+    let starter: Option<u64> = .None
+    let last: u8 = 0
+    for c in flat {
+        let class = std.text.combining_class(c)
+        if starter is .Some(at) && (last == 0 || last < class) {
+            let joined = std.text.compose(out[at], c)
+            if joined is .Some(made) {
+                out[at] = made
+                continue
+            }
+        }
+        if class == 0 {
+            starter = .Some(out.len())
+            last = 0
+        } else { last = class }
+        out.push(c)
+    }
+    let result = ""
+    for c in out { result.push_char(c) }
+    result
+}

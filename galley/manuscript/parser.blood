@@ -63,7 +63,7 @@ priv fn words_of(text: str, line: u64) -> Vec<Word> {
 }
 
 priv fn read_line(mut p: Parser, raw: str) fails { Error } {
-    let line = std.text.join(raw.replace(SOFT_HYPHEN, "").split_whitespace(), " ")
+    let line = nfc(std.text.join(raw.replace(SOFT_HYPHEN, "").split_whitespace(), " "))
     let end = line.find(" ") ?? line.len()
     let key = line[..end].clone()
     let rest = if end < line.len() { line[end + 1..].clone() } else { "" }
