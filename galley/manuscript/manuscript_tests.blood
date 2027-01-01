@@ -74,6 +74,17 @@ test "a no-break space keeps two words together" {
     assert m.typeset(.Standard)?.pages[0].runs[0].words[0].width == 30336
 }
 
+test "decomposed accents compose to the same characters" {
+    let composed = Manuscript.parse("café au lait, ă, ậ")?
+    let decomposed = Manuscript.parse("cafe\u{301} au lait, a\u{306}, a\u{302}\u{323}")?
+    assert decomposed.blocks[0].text() == composed.blocks[0].text()
+    assert refusal("cafe\u{301} au lait") == "accepted"
+    let terms = Manuscript.parse("@index find\n@term café\ncafe\u{301} café")?
+    assert terms.blocks[0].words[0].subjects == [0] && terms.blocks[0].words[1].subjects == [0]
+    let book = set("@paper a5\n@hyphen café-au\n@inset 144 144\ncafe\u{301}au a")?
+    assert page_texts(book, 0) == ["café-", "au a"]
+}
+
 test "an empty or unfinished manuscript is refused at its line" {
     assert refusal("\n ") == "line 1: the manuscript is empty"
     assert refusal("---\n---") == "line 1: the manuscript has only page breaks"
