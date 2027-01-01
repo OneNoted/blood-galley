@@ -3,7 +3,8 @@ namespace galley.text
 priv const SHORT_ENDING: u64 = 160_000
 priv const HYPHEN: u64 = 30_000
 priv const HYPHEN_AFTER_HYPHEN: u64 = 170_000
-priv const TOO_LOOSE: u64 = 600_000
+priv const TOO_LOOSE: u64 = 2_000_000
+priv const TOO_SHORT: u64 = 32
 priv const MAX_EXACT_FRAGMENTS: u64 = 1024
 
 pub const MAX_EXACT_ROWS: u64 = 64
@@ -87,7 +88,7 @@ priv fn stretch(length: u64, measure: u64, spaces: u64) -> u64 {
     if length == measure { return 0 }
     let share = if length > measure { (length - measure) * 1000 / spaces * 3 } else {
         let slack = measure - length
-        if too_loose(slack, spaces) { return TOO_LOOSE + raggedness(slack, measure) }
+        if too_loose(slack, spaces) { return TOO_LOOSE + TOO_SHORT * raggedness(slack, measure) }
         slack * 1000 / spaces
     }
     share * share * share / 1000

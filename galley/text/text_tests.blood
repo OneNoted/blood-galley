@@ -65,6 +65,14 @@ test "slight compression can fit a third word but never on the final line" {
     assert broken("1 2 3 4 5", Sample { setting: .Justified, ..sample(22) })?[0] == "1 2"
 }
 
+test "a justified line stays ragged only when no other break avoids it, and is then as full as it can be" {
+    let cousin = "A cousin wants to show the photograph at a family supper. She needs a copy of the back as well as the front. Make the pair, check the caption and write the identifier on the envelope."
+    let lines = broken(cousin, Sample { setting: .Justified, ..sample(264) })?
+    assert lines[0] == "A cousin wants to show the photograph at a family" && lines.len() == 4
+    let glyphs = "There are more glyphs than characters because an accented letter can be made of several. The new font keeps its name."
+    assert broken(glyphs, Sample { setting: .Justified, ..sample(216) })?[0] == "There are more glyphs than characters"
+}
+
 test "justified words move in whole units of the type size" {
     let wider = Faces.Standard.place(BODY, ["1", "2", "3"], .Some(25))
     assert wider[1].x == 9492 && wider[2].x == 18996
@@ -130,7 +138,7 @@ priv fn row_loss(p: Paragraph, row: Row, measure: u64) -> Option<u64> {
     }
     let square = (slack * 1000 / measure) * (slack * 1000 / measure)
     if !(p.setting is .Justified) { return .Some(square + hyphen) }
-    if slack * 5 > spaces * 4 { return .Some(600_000 + square + hyphen) }
+    if slack * 5 > spaces * 4 { return .Some(2_000_000 + 32 * square + hyphen) }
     if slack == 0 { return .Some(hyphen) }
     let share = slack * 1000 / spaces * if length > measure { 3 } else { 1 }
     .Some(share * share * share / 1000 + hyphen)
