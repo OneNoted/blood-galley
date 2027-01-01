@@ -283,7 +283,7 @@ function openPlace(event) {
   const word = run?.words.find((each) => x < each.x + each.width) ?? run?.words.at(-1)
   const field = place?.fields.find(({ rect: [left, top, width, height] }) => x > left && x < left + width && y > top && y < top + height)
   if (field) goToLine(field.line)
-  else if (word?.line) goToLine(word.line, word.text.replace(/^\W+|\W+$/g, ''))
+  else if (word?.line) goToLine(word.line, word.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
 }
 
 function replaceText(value) {
