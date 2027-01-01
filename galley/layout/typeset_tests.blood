@@ -178,6 +178,19 @@ test "link areas leave out punctuation and follow alignment" {
     assert note.pages[0].links[0].x == 18 && note.pages[0].links[0].width == 14
 }
 
+test "a listed word hyphenates beside an ellipsis or a note call" {
+    let line = "aaaa bbbb cccc ddd reconstr construction.[^a] ffff gggg hhhh iiii jjjj"
+    let called = set("@paper a5\n@hyphen construc-tion\n@align justify\n@inset 0 128\n$line\n@note a N.")?
+    let rows = page_texts(called, 0)
+    assert rows.len() == 2 && rows[0].ends_with("construc-")
+    assert rows[1] == "tion.[1] ffff gggg hhhh iiii jjjj"
+    assert called.pages[0].links.len() == 1 && called.pages[0].links[0].top == called.pages[0].runs[1].baseline - 12
+    let dotted = set("@paper a5\n@hyphen construc-tion\n@align justify\n@inset 0 128\naaaa bbbb cccc ddd reconstr construction… ffff gggg hhhh iiii jjjj")?
+    let dotted_rows = page_texts(dotted, 0)
+    assert dotted_rows.len() == 2 && dotted_rows[0].ends_with("construc-")
+    assert dotted_rows[1] == "tion… ffff gggg hhhh iiii jjjj"
+}
+
 test "links over many lines keep their own targets" {
     let source = "@paper a5\n@label one\n## North\n${std.text.repeat("See [[two]], then [[one]]. ", 150)}\n@label two\n## South"
     let book = set(source)?

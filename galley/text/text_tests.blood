@@ -93,6 +93,17 @@ test "dictionary words break only where permitted and keep their punctuation" {
     assert s.dictionary.fragments(.Standard, BODY, ["Houseboat", "...", "houseboats"]).len() == 3
 }
 
+test "listed words break beside an ellipsis or a call mark" {
+    let s = sample(32)
+    assert s.dictionary.hyphenate("house-boat")
+    let ellipsis = Sample { dictionary: s.dictionary.clone(), ..sample(36) }
+    assert broken("houseboat…", ellipsis)? == ["house-", "boat…"]
+    let called = Sample { dictionary: s.dictionary.clone(), ..sample(40) }
+    assert broken("houseboat.[1]", called)? == ["house-", "boat.[1]"]
+    let bracket = Sample { dictionary: s.dictionary.clone(), ..sample(44) }
+    assert broken("(houseboat[1])", bracket)? == ["(house-", "boat[1])"]
+}
+
 test "patterns are unique and made of letters" {
     let d = Dictionary {}
     for pattern in ["word", "-word", "foo-", "foo--bar", "a-b c", "1-2"] { assert !d.hyphenate(pattern) }

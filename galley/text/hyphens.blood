@@ -1,6 +1,6 @@
 namespace galley.text
 
-priv const MARKS: str = ".,:;!?()[]{}\"'“”‘’«»„"
+priv const MARKS: str = ".,:;!?()[]{}\"'“”‘’«»„…"
 
 pub struct Dictionary {
     priv syllables: Map<str, Vec<str>> = Map.new()
@@ -13,6 +13,7 @@ pub enum Joint { Space, Tie, Hyphen }
 pub struct Fragment {
     pub text: str
     pub word: u64
+    pub offset: u64
     pub width: u64
     pub joint: Joint = .Space
 }
@@ -44,13 +45,19 @@ pub fn without_marks(word: str) -> (u64, u64) {
     let start = word.len()
     let end: u64 = 0
     let at: u64 = 0
+    let call = false
     for char in word.chars() {
         let letter = std.text.from_scalar(char)
-        if !MARKS.contains(letter) {
+        let next = at + letter.len()
+        if call {
+            if letter == "]" { call = false }
+        } else if letter == "[" && next < word.len() && word.byte(next) >= '0' && word.byte(next) <= '9' {
+            call = true
+        } else if !MARKS.contains(letter) {
             start = std.num.min(start, at)
-            end = at + letter.len()
+            end = next
         }
-        at += letter.len()
+        at = next
     }
     (std.num.min(start, end), end)
 }
@@ -69,14 +76,16 @@ pub fn Dictionary.fragments(d: Dictionary, faces: Faces, style: Style, words: [s
     for i in 0..words.len() {
         let word = words[i]
         if i + 1 < words.len() && d.ties.contains(word) {
-            out.push(Fragment { text: word.clone(), word: i, width: faces.width(style, word), joint: .Tie })
+            out.push(Fragment { text: word.clone(), word: i, offset: 0, width: faces.width(style, word), joint: .Tie })
             continue
         }
         let parts = d.split(word)
         if parts.is_empty() { parts.push(word.clone()) }
+        let offset: u64 = 0
         for j in 0..parts.len() {
             let joint: Joint = if j + 1 < parts.len() { .Hyphen } else { .Space }
-            out.push(Fragment { text: parts[j].clone(), word: i, width: faces.width(style, parts[j]), joint })
+            out.push(Fragment { text: parts[j].clone(), word: i, offset, width: faces.width(style, parts[j]), joint })
+            offset += parts[j].len()
         }
     }
     out

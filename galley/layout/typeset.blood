@@ -303,20 +303,11 @@ priv fn place_line(
         if !after_hyphen || j > 0 {
             for subject in word.subjects { register(mut c.book.subjects[subject], page, top, word.line) }
         }
-        let (goal, at): (Goal, u64) = match word.mark {
-            .None => continue
-            .Page { heading, at } => (.Heading { anchor: heading }, at)
-            .Note { note, at } => {
-                c.calls.push(Location { page, top })
-                (.Note { note }, at)
-            }
-        }
-        let placed = line.words[j]
-        let start = line.x + placed.x + faces.width(style, word.text[..at])
-        let end = line.x + placed.x + placed.width - faces.width(style, word.text[at..])
+    }
+    for link in line.links {
+        if link.goal is .Note { note } { c.calls.push(Location { page, top }) }
         c.book.pages[page].links.push(Link {
-            goal, line: .Some(word.line), x: start / 1000, top,
-            width: galley.text.round_up(end) - start / 1000, height: style.size + 3,
+            goal: link.goal, line: .Some(link.line), x: link.x, top, width: link.width, height: style.size + 3,
         })
     }
     c.book.pages[page].runs.push(Run {
