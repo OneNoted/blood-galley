@@ -79,6 +79,15 @@ test "paper editions drop links and layers and keep the original folios" {
     assert ink(book, 2, true).contains("(3  /  3)") && ink(book, 2, true).contains("(South)")
 }
 
+test "a web address links only in the reading edition" {
+    let book = set("@paper a5\nSee https://example.org/plates.")?
+    let screen = source_of(book.to_pdf())
+    assert screen.contains("/A << /S /URI /URI (https://example.org/plates) >>")
+    let pages = source_of(book.extract([1]))
+    let sheets = source_of(book.impose(book.gather(4)?))
+    assert !pages.contains("/URI") && !sheets.contains("/URI")
+}
+
 test "furniture mirrors on facing pages" {
     let book = set("@style book\n@paper a5\n# Voyage\n@chapter North\nOne\n---\nTwo\n---\nThree")?
     assert ink(book, 3, false).contains("40 563 Td (Voyage)") && ink(book, 3, false).contains("40 32 Td (4)")

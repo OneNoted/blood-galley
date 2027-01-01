@@ -3,7 +3,9 @@ namespace galley
 priv const NOTE_SEPARATOR: u64 = 14
 priv const NOTE_GAP: u64 = 6
 
-priv struct NotePlan { marker: str, rows: Vec<str>, height: u64, line: u64 }
+priv struct NoteLink { row: u64, url: str, x: u64, width: u64 }
+
+priv struct NotePlan { marker: str, rows: Vec<str>, links: Vec<NoteLink>, height: u64, line: u64 }
 
 priv fn plan_notes(m: Manuscript, faces: galley.text.Faces) -> Vec<NotePlan> fails { Error } {
     let paper = m.settings.paper
@@ -12,10 +14,53 @@ priv fn plan_notes(m: Manuscript, faces: galley.text.Faces) -> Vec<NotePlan> fai
         let line = m.notes[i].line
         let marker = "[${i + 1}]"
         if faces.points(NOTE_MARKER, marker) > 28 { fail .Line { line, message: "the note number is too wide" } }
-        let rows = wrap_at(faces, NOTE, m.notes[i].text, paper.measure - 32, line)?
+        let measure = paper.measure - 32
+        let words = m.notes[i].text.split_whitespace()
+        let paragraph = try {
+            galley.text.Paragraph.new(faces, NOTE, galley.text.Dictionary.new(), words, measure, measure, .Ragged)?
+        } catch { misfit => fail .Line { line, message: "$misfit" } }
+        let wrapped = try { paragraph.rows()? } catch { misfit => fail .Line { line, message: "$misfit" } }
+        let rows: Vec<str> = []
+        let links: Vec<NoteLink> = []
+        for r in 0..wrapped.len() {
+            let row = wrapped[r]
+            let row_texts = paragraph.words_of(row)
+            let start = paragraph.fragments[row.start].word
+            let space = faces.width(NOTE, " ")
+            let cursor: u64 = 32_000
+            let group = row.start
+            while group < row.end {
+                let owner = paragraph.fragments[group].word
+                let end = group + 1
+                while end < row.end && paragraph.fragments[end].word == owner { end += 1 }
+                let first_fragment = paragraph.fragments[group]
+                let last_fragment = paragraph.fragments[end - 1]
+                let lo = first_fragment.offset
+                let hi = last_fragment.offset + last_fragment.text.len()
+                let j = owner - start
+                if j > 0 { cursor += space }
+                match galley.text.web_address(words[owner]) {
+                    .None => {}
+                    .Some(found) => {
+                        let (url, address_end) = found
+                        let stop = std.num.min(address_end, hi)
+                        if lo < stop {
+                            let right = cursor + faces.width(NOTE, words[owner][lo..stop])
+                            links.push(NoteLink {
+                                row: r, url, x: cursor / 1000,
+                                width: galley.text.round_up(right) - cursor / 1000,
+                            })
+                        }
+                    }
+                }
+                cursor += faces.width(NOTE, row_texts[j])
+                group = end
+            }
+            rows.push(std.text.join(row_texts, " "))
+        }
         let height = rows.len() * NOTE.leading
         if height + 54 > paper.body() { fail .Line { line, message: "the note is taller than a page" } }
-        plans.push(NotePlan { marker, rows, height, line })
+        plans.push(NotePlan { marker, rows, links, height, line })
     }
     plans
 }
@@ -51,6 +96,13 @@ priv fn place_note(mut c: Composer, faces: galley.text.Faces, note: u64, page: u
     for i in 0..plan.rows.len() {
         let y = baseline + i * NOTE.leading
         c.book.pages[page].runs.push(plain_run(faces, .Note, NOTE, 32_000, y, plan.rows[i], .Some(plan.line)))
+    }
+    for i in 0..plan.links.len() {
+        c.book.pages[page].links.push(Link {
+            goal: .Url { url: plan.links[i].url.clone() }, line: .Some(plan.line),
+            x: plan.links[i].x, top: top + plan.links[i].row * NOTE.leading, width: plan.links[i].width,
+            height: NOTE.size + 3,
+        })
     }
     c.entries.push(Location { page, top })
 }

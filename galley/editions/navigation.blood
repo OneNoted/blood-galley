@@ -9,12 +9,22 @@ priv fn link_annotations(book: Book, i: u64, pages: [galley.pdf.Ref]) -> str {
     for link in book.pages[i].links {
         let left = book.left(i) + link.x
         let top = book.paper.height - link.top
-        let target = book.target(link.goal)
         let border = if link.line is .None { "/Border [0 0 0]" } else { "/BS << /S /U /W 0.6 >> /C [0.09 0.37 0.40]" }
-        let contents = galley.pdf.text_string("${target.title}, ${target.page + 1}")
-        let goal = destination(book, pages, target.page, target.top)
-        out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] ")
-        out.push("$border /Contents $contents /Dest $goal >> ")
+        let goal = link.goal.clone()
+        match goal {
+            .Url { url } => {
+                let text = galley.pdf.text_string(url)
+                out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] ")
+                out.push("$border /Contents $text /A << /S /URI /URI $text >> >> ")
+            }
+            _ => {
+                let target = book.target(goal)
+                let contents = galley.pdf.text_string("${target.title}, ${target.page + 1}")
+                let dest = destination(book, pages, target.page, target.top)
+                out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] ")
+                out.push("$border /Contents $contents /Dest $dest >> ")
+            }
+        }
     }
     out
 }

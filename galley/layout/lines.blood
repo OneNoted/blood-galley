@@ -1,6 +1,5 @@
 namespace galley
 
-@derive(Copy)
 priv struct LineLink { goal: Goal, line: u64, x: u64, width: u64 }
 
 priv struct Line {
@@ -61,7 +60,7 @@ priv fn add_mark(
     if at < lo || end > hi { return }
     let left = x + faces.width(style, shown[lo..at])
     let right = x + faces.width(style, shown[lo..end])
-    links.push(LineLink { goal, line, x: left / 1000, width: galley.text.round_up(right) - left / 1000 })
+    links.push(LineLink { goal: goal.clone(), line, x: left / 1000, width: galley.text.round_up(right) - left / 1000 })
     if goal is .Note { note } { notes.push(note) }
 }
 
@@ -127,6 +126,25 @@ priv fn set_lines(
                     mut links, mut notes, faces, style, shown[owner], mark_at[owner], markers[owner],
                     .Note { note }, word.line, lo, hi, at,
                 )
+            }
+            if block.kind.is_prose() {
+                match galley.text.web_address(word.text) {
+                    .None => {}
+                    .Some(found) => {
+                        let (url, address_end) = found
+                        let shifted = if !markers[owner].is_empty() && mark_at[owner] < address_end {
+                            address_end + markers[owner].len()
+                        } else { address_end }
+                        let stop = std.num.min(shifted, hi)
+                        if lo < stop {
+                            let right = at + faces.width(style, shown[owner][lo..stop])
+                            links.push(LineLink {
+                                goal: .Url { url }, line: word.line, x: at / 1000,
+                                width: galley.text.round_up(right) - at / 1000,
+                            })
+                        }
+                    }
+                }
             }
             group = end
         }
