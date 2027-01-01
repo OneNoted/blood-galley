@@ -40,6 +40,8 @@ test "headings that follow each other move to the next page together" {
     let three = set("@paper a5\n${std.text.repeat("Line\n\n", 13)}# Part\n## Structure\n## Foundations\nText")?
     assert page_texts(three, 1) == ["Part", "Structure", "Foundations", "Text"]
     assert set("@paper a5\n${std.text.repeat("## Heading\n", 40)}Text")?.pages.len() < 7
+    let long = set("@paper a5\n${std.text.repeat("## Heading\n", 14)}Text")?
+    assert long.pages.len() == 2 && page_texts(long, 0).len() == 9 && page_texts(long, 1).len() == 6
 }
 
 test "every kind of block keeps its own distance from the one above" {

@@ -158,9 +158,12 @@ priv fn fragment(split: Split, room: u64, remaining: u64, continues: bool) -> u6
 priv fn height_kept(c: Composer, m: Manuscript, pieces: [Piece], from: u64, existing: u64) -> u64 {
     let total = height_led(c, m, pieces, from, existing)
     let next = from + 1
-    let heads = total > c.book.paper.body() && next < pieces.len()
-        && m.blocks[from].kind is .Title | .Section(_) && m.blocks[next].kind is .Title | .Section(_)
-    if heads { height_led(c, m, pieces[..next + 1], from, existing) } else { total }
+    let heading = m.blocks[from].kind is .Title | .Section(_)
+    if !heading || next >= pieces.len() || !(m.blocks[next].kind is .Title | .Section(_)) { return total }
+    let start = from
+    while start > 0 && m.blocks[start - 1].kind is .Title | .Section(_) { start -= 1 }
+    let chain = if start == from { total } else { height_led(c, m, pieces, start, existing) }
+    if chain > c.book.paper.body() { height_led(c, m, pieces[..next + 1], from, existing) } else { total }
 }
 
 priv fn height_led(c: Composer, m: Manuscript, pieces: [Piece], from: u64, existing: u64) -> u64 {
