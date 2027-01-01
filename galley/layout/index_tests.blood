@@ -58,6 +58,11 @@ test "a long index fills its columns in order and balances the last page" {
     assert last.runs[13].text() == "Zone 146" && last.runs[1].baseline == last.runs[13].baseline
 }
 
+test "a title, a chapter and a section are searched like the text" {
+    let subject = set("@term Quay\n# The Quay\nText\n@chapter Quay\n## Quay\nQuay")?.subjects[0]
+    assert subject.count() == 4 && subject.places[0].line == 2 && subject.places[0].page == 0
+}
+
 test "page numbers never touch the term beside them" {
     let pages = std.text.repeat("wide\n---\n", 40)
     let book = set("@paper a5\n@index x\n@term Wide words in a term | wide\n$pages")?
