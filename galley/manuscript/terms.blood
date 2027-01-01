@@ -52,8 +52,37 @@ priv fn declare_term(mut p: Parser, text: str) fails { Error } {
 
 priv fn Term.key(term: Term) -> str { std.text.join(term.spellings[0], " ") }
 
+priv fn add_decomposed(code: std.text.Char, mut base: str, mut marks: str) {
+    match std.text.decompose(code) {
+        .None => if std.text.combining_class(code) == 0 {
+            base.push_scalar(std.text.fold_char(code))
+        } else {
+            marks.push_scalar(code)
+        }
+        .Some(.Single(one)) => add_decomposed(one, mut base, mut marks)
+        .Some(.Pair(first, second)) => {
+            add_decomposed(first, mut base, mut marks)
+            add_decomposed(second, mut base, mut marks)
+        }
+    }
+}
+
+priv fn sort_key(text: str) -> (str, str) {
+    let base = ""
+    let marks = ""
+    for char in text.chars() { add_decomposed(char, mut base, mut marks) }
+    (base, marks)
+}
+
+priv fn compare_terms(a: Term, b: Term) -> Ordering {
+    let (a_base, a_marks) = sort_key(a.key())
+    let (b_base, b_marks) = sort_key(b.key())
+    let order = std.text.cmp(a_base, b_base)
+    if order is .Equal { std.text.cmp(a_marks, b_marks) } else { order }
+}
+
 priv fn bind_terms(mut m: Manuscript) {
-    m.terms.sort_by { a, b => std.text.cmp(a.key(), b.key()) }
+    m.terms.sort_by { a, b => compare_terms(a, b) }
     let starts: Map<str, Vec<Spelling>> = Map.new()
     for subject in 0..m.terms.len() {
         for words in m.terms[subject].spellings {

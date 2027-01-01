@@ -10,6 +10,15 @@ test "an index needs terms, a free label and at least one match" {
     assert refusal("@paper a5\n@index back\n@term $term | a\na").starts_with("line 3")
 }
 
+test "subjects sort by their base letters before their accents" {
+    let book = set("@index idx Index\n@term Zebra\n@term École\n@term Eagle\n@term Äpfel\n\nZebra, École, Eagle, Äpfel.")?
+    let names = [subject.name.clone() for subject in book.subjects]
+    assert names == ["Äpfel", "Eagle", "École", "Zebra"]
+    let page = book.pages[book.pages.len() - 1]
+    let entries = [run.text() for run in page.runs if run.style.size == 11]
+    assert entries == names
+}
+
 test "the index comes after the endnotes and can be cited" {
     let book = set("@style book\n@paper a5\n@index topics Ways in\n@term Ferry\n@term Harbour\n@contents\n@chapter Ferry\nHarbour[^a] on page [[topics]].\n@note a A dock.")?
     assert book.passes == 2 && book.anchors.len() == 3 && book.anchors[2].page == 6 && book.pages[6].name() == "index"
