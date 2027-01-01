@@ -197,6 +197,8 @@ function set() {
   showProblems(report)
   sheets.classList.toggle('stale', !answer.pdf)
   if (!answer.pdf) {
+    save.removeAttribute('href')
+    view.removeAttribute('href')
     if (!pages.length) sheets.replaceChildren()
     facts.textContent = pages.length ? 'These are the last pages that worked' : 'The pages appear once the mistake is gone'
     return
