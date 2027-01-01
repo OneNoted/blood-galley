@@ -47,6 +47,12 @@ test "bytes may start with a byte order mark and must be UTF-8" {
     assert (try Manuscript.from_utf8(b"One\nTwo \xFF")) is .Err(.Line { line: 2, .. })
 }
 
+test "soft hyphens are left out" {
+    let m = Manuscript.parse("# Con\u{ad}tents\nThe con\u{ad}struc\u{ad}tion \u{ad} site.\n| A\u{ad}b | C |\n| 1 | 2 |")?
+    assert m.settings.title is .Some("Contents") && m.blocks[1].text() == "The construction site."
+    assert m.blocks[2].kind is .Table { rows } && rows[0].cells[0] == "Ab"
+}
+
 test "a no-break space keeps two words together" {
     let m = Manuscript.parse("10\u{a0}km north")?
     assert m.blocks[0].words.len() == 2
