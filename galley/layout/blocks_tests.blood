@@ -82,3 +82,13 @@ test "a caption and its field move together above the notes" {
     assert book.pages.len() == 2 && book.pages[0].fields.is_empty()
     assert page_texts(book, 1)[0] == "Location" && book.pages[1].fields.len() == 1
 }
+
+test "a kept table moves whole to the next page or refuses to fit" {
+    let table = "| Room | Area |\n| Hall | 12 |\n| Door | 3 |\n| Kitchen | 9 |\n| Store | 4 |\n| Loft | 6 |"
+    let book = set("@paper a5\n${digits(22)}\n@keep\n$table")?
+    assert book.pages.len() == 2 && book.pages[0].runs.len() == 22
+    assert page_texts(book, 1) == ["Room", "Area", "Hall", "12", "Door", "3", "Kitchen", "9", "Store", "4", "Loft", "6"]
+    assert page_texts(set("Short\n@keep\n$table")?, 0)[1] == "Room"
+    let tall = "@paper a5\n@keep\n| A | B |\n${std.text.repeat("| 1 | 2 |\n", 17)}"
+    assert refusal(tall) == "line 2: the table kept together is taller than a page"
+}

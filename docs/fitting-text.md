@@ -22,7 +22,7 @@ A. The first line starts at the edge and all the others are set in, also when th
 
 ## Keeping things together
 
-`@keep` holds a paragraph, a quote or a list item on one page. `@keep next` also holds the start of whatever follows, which is how a caption stays with its chart.
+`@keep` holds a paragraph, a quote, a list item or a table on one page. A kept table moves whole to the next page, and fails if it is taller than a page. `@keep next` also holds the start of whatever follows, which is how a caption stays with its chart.
 
 ```gal
 @keep next
