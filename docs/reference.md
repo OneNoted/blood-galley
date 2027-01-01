@@ -110,7 +110,7 @@ Visits per station
 @bar 7 Quay
 ```
 
-Tables require two to eight columns, nonempty headings and at least one body row. A blank line ends a table. Galley repeats the header when a table continues on another page. Each chart stays on one page. Values are integers from 0 to 999999. Consecutive bars share a scale that starts at zero, and the longest is marked. A label takes at most 180 points. Columns of numbers align right, and the longest word sets the least width of a column. Insert a caption or another block to separate charts, since blank lines alone do not start a new one.
+Tables require two to eight columns, nonempty headings and at least one body row. A blank line ends a table. Galley repeats the header when a table continues on another page. Each chart stays on one page. Values are integers from 0 to 999999. Consecutive bars share a scale that starts at zero, and the longest is marked. A label takes at most 180 points. Columns of numbers align right, and the longest word sets the least width of a column. Short columns get enough width to keep their cells on one line before the rest is divided among longer columns. Insert a caption or another block to separate charts, since blank lines alone do not start a new one.
 
 ## Forms
 
