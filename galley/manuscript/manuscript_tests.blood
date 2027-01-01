@@ -89,6 +89,7 @@ test "escapes work in tables and brackets and leave other backslashes alone" {
     assert refusal("@label name\n## Name\n[[name]]/]]").starts_with("line 3: malformed")
     assert Manuscript.parse("Write \\[[two words]] here.")?.blocks[0].text() == "Write [[two words]] here."
     assert refusal("Write \\[[two words]] and more]]").starts_with("line 1: malformed")
+    assert refusal("Write \\[^note] and more]]").starts_with("line 1: malformed")
     let note = Manuscript.parse("Call[^n].\n@note n Use \\| and \\[[x]].")?
     assert note.notes[0].text == "Use | and [[x]]."
     let raw = Manuscript.parse("C:\\Users\\Ada and a\\b")?
