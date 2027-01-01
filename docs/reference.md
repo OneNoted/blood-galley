@@ -67,7 +67,7 @@ Place settings before the first block. Each setting occurs at most once unless m
 | `@chapter Title` | New chapter on a fresh page. |
 | `## Heading` | Section heading. |
 | `> Text` | Pull quote. |
-| `- Item` or `+ Item` | Bulleted or sequentially numbered list item. |
+| `- Item` or `+ Item` | Bulleted or sequentially numbered list item. Numbered lists restart after any other block; `@number 3` before an item sets its number. |
 | `---` | Start the next content on a fresh page. Consecutive breaks coalesce. |
 
 ## Escapes
@@ -87,6 +87,7 @@ Put one or more controls immediately before their target block, ahead of any `@l
 | `@keep next` | Also hold the start of the following prose, worksheet, chart or table. |
 | `@balance` | Distribute text across the fewest lines, including the last line. Applies to headings and prose. |
 | `@lines 3` | Require an exact count for a heading or prose block. Accepts 1 through 64. Use [fit](fitting-text.md#headlines-and-handbills) to compare alternatives. |
+| `@number 3` | Set the number of the next numbered item. Later items continue from it. |
 
 ## Links and notes
 

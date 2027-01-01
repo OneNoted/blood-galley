@@ -55,6 +55,13 @@ test "list items hang and numbering starts again after a paragraph" {
     assert runs[0].baseline == runs[1].baseline && runs[1].x == 24_000 && runs[3].baseline - runs[1].baseline == 21
 }
 
+test "numbered items continue across an interruption with @number" {
+    let book = set("+ Clean\n- Brush\n+ Fill\n\nWait two days.\n\n@number 3\n+ Paint")?
+    assert page_texts(book, 0) == ["1.", "Clean", "•", "Brush", "1.", "Fill", "Wait two days.", "3.", "Paint"]
+    let restart = set("+ One\n+ Two\n\n@number 1\n+ Again")?
+    assert page_texts(restart, 0) == ["1.", "One", "2.", "Two", "1.", "Again"]
+}
+
 test "the numbers of a long list end at one edge and hang into the margin" {
     let book = set(std.text.repeat("+ Item\n", 1000))?
     let last = book.pages[book.pages.len() - 1].runs
