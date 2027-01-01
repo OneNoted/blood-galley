@@ -28,7 +28,7 @@ pub enum Severity { Warning, Error }
 
 @derive(Copy, Eq, std.Json)
 @std.Json(rename_all: "kebab-case")
-pub enum Code { ShortEnd, Loose, Ladder, Stranded, ShortPage, UnusedTerm, RunningHead, Manuscript, Font }
+pub enum Code { ShortEnd, Loose, Ladder, Stranded, ShortPage, UnusedTerm, RunningHead, Manuscript, Font, File }
 
 pub fn Error.line(error: Error) -> Option<u64> { if error is .Line { line, .. } { .Some(line) } else { .None } }
 
@@ -38,6 +38,10 @@ pub fn Report.refusal(error: Error) -> Report {
         _ => (.Font, "$error")
     }
     Report { errors: 1, issues: [Issue { severity: .Error, code, page: .None, line: error.line(), message }] }
+}
+
+pub fn Report.unreadable(message: str) -> Report {
+    Report { errors: 1, issues: [Issue { severity: .Error, code: .File, page: .None, line: .None, message: message.clone() }] }
 }
 
 priv fn warn(mut report: Report, code: Code, page: Option<u64>, line: Option<u64>, message: str) {

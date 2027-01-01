@@ -28,7 +28,7 @@ A warning is a place to look at. The PDF is written anyway.
 | the running title is cut at a word | `running-head` |
 | the text never mentions a term | `unused-term` |
 
-`--strict` turns warnings into exit status 1, for scripts. `--json` prints one object with counts and a list of issues, each with severity, code, page, line and message. A page or line that doesn't apply is `null`.
+`--strict` turns warnings into exit status 1, for scripts. `--json` prints one object with counts and a list of issues, each with severity, code, page, line and message. A page or line that doesn't apply is `null`. A manuscript or font that cannot be read is also one error, with code `file` and null line and page.
 
 ## Proof
 
