@@ -68,6 +68,7 @@ priv fn line_kind(key: str, rest: str) -> LineKind {
     if key == "---" && rest.is_empty() { return .PageBreak }
     if key.starts_with("|") { return .Row }
     if Opener.from_name(key) is .Some(opener) { return .Opener(opener) }
+    if key.starts_with("###") && key.count("#") == key.len() { return .Unknown }
     let name = key.strip_prefix("@") ?? return .Prose
     if Setting.from_name(name) is .Some(setting) { return .Setting(setting) }
     if Control.from_name(name) is .Some(control) { return .Control(control) }

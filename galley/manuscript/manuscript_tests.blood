@@ -42,6 +42,12 @@ test "a marker right below prose, a table or a chart starts its own block" {
     assert m.blocks[3].kind is .Section { label: .Some(a) } && a == "a" && m.blocks[5].kind is .Chapter { label: .Some(b) } && b == "b"
 }
 
+test "a heading deeper than a section is refused, other text with number signs is prose" {
+    assert (try Manuscript.parse("## Main\n### Detail")) is .Err(.Line { line: 2, message: "unknown command ###" })
+    assert (try Manuscript.parse("######")) is .Err(.Line { line: 1, .. })
+    assert kinds(Manuscript.parse("###1 is\n\nitem ### two")?) == "pp"
+}
+
 test "bytes may start with a byte order mark and must be UTF-8" {
     assert Manuscript.from_utf8("\u{feff}# Title")?.settings.title is .Some("Title")
     assert (try Manuscript.from_utf8(b"One\nTwo \xFF")) is .Err(.Line { line: 2, .. })
