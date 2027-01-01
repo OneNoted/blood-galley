@@ -29,11 +29,12 @@ priv fn term_words(word: str) -> Vec<str> {
 }
 
 priv fn declare_term(mut p: Parser, text: str) fails { Error } {
-    let names = text.split("|")
+    let names = split_unescaped(text, '|')
     let spellings: Vec<Vec<str>> = []
     for name in names {
+        let plain = unescape(name)
         let words: Vec<str> = []
-        for word in name.split_whitespace() {
+        for word in plain.split_whitespace() {
             let parts = term_words(word)
             if parts.is_empty() { fail refuse(p, "expected a term or alias") }
             for part in parts { words.push(part.clone()) }
@@ -42,7 +43,7 @@ priv fn declare_term(mut p: Parser, text: str) fails { Error } {
         if spellings.contains(words) { fail refuse(p, "repeated spelling ${galley.text.excerpt(std.text.join(words, " "))}") }
         spellings.push(words)
     }
-    let term = Term { name: names[0].trim(), line: p.line, spellings }
+    let term = Term { name: unescape(names[0]).trim(), line: p.line, spellings }
     for other in p.manuscript.terms {
         if other.spellings[0] == term.spellings[0] { fail refuse(p, "term ${galley.text.excerpt(term.name)} is already on line ${other.line}") }
     }
