@@ -71,7 +71,10 @@ priv fn read_line(mut p: Parser, raw: str) fails { Error } {
         .Setting(setting) => read_setting(mut p, setting, rest)?
         .Prose => for word in move words_of(line, p.line) { p.paragraph.push(word) }
         .Unknown => fail refuse(p, "unknown command ${galley.text.excerpt(key)}")
-        .Blank => end_paragraph(mut p)?
+        .Blank => {
+            end_paragraph(mut p)?
+            end_table(mut p)?
+        }
         .PageBreak => {
             end_paragraph(mut p)?
             add(mut p, .PageBreak, [])?
@@ -131,12 +134,17 @@ priv fn end_paragraph(mut p: Parser) fails { Error } {
     p.line = line
 }
 
+priv fn end_table(mut p: Parser) fails { Error } {
+    if p.rows.is_empty() { return }
+    let line = p.line
+    p.line = p.rows[0].line
+    push_block(mut p, .Table { rows: std.mem.take(mut p.rows) }, [])?
+    p.line = line
+}
+
 priv fn end_group(mut p: Parser) fails { Error } {
     let line = p.line
-    if !p.rows.is_empty() {
-        p.line = p.rows[0].line
-        push_block(mut p, .Table { rows: std.mem.take(mut p.rows) }, [])?
-    }
+    end_table(mut p)?
     if !p.bars.is_empty() {
         p.line = p.bars[0].line
         push_block(mut p, .Chart { bars: std.mem.take(mut p.bars) }, [])?

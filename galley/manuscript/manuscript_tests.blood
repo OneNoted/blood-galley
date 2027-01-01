@@ -29,11 +29,20 @@ test "physical lines join into paragraphs until a marker" {
     assert m.settings.title is .Some("Report")
 }
 
-test "blank lines and notes do not split a table, a chart or a numbered list" {
-    let m = Manuscript.parse("| A | B |\n\n| 1 | 2 |\n@bar 1 x\n\n@bar 2 y\n+ One\n@note n Text\n+ Two[^n]\n- Three\n+ One")?
-    assert kinds(m) == "tb++-+"
+test "blank lines end a table but not a chart or a numbered list" {
+    let m = Manuscript.parse("| A | B |\n| 1 | 2 |\n\n| C | D |\n| 3 | 4 |\n@bar 1 x\n\n@bar 2 y\n+ One\n@note n Text\n+ Two[^n]\n- Three\n+ One")?
+    assert kinds(m) == "ttb++-+"
     assert m.blocks[0].kind is .Table { rows } && rows.len() == 2
-    assert m.blocks[3].kind is .Number { number: 2 } && m.blocks[5].kind is .Number { number: 1 }
+    assert m.blocks[1].kind is .Table { rows } && rows.len() == 2
+    assert m.blocks[4].kind is .Number { number: 2 } && m.blocks[6].kind is .Number { number: 1 }
+}
+
+test "two tables separated by a blank line keep their own headings and shapes" {
+    let m = Manuscript.parse("| Room | Area |\n| Hall | 12 |\n\n| Door | Width | Height |\n| D1 | 90 | 210 |")?
+    assert kinds(m) == "tt"
+    assert m.blocks[1].line == 4
+    assert m.blocks[0].kind is .Table { rows } && rows[0].cells == ["Room", "Area"]
+    assert m.blocks[1].kind is .Table { rows } && rows[0].cells == ["Door", "Width", "Height"]
 }
 
 test "a marker right below prose, a table or a chart starts its own block" {
