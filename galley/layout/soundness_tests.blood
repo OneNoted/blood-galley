@@ -74,7 +74,7 @@ priv fn written(m: Manuscript, book: Book) -> str {
     let blocks: Vec<str> = []
     for block in m.blocks {
         if !block.kind.is_prose() && !block.kind.is_heading() { continue }
-        blocks.push(std.text.join([shown_text(word, folios) for word in block.words], " "))
+        blocks.push(std.text.join([galley.text.without_zero_width(shown_text(word, folios)) for word in block.words], " "))
     }
     std.text.join(blocks, " ")
 }

@@ -250,6 +250,71 @@ test "web addresses link without trailing punctuation or on one line only" {
     assert urls == ["https://example.org/quote", "http://example.net/item"]
 }
 
+test "web links keep balanced closing brackets" {
+    let book = set("@paper a5\nSee https://en.wikipedia.org/wiki/Galley_(kitchen). Also https://example.org/a).")?
+    let urls: Vec<str> = []
+    for page in book.pages {
+        for link in page.links {
+            if link.goal is .Url { url } { urls.push(url.clone()) }
+        }
+    }
+    assert urls == ["https://en.wikipedia.org/wiki/Galley_(kitchen)", "https://example.org/a"]
+}
+
+priv fn clean_text(book: Book) -> bool {
+    if book.title is .Some(title) && title.contains("\u{200b}") { return false }
+    if book.author is .Some(author) && author.contains("\u{200b}") { return false }
+    if book.subject is .Some(subject) && subject.contains("\u{200b}") { return false }
+    for anchor in book.anchors {
+        if anchor.title.contains("\u{200b}") { return false }
+    }
+    for subject in book.subjects {
+        if subject.name.contains("\u{200b}") { return false }
+    }
+    for page in book.pages {
+        for run in page.runs {
+            for word in run.words {
+                if word.text.contains("\u{200b}") { return false }
+            }
+        }
+        for field in page.fields {
+            if field.label.contains("\u{200b}") { return false }
+            if field.answer is .Text { text, .. } && text.contains("\u{200b}") { return false }
+        }
+    }
+    true
+}
+
+test "a zero width space is removed outside broken lines and ignored by terms" {
+    let source = "@paper a5\n@style book\n@cover 1\u{200b}2\n@author 3\u{200b}4\n@subject 4\u{200b}0\n@contents 5\u{200b}6\n@notes end 7\u{200b}8\n@index idx 9\u{200b}0\n@term 1\u{200b}2 | 3\u{200b}4\n@value f 5\u{200b}6\n# 2\u{200b}3\n@label start\n@chapter 3\u{200b}4\n## 4\u{200b}5\nText 1\u{200b}2 and 3\u{200b}4.[^n]\n\n| 1\u{200b}2 | 3\u{200b}4 |\n| 5\u{200b}6 | 7\u{200b}8 |\n\n@bar 1 9\u{200b}0\n@field f 6\u{200b}7\n@check c 8\u{200b}9\n@note n 8\u{200b}9"
+    let m = Manuscript.parse(source)?
+    assert m.settings.title == .Some("12") && m.settings.author == .Some("34") && m.settings.subject == .Some("40")
+    assert m.settings.contents is .Some(contents) && contents.title == .Some("56")
+    assert m.settings.index is .Some(index) && index.title == "90"
+    assert m.terms[0].name == "12"
+    for block in m.blocks {
+        match block.kind {
+            .Table { rows } => for row in rows { for cell in row.cells { assert !cell.contains("\u{200b}") } }
+            .Chart { bars } => for bar in bars { assert !bar.name.contains("\u{200b}") }
+            .Field { .. } => assert !block.text().contains("\u{200b}")
+            .Title | .Chapter(_) | .Section(_) => assert !block.text().contains("\u{200b}")
+            _ => {}
+        }
+    }
+    let book = m.typeset(.Standard)?
+    assert clean_text(book)
+    let matched = false
+    for subject in book.subjects {
+        if subject.name == "12" && subject.count() > 0 { matched = true }
+    }
+    assert matched
+    let face = galley.truetype.Face.parse(galley.truetype.sample_digits(2000))?
+    let plain = "@cover 1\u{200b}2\n@author 3\u{200b}4\n@contents 5\u{200b}6\n@notes end 7\u{200b}8\n@index idx 9\u{200b}0\n@term 1\u{200b}2 | 3\u{200b}4\n@value f 5\u{200b}6\n# 2\u{200b}3\n@chapter 3\u{200b}4\n## 4\u{200b}5\n1\u{200b}2 3\u{200b}4.\n\n| 1\u{200b}2 | 3\u{200b}4 |\n| 5\u{200b}6 | 7\u{200b}8 |\n\n@bar 1 9\u{200b}0\n@field f 6\u{200b}7\n@check c 8\u{200b}9"
+    let digits = Manuscript.parse(plain)?
+    let embedded = digits.typeset(digits.embed(face)?)?
+    assert clean_text(embedded)
+}
+
 test "links over many lines keep their own targets" {
     let source = "@paper a5\n@label one\n## North\n${std.text.repeat("See [[two]], then [[one]]. ", 150)}\n@label two\n## South"
     let book = set(source)?

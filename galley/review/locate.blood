@@ -12,7 +12,12 @@ pub struct Spot {
 @std.Json(tag: "kind", rename_all: "lowercase")
 pub enum Hit {
     Field { line: u64, name: str }
-    Link { line: Option<u64>, target: u64, top: u64 }
+    Link {
+        line: Option<u64>,
+        @std.Json(omit_empty) target: Option<u64> = .None,
+        @std.Json(omit_empty) top: Option<u64> = .None,
+        @std.Json(omit_empty) url: Option<str> = .None,
+    }
     Run { role: Role, line: Option<u64>, word: Option<str> }
     Box { line: Option<u64> }
     Paper
@@ -40,8 +45,11 @@ priv fn find_hit(book: Book, i: u64, x: u64, y: u64) -> Hit {
     }
     for link in page.links {
         if covers(x, y, left + link.x, link.top, link.width, link.height) {
+            if link.goal is .Url { url } {
+                return .Link { line: link.line, url: .Some(url.clone()) }
+            }
             let target = book.target(link.goal)
-            return .Link { line: link.line, target: target.page + 1, top: target.top * 1000 }
+            return .Link { line: link.line, target: .Some(target.page + 1), top: .Some(target.top * 1000) }
         }
     }
     for back in 1..=page.runs.len() {

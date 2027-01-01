@@ -88,6 +88,13 @@ test "a web address links only in the reading edition" {
     assert !pages.contains("/URI") && !sheets.contains("/URI")
 }
 
+test "a non ASCII address is percent encoded in the URI action" {
+    let book = set("@paper a5\nSee https://example.org/böcker.")?
+    let file = source_of(book.to_pdf())
+    assert file.contains("/URI (https://example.org/b%C3%B6cker)")
+    assert !file.contains("/URI <")
+}
+
 test "furniture mirrors on facing pages" {
     let book = set("@style book\n@paper a5\n# Voyage\n@chapter North\nOne\n---\nTwo\n---\nThree")?
     assert ink(book, 3, false).contains("40 563 Td (Voyage)") && ink(book, 3, false).contains("40 32 Td (4)")
