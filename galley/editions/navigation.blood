@@ -4,6 +4,21 @@ priv fn destination(book: Book, pages: [galley.pdf.Ref], page: u64, top: u64) ->
     "[${pages[page]} /XYZ null ${book.paper.height + 24 - top} null]"
 }
 
+priv fn uri_text(url: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..url.len() {
+        let byte = url.byte(i)
+        if byte < 128 {
+            out.push_byte(byte)
+        } else {
+            out.push_byte('%')
+            out.push_byte(std.enc.hex_digit_upper((byte / 16).to_u64()))
+            out.push_byte(std.enc.hex_digit_upper((byte % 16).to_u64()))
+        }
+    }
+    out.into_str_lossy()
+}
+
 priv fn link_annotations(book: Book, i: u64, pages: [galley.pdf.Ref]) -> str {
     let out = ""
     for link in book.pages[i].links {
@@ -14,8 +29,9 @@ priv fn link_annotations(book: Book, i: u64, pages: [galley.pdf.Ref]) -> str {
         match goal {
             .Url { url } => {
                 let text = galley.pdf.text_string(url)
+                let uri = galley.pdf.text_string(uri_text(url))
                 out.push("<< /Type /Annot /Subtype /Link /Rect [$left ${top - link.height} ${left + link.width} $top] ")
-                out.push("$border /Contents $text /A << /S /URI /URI $text >> >> ")
+                out.push("$border /Contents $text /A << /S /URI /URI $uri >> >> ")
             }
             _ => {
                 let target = book.target(goal)

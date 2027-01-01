@@ -55,23 +55,49 @@ pub fn without_zero_width(text: str) -> str {
 
 priv const ADDRESS_ENDS: str = ".,;:!?)]}\"'”’»…"
 
+priv fn is_address(word: str) -> bool {
+    word.starts_with("https://") || word.starts_with("http://")
+}
+
+priv fn trim_address_end(word: str, from: u64) -> u64 {
+    let end = from
+    while end > 0 {
+        let at: u64 = 0
+        let start: u64 = 0
+        let last = ""
+        for char in word[..end].chars() {
+            start = at
+            last = std.text.from_scalar(char)
+            at += last.len()
+        }
+        if !ADDRESS_ENDS.contains(last) { break }
+        if last == ")" || last == "]" || last == "}" {
+            let open = if last == ")" { "(" } else if last == "]" { "[" } else { "{" }
+            if word[..end].count(open) >= word[..end].count(last) { break }
+        }
+        end = start
+    }
+    end
+}
+
 pub fn web_address(word: str) -> Option<(str, u64)> {
-    if !word.starts_with("https://") && !word.starts_with("http://") { return .None }
+    if !is_address(word) { return .None }
     let end: u64 = 0
     let at: u64 = 0
     for char in word.chars() {
         let letter = std.text.from_scalar(char)
         let next = at + letter.len()
-        if char != ZERO_WIDTH_SPACE && !ADDRESS_ENDS.contains(letter) { end = next }
+        if char != ZERO_WIDTH_SPACE { end = next }
         at = next
     }
-    if end == 0 { return .None }
-    .Some((without_zero_width(word[..end]), end))
+    let stop = trim_address_end(word, end)
+    if stop == 0 { return .None }
+    .Some((without_zero_width(word[..stop]), stop))
 }
 
 priv fn natural_parts(word: str) -> Vec<Part> {
     let parts: Vec<Part> = []
-    let url = word.starts_with("https://") || word.starts_with("http://")
+    let url = is_address(word)
     let prefix: u64 = if word.starts_with("https://") { 8 } else if word.starts_with("http://") { 7 } else { 0 }
     let start: u64 = 0
     let at: u64 = 0
@@ -106,6 +132,22 @@ pub fn without_marks(word: str) -> (u64, u64) {
     let start = word.len()
     let end: u64 = 0
     let at: u64 = 0
+    for char in word.chars() {
+        let letter = std.text.from_scalar(char)
+        let next = at + letter.len()
+        if !MARKS.contains(letter) {
+            start = std.num.min(start, at)
+            end = next
+        }
+        at = next
+    }
+    (std.num.min(start, end), end)
+}
+
+priv fn hyphen_bounds(word: str) -> (u64, u64) {
+    let start = word.len()
+    let end: u64 = 0
+    let at: u64 = 0
     let call = false
     for char in word.chars() {
         let letter = std.text.from_scalar(char)
@@ -125,7 +167,7 @@ pub fn without_marks(word: str) -> (u64, u64) {
 
 priv fn Dictionary.split(d: Dictionary, word: str) -> Vec<str> {
     if d.syllables.is_empty() { return [] }
-    let (start, end) = without_marks(word)
+    let (start, end) = hyphen_bounds(word)
     let parts = d.syllables.get_cloned(word[start..end]) ?? return []
     parts[0] = "${word[..start]}${parts[0]}"
     parts[parts.len() - 1].push(word[end..])
@@ -141,8 +183,9 @@ pub fn Dictionary.fragments(d: Dictionary, faces: Faces, style: Style, words: [s
             out.push(Fragment { text, word: i, offset: 0, width: faces.width(style, text), joint: .Tie })
             continue
         }
+        let address = is_address(word)
         for part in natural_parts(word) {
-            let split = d.split(part.text)
+            let split: Vec<str> = if address { Vec.new() } else { d.split(part.text) }
             if split.is_empty() { split.push(part.text.clone()) }
             let inside: u64 = 0
             for j in 0..split.len() {

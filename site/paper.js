@@ -106,10 +106,16 @@ export function openPdf(bytes) {
           out.push(`<path d="M${left} ${y}H${right}" stroke="${ink(...note.C)}" stroke-width="${note.BS.W}"/>`)
         }
         if (!links) continue
-        const [target, , , y] = note.Dest
-        const goal = numbers.get(target.ref)
-        const title = escape(note.Contents.text ?? '')
-        out.push(`<a href="#page-${goal}" data-page="${goal}" data-top="${resolve(target).MediaBox[3] - y}" aria-label="${title}">`)
+        if (note.Dest) {
+          const [target, , , y] = note.Dest
+          const goal = numbers.get(target.ref)
+          const title = escape(note.Contents.text ?? '')
+          out.push(`<a href="#page-${goal}" data-page="${goal}" data-top="${resolve(target).MediaBox[3] - y}" aria-label="${title}">`)
+        } else if (note.A?.S === '/URI' && note.A.URI) {
+          const address = note.A.URI.text ?? ''
+          const title = escape(note.Contents?.text ?? address)
+          out.push(`<a href="${escape(address)}" target="_blank" rel="noopener" aria-label="${title}">`)
+        } else continue
         out.push(`<rect class="link" ${area}/></a>`)
       }
       return out.join('')

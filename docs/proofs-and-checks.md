@@ -53,4 +53,4 @@ $ galley locate examples/dawn.gal 5 100 149.7
 
 The arguments are a page and a point on it, counted in points from the upper left. In a picture at 144 dpi, halve the pixels. The answer is a word, a link, a field, a box or bare paper.
 
-`galley show map` prints every page as one line of JSON, with the position, width and manuscript line of each word in thousandths of a point. The [page in the browser](https://onenoted.github.io/blood-galley/) uses it to jump from a word to its line.
+`galley show map` prints every page as one line of JSON, with the position, width and manuscript line of each word in thousandths of a point. A link to another page has `target` and `top`, the destination page and its position; a web address link has `url` and neither `target` nor `top`. `galley locate` reports links the same way. The [page in the browser](https://onenoted.github.io/blood-galley/) uses it to jump from a word to its line.

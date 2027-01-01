@@ -9,8 +9,9 @@ pub struct Term {
 priv struct Spelling { subject: u64, words: Vec<str> }
 
 priv fn term_word(word: str) -> str {
-    let (start, end) = galley.text.without_marks(word)
-    std.text.ascii_lower_str(word[start..end].clone())
+    let clean = galley.text.without_zero_width(word)
+    let (start, end) = galley.text.without_marks(clean)
+    std.text.ascii_lower_str(clean[start..end].clone())
 }
 
 priv const JOINERS: str = "—–…/"
@@ -32,7 +33,7 @@ priv fn declare_term(mut p: Parser, text: str) fails { Error } {
     let names = split_unescaped(text, '|')
     let spellings: Vec<Vec<str>> = []
     for name in names {
-        let plain = unescape(name)
+        let plain = galley.text.without_zero_width(unescape(name))
         let words: Vec<str> = []
         for word in plain.split_whitespace() {
             let parts = term_words(word)
@@ -43,7 +44,7 @@ priv fn declare_term(mut p: Parser, text: str) fails { Error } {
         if spellings.contains(words) { fail refuse(p, "repeated spelling ${galley.text.excerpt(std.text.join(words, " "))}") }
         spellings.push(words)
     }
-    let term = Term { name: unescape(names[0]).trim(), line: p.line, spellings }
+    let term = Term { name: galley.text.without_zero_width(unescape(names[0])).trim(), line: p.line, spellings }
     for other in p.manuscript.terms {
         if other.spellings[0] == term.spellings[0] { fail refuse(p, "term ${galley.text.excerpt(term.name)} is already on line ${other.line}") }
     }

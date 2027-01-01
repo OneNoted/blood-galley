@@ -45,6 +45,11 @@ test "a dash, an ellipsis or a slash ends a word" {
     assert refusal("@term — | a\na") == "accepted" && refusal("@term ()\na").starts_with("line 1")
 }
 
+test "bracketed numbers stay in term spellings" {
+    let subjects = set("@term Model[2]\n@term Model[3]\n@term [1984]\nModel[2] Model[3] [1984]")?.subjects
+    assert subjects.len() == 3 && [subject.count() for subject in subjects] == [1, 1, 1]
+}
+
 test "each starting word counts once even when several share a slash or dash" {
     let subject = set("@term Port | quay | port/port\nPort/port—quay")?.subjects[0]
     assert subject.count() == 3 && subject.places.len() == 1

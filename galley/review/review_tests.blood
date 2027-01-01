@@ -62,8 +62,20 @@ test "the page map measures in thousandths of a point from the upper left" {
     let second = book.map(1)
     assert first.frame == [56000, 60000, 324000, 471000] && first.headings[0].title == "Bay"
     assert second.runs[0].x == 40000 && second.runs[0].baseline == 72000 && second.runs[0].words[1].text == "1."
-    assert second.links[0].target == 1 && second.links[0].top == 60000 && second.fields[0].name == "topic"
+    assert second.links[0].target is .Some(1) && second.links[0].top is .Some(60000) && second.fields[0].name == "topic"
     assert std.json.encode(second).contains("\"role\":\"label\"")
+}
+
+test "the page map gives a web link its address and no page" {
+    let book = set("@paper a5\nSee https://example.org/plates.\n@label here\n## Home\nOn [[here]].")?
+    let json = std.json.encode(book.map(0))
+    assert json.contains("\"url\":\"https://example.org/plates\"")
+    assert !json.contains("\"top\":0")
+    assert json.contains("\"target\":1,\"top\":")
+    let link = book.pages[0].links[0]
+    let left = book.left(0)
+    let hit = book.locate(1, (left + link.x) * 1000, (link.top + 5) * 1000)?.hit
+    assert std.json.encode(hit) == "{\"kind\":\"link\",\"line\":2,\"url\":\"https://example.org/plates\"}"
 }
 
 test "a point finds the word, the gap between words and the margin" {
@@ -82,7 +94,7 @@ test "a point finds the word, the gap between words and the margin" {
 test "links and fields win over the text beneath them" {
     let book = set("@label a\n## Heading\n[[a]]\n@check ok Done\n@rule 2")?
     let link = book.pages[0].links[0]
-    assert book.locate(1, (70 + link.x) * 1000, (link.top + 5) * 1000)?.hit is .Link { target: 1, .. }
+    assert book.locate(1, (70 + link.x) * 1000, (link.top + 5) * 1000)?.hit is .Link { target: .Some(1), .. }
     let field = book.pages[0].fields[0]
     assert book.locate(1, 71000, (field.top + 1) * 1000)?.hit is .Field { line: 4, .. }
     let rule = book.pages[0].boxes[2]

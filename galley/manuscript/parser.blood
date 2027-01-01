@@ -118,7 +118,9 @@ priv fn plain_words(p: Parser, text: str) -> Vec<Word> fails { Error } {
         fail refuse(p, "note calls and page references belong in paragraphs, quotes and list items")
     }
     let words: Vec<Word> = []
-    for word in text.words_views() { words.push(Word { text: unescape(word), line: p.line }) }
+    for word in text.words_views() {
+        words.push(Word { text: galley.text.without_zero_width(unescape(word)), line: p.line })
+    }
     words
 }
 
@@ -197,7 +199,10 @@ priv fn read_row(mut p: Parser, line: str) fails { Error } {
     if parts.len() < 4 || parts.len() > 10 || !parts[parts.len() - 1].is_empty() {
         fail refuse(p, "expected 2 to 8 cells enclosed by vertical bars")
     }
-    let row = TableRow { line: p.line, cells: [unescape(parts[i].trim()) for i in 1..parts.len() - 1] }
+    let row = TableRow {
+        line: p.line,
+        cells: [galley.text.without_zero_width(unescape(parts[i].trim())) for i in 1..parts.len() - 1],
+    }
     if p.rows.is_empty() {
         end_group(mut p)?
         if row.cells.contains("") { fail refuse(p, "empty column heading") }
@@ -212,7 +217,7 @@ priv fn read_bar(mut p: Parser, text: str) fails { Error } {
     let pair = text.split_once(" ") ?? fail refuse(p, "expected @bar VALUE LABEL")
     let .Some(value) = whole(pair.before, 0, MAX_NUMBER) else { fail refuse(p, "expected a value from 0 to $MAX_NUMBER") }
     if p.bars.is_empty() { end_group(mut p)? }
-    p.bars.push(Bar { line: p.line, name: unescape(pair.after), value })
+    p.bars.push(Bar { line: p.line, name: galley.text.without_zero_width(unescape(pair.after)), value })
 }
 
 priv fn read_rules(mut p: Parser, text: str) fails { Error } {

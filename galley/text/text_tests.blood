@@ -113,6 +113,14 @@ test "words offer breaks after hyphens, address marks and zero width spaces" {
     assert broken("house\u{200b}boat", sample(32))? == ["house", "boat"]
 }
 
+test "listed words do not split a web address" {
+    let d = Dictionary {}
+    assert d.hyphenate("exam-ple")
+    let parts = d.fragments(.Standard, BODY, ["https://www.example.org/"])
+    assert [part.text.clone() for part in parts] == ["https://www.", "example.", "org/"]
+    assert [part.joint for part in parts] == [.Break, .Break, .Space]
+}
+
 test "patterns are unique and made of letters" {
     let d = Dictionary {}
     for pattern in ["word", "-word", "foo-", "foo--bar", "a-b c", "1-2"] { assert !d.hyphenate(pattern) }

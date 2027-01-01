@@ -32,7 +32,13 @@ pub struct RunMap {
 pub struct BoxMap { pub line: Option<u64>, pub rect: Vec<u64> }
 
 @derive(std.Json)
-pub struct LinkMap { pub line: Option<u64>, pub rect: Vec<u64>, pub target: u64, pub top: u64 }
+pub struct LinkMap {
+    pub line: Option<u64>,
+    pub rect: Vec<u64>,
+    @std.Json(omit_empty) pub target: Option<u64> = .None,
+    @std.Json(omit_empty) pub top: Option<u64> = .None,
+    @std.Json(omit_empty) pub url: Option<str> = .None,
+}
 
 @derive(std.Json)
 pub struct FieldMap { pub line: u64, pub name: str, pub rect: Vec<u64> }
@@ -53,6 +59,20 @@ priv fn map_run(book: Book, page: u64, run: Run) -> RunMap {
     }
 }
 
+priv fn map_link(book: Book, link: Link, left: u64) -> LinkMap {
+    let area = rect(left + link.x, link.top, link.width, link.height)
+    let goal = link.goal.clone()
+    match goal {
+        .Url { url } => LinkMap { line: link.line, rect: area, url: .Some(url.clone()) },
+        _ => {
+            let target = book.target(goal)
+            LinkMap {
+                line: link.line, rect: area, target: .Some(target.page + 1), top: .Some(target.top * 1000),
+            }
+        }
+    }
+}
+
 pub fn Book.map(book: Book, i: u64) -> PageMap {
     let page = book.pages[i]
     let paper = book.paper
@@ -62,10 +82,7 @@ pub fn Book.map(book: Book, i: u64) -> PageMap {
         frame: rect(left, paper.top, paper.measure, paper.body() - page.note_height),
         runs: [map_run(book, i, run) for run in page.runs],
         boxes: [BoxMap { line: box.line, rect: rect(left + box.x, box.top, box.width, box.height) } for box in page.boxes],
-        links: [LinkMap {
-            line: link.line, rect: rect(left + link.x, link.top, link.width, link.height),
-            target: book.target(link.goal).page + 1, top: book.target(link.goal).top * 1000,
-        } for link in page.links],
+        links: [map_link(book, link, left) for link in page.links],
         fields: [FieldMap {
             line: field.line, name: field.name.clone(), rect: rect(left + field.x, field.top, field.width, field.height),
         } for field in page.fields],
