@@ -29,7 +29,7 @@ priv fn bind_words(mut p: Parser) fails { Error } {
         for word in mut block.words {
             let ends = contains_unescaped(word.text, "]]")
             let within = literal
-            literal = (literal || has_escaped(word.text, '[')) && !ends
+            literal = (literal || word.text.contains("\\[[")) && !ends
             if contains_unescaped(word.text, "[^") { bind_call(p, mut word, mut called, mut used)? }
             else if contains_unescaped(word.text, "[[") || has_stray_end(word.text) && !within {
                 bind_page(p, mut word)?
