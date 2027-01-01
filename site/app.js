@@ -1,7 +1,7 @@
 import { editions, load } from './galley.js'
 import { openPdf } from './paper.js'
 import { tint } from './tint.js'
-import { readExample, readOwn, saveEdit } from './drafts.js'
+import { clearExample, readExample, readOwn, saveEdit } from './drafts.js'
 
 const find = (selector) => document.querySelector(selector)
 const text = find('#manuscript')
@@ -12,6 +12,7 @@ const facts = find('#facts')
 const problems = find('#problems')
 const layers = find('#layers')
 const picker = find('#example')
+const exampleReset = find('#example-reset')
 const save = find('#save')
 const view = find('#view')
 const fontInput = find('#font')
@@ -24,10 +25,14 @@ const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
 const store = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
 }
+const EMPTY_PAGE = '# Untitled\n\nStart here.\n'
+const originals = new Map([['empty', EMPTY_PAGE]])
 
 let galley
 let font
+let original = null
 let edition = 'reading'
 let pages = []
 let spent = 0
@@ -277,6 +282,12 @@ function openPlace(event) {
   else if (word?.line) goToLine(word.line, word.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
 }
 
+function refreshOriginal() {
+  const name = picker.value
+  const kept = name === 'draft' ? null : readExample(store, name)
+  exampleReset.hidden = kept === null || kept !== text.value
+}
+
 function replaceText(value) {
   text.value = value
   text.setSelectionRange(0, 0)
@@ -284,6 +295,7 @@ function replaceText(value) {
   editor.scrollTop = 0
   sheets.scrollTo(0, 0)
   drawLines()
+  refreshOriginal()
   if (galley) set()
 }
 
@@ -292,13 +304,29 @@ function offerDraft() {
   picker.prepend(new Option('Your own text', 'draft'))
 }
 
-async function openExample(name) {
-  if (name === 'draft') return replaceText(readOwn(store) ?? '')
-  const kept = readExample(store, name)
-  if (kept !== null) return replaceText(kept)
-  if (name === 'empty') return replaceText('# Untitled\n\nStart here.\n')
+async function originalOf(name) {
+  if (originals.has(name)) return originals.get(name)
   const answer = await fetch(`examples/${name}.gal`)
-  if (answer.ok && picker.value === name) replaceText(await answer.text())
+  if (!answer.ok) return null
+  const value = await answer.text()
+  originals.set(name, value)
+  return value
+}
+
+async function openExample(name) {
+  if (name === 'draft') {
+    original = null
+    replaceText(readOwn(store) ?? '')
+    return
+  }
+  const source = await originalOf(name)
+  if (source === null || picker.value !== name) return
+  original = source
+  const kept = readExample(store, name)
+  if (kept === null || kept === source) {
+    if (kept !== null) clearExample(store, name)
+    replaceText(source)
+  } else replaceText(kept)
 }
 
 async function useFont(file) {
@@ -322,17 +350,29 @@ async function useFont(file) {
 }
 
 text.addEventListener('input', () => {
-  const source = saveEdit(store, picker.value, text.value)
+  const source = saveEdit(store, picker.value, text.value, original)
   if (source === 'draft') {
     offerDraft()
     picker.value = 'draft'
+    original = null
   }
+  refreshOriginal()
   drawLines()
   schedule()
 })
 document.addEventListener('selectionchange', followCaret)
 text.addEventListener('selectionchange', followCaret)
-picker.addEventListener('change', () => openExample(picker.value))
+picker.addEventListener('change', () => {
+  exampleReset.hidden = true
+  openExample(picker.value)
+})
+exampleReset.addEventListener('click', async () => {
+  const name = picker.value
+  if (name === 'draft') return
+  clearExample(store, name)
+  await openExample(name)
+  picker.focus()
+})
 fontInput.addEventListener('change', () => useFont(fontInput.files[0]))
 fontReset.addEventListener('click', () => useFont())
 sheets.addEventListener('click', openPlace)
@@ -366,7 +406,12 @@ if (kept !== null) {
   offerDraft()
   picker.value = 'draft'
   text.value = kept
-} else picker.value = 'loaves'
+} else {
+  picker.value = 'loaves'
+  original = text.value
+  originals.set('loaves', text.value)
+}
+refreshOriginal()
 drawLines()
 editor.classList.add('ready')
 find('#hint').hidden = false
