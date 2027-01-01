@@ -33,6 +33,7 @@ const originals = new Map([['empty', EMPTY_PAGE]])
 let galley
 let font
 let original = null
+let shown = 'loaves'
 let edition = 'reading'
 let pages = []
 let spent = 0
@@ -67,7 +68,8 @@ function lineStart(line) {
   return at
 }
 
-function goToLine(line, word) {
+function goToLine(wanted, word) {
+  const line = Math.min(wanted, backdrop.children.length)
   const start = lineStart(line)
   const end = text.value.indexOf('\n', start) < 0 ? text.value.length : text.value.indexOf('\n', start)
   const found = word ? text.value.slice(start, end).indexOf(word) : -1
@@ -316,12 +318,14 @@ async function originalOf(name) {
 async function openExample(name) {
   if (name === 'draft') {
     original = null
+    shown = name
     replaceText(readOwn(store) ?? '')
     return
   }
   const source = await originalOf(name)
   if (source === null || picker.value !== name) return
   original = source
+  shown = name
   const kept = readExample(store, name)
   if (kept === null || kept === source) {
     if (kept !== null) clearExample(store, name)
@@ -350,12 +354,12 @@ async function useFont(file) {
 }
 
 text.addEventListener('input', () => {
-  const source = saveEdit(store, picker.value, text.value, original)
-  if (source === 'draft') {
+  shown = saveEdit(store, shown, text.value, original)
+  if (shown === 'draft') {
     offerDraft()
-    picker.value = 'draft'
     original = null
   }
+  picker.value = shown
   refreshOriginal()
   drawLines()
   schedule()
@@ -405,6 +409,7 @@ const kept = readOwn(store)
 if (kept !== null) {
   offerDraft()
   picker.value = 'draft'
+  shown = 'draft'
   text.value = kept
 } else {
   picker.value = 'loaves'
