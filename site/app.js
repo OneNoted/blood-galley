@@ -1,6 +1,7 @@
 import { editions, load } from './galley.js'
 import { openPdf } from './paper.js'
 import { tint } from './tint.js'
+import { readExample, readOwn, saveEdit } from './drafts.js'
 
 const find = (selector) => document.querySelector(selector)
 const text = find('#manuscript')
@@ -20,19 +21,9 @@ const fontReset = find('#font-reset')
 const MOST_PROBLEMS = 100
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
-const draft = {
-  read() {
-    try {
-      return localStorage.getItem('manuscript')
-    } catch {
-      return null
-    }
-  },
-  write(value) {
-    try {
-      localStorage.setItem('manuscript', value)
-    } catch {}
-  },
+const store = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
 }
 
 let galley
@@ -302,7 +293,9 @@ function offerDraft() {
 }
 
 async function openExample(name) {
-  if (name === 'draft') return replaceText(draft.read() ?? '')
+  if (name === 'draft') return replaceText(readOwn(store) ?? '')
+  const kept = readExample(store, name)
+  if (kept !== null) return replaceText(kept)
   if (name === 'empty') return replaceText('# Untitled\n\nStart here.\n')
   const answer = await fetch(`examples/${name}.gal`)
   if (answer.ok && picker.value === name) replaceText(await answer.text())
@@ -329,9 +322,11 @@ async function useFont(file) {
 }
 
 text.addEventListener('input', () => {
-  offerDraft()
-  picker.value = 'draft'
-  draft.write(text.value)
+  const source = saveEdit(store, picker.value, text.value)
+  if (source === 'draft') {
+    offerDraft()
+    picker.value = 'draft'
+  }
   drawLines()
   schedule()
 })
@@ -366,8 +361,8 @@ for (const link of document.querySelectorAll('[data-open]')) {
   })
 }
 
-const kept = draft.read()
-if (kept) {
+const kept = readOwn(store)
+if (kept !== null) {
   offerDraft()
   picker.value = 'draft'
   text.value = kept
