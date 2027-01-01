@@ -36,6 +36,7 @@ priv struct GridRow { line: u64, cells: Vec<Vec<str>>, right: Vec<bool>, height:
 
 priv fn set_grid(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Grid fails { Error } {
     let widths = column_widths(faces, rows, measure)?
+    let numeric = [is_numeric_column(rows, column) for column in 0..widths.len()]
     let grid = Grid { rows: [], widths }
     for i in 0..rows.len() {
         let style = if i == 0 { CELL_HEAD } else { CELL }
@@ -45,7 +46,7 @@ priv fn set_grid(faces: galley.text.Faces, rows: [TableRow], measure: u64) -> Gr
             let lines = wrap_at(faces, style, text, grid.widths[column] - 16, rows[i].line)?
             row.height = std.num.max(row.height, 12 + lines.len() * style.leading)
             row.cells.push(lines)
-            row.right.push(if i == 0 { is_numeric_column(rows, column) } else { is_numeric(text) })
+            row.right.push(if i == 0 || is_blank(text) { numeric[column] } else { is_numeric(text) })
         }
         grid.rows.push(row)
     }
@@ -93,11 +94,15 @@ priv fn is_numeric(text: str) -> bool {
 }
 
 priv fn is_numeric_column(rows: [TableRow], column: u64) -> bool {
+    let numbers = false
     for i in 1..rows.len() {
-        if !is_numeric(rows[i].cells[column]) { return false }
+        let cell = rows[i].cells[column]
+        if is_numeric(cell) { numbers = true } else if !is_blank(cell) { return false }
     }
-    true
+    numbers
 }
+
+priv fn is_blank(cell: str) -> bool { cell.is_empty() || cell == "-" || cell == "–" || cell == "—" }
 
 priv const BAR_HEIGHT: u64 = 24
 

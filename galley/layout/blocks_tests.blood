@@ -39,6 +39,17 @@ test "digits of different widths share their right edge" {
     assert page.runs[10].text() == "7" && page.runs[12].text() == "118" && edges[8] == edges[10] && edges[10] == 455_000
 }
 
+test "an empty cell or a lone dash leaves a column of numbers on the right" {
+    for gap in ["", "-", "–", "—"] {
+        let runs = set("| Floor | Area | Note |\n| First | 120 | - |\n| Second | $gap | few |")?.pages[0].runs
+        let edges = [run.x + run.width().to_i64() for run in runs]
+        assert edges[1] == edges[4] && runs[2].x == runs[5].x
+        if gap != "" { assert edges[7] == edges[4] }
+    }
+    let empty = set("| A | B |\n| x | - |")?.pages[0].runs
+    assert empty[1].x == empty[3].x
+}
+
 test "tables that cannot be set name the line at fault" {
     assert refusal("| A | B |") == "line 1: a table needs a row below its heading"
     assert refusal("| A | B |\n|1|2|3|") == "line 2: expected 2 cells like the heading, found 3"
