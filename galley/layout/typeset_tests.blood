@@ -33,6 +33,15 @@ test "a heading stays with the paragraph, chart or table below it" {
     assert page_texts(set("$lines## Survey\n| Region | Count |\n| East | 4 |")?, 1)[0] == "Survey"
 }
 
+test "headings that follow each other move to the next page together" {
+    let lines = std.text.repeat("Line\n\n", 14)
+    let book = set("@paper a5\n$lines## Structure\n## Foundations\nText")?
+    assert book.pages.len() == 2 && page_texts(book, 1) == ["Structure", "Foundations", "Text"]
+    let three = set("@paper a5\n${std.text.repeat("Line\n\n", 13)}# Part\n## Structure\n## Foundations\nText")?
+    assert page_texts(three, 1) == ["Part", "Structure", "Foundations", "Text"]
+    assert set("@paper a5\n${std.text.repeat("## Heading\n", 40)}Text")?.pages.len() < 7
+}
+
 test "every kind of block keeps its own distance from the one above" {
     let page = set("Text\n| A | B |\n| 1 | 2 |\n\nText\n@bar 1 x\n\n@field a Name\n@rule 1\n## Head\n> Quote\n- One\n- Two")?.pages[0]
     assert [run.baseline for run in page.runs if run.role is .Text | .Label | .Heading | .Quote | .Item] == [86, 183, 246, 343, 376, 404, 425]
