@@ -224,6 +224,32 @@ test "a zero width space breaks a word and prints nothing" {
     assert !chars.contains(galley.text.ZERO_WIDTH_SPACE)
 }
 
+test "web addresses link without trailing punctuation or on one line only" {
+    let book = set("@paper a5\nSee https://example.org/plates, and http://example.net/x.")?
+    let links = book.pages[0].links
+    assert links.len() == 2
+    assert links[0].goal == Goal.Url { url: "https://example.org/plates" }
+    assert links[1].goal == Goal.Url { url: "http://example.net/x" }
+    let address = "https://www.example.org/library/catalogue/2026/interwar-houses/photographs"
+    let broken = set("@paper a5\nSee $address for the plates.")?
+    let tops: Vec<u64> = []
+    let count: u64 = 0
+    for link in broken.pages[0].links {
+        assert link.goal == Goal.Url { url: address.clone() }
+        count += 1
+        if !tops.contains(link.top) { tops.push(link.top) }
+    }
+    assert count > 1 && tops.len() > 1
+    let other = set("@paper a5\n> Quoted https://example.org/quote!\n- Item http://example.net/item;\nA plain (https://example.org/plain).")?
+    let urls: Vec<str> = []
+    for page in other.pages {
+        for link in page.links {
+            if link.goal is .Url { url } { urls.push(url.clone()) }
+        }
+    }
+    assert urls == ["https://example.org/quote", "http://example.net/item"]
+}
+
 test "links over many lines keep their own targets" {
     let source = "@paper a5\n@label one\n## North\n${std.text.repeat("See [[two]], then [[one]]. ", 150)}\n@label two\n## South"
     let book = set(source)?

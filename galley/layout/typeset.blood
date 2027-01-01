@@ -304,10 +304,10 @@ priv fn place_line(
             for subject in word.subjects { register(mut c.book.subjects[subject], page, top, word.line) }
         }
     }
-    for link in line.links {
+    for link in line.links.clone() {
         if link.goal is .Note { note } { c.calls.push(Location { page, top }) }
         c.book.pages[page].links.push(Link {
-            goal: link.goal, line: .Some(link.line), x: link.x, top, width: link.width, height: style.size + 3,
+            goal: link.goal.clone(), line: .Some(link.line), x: link.x, top, width: link.width, height: style.size + 3,
         })
     }
     c.book.pages[page].runs.push(Run {

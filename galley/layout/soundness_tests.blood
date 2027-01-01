@@ -30,11 +30,16 @@ priv fn check_ink(mut faults: Faults, book: Book, i: u64) {
 
 priv fn check_links(mut faults: Faults, book: Book, i: u64) {
     for link in book.pages[i].links {
-        let target = book.target(link.goal)
-        let on_page = target.page < book.pages.len() && target.top >= book.paper.top && target.top < book.paper.bottom
         faults.note(link.width == 0 || !in_trim(book, (book.left(i) + link.x) * 1000, link.width * 1000), i, "a link has no area")
+        let goal = link.goal.clone()
+        if goal is .Url { url } {
+            faults.note(!(url.starts_with("http://") || url.starts_with("https://")), i, "a web link has no address")
+            continue
+        }
+        let target = book.target(goal)
+        let on_page = target.page < book.pages.len() && target.top >= book.paper.top && target.top < book.paper.bottom
         faults.note(!on_page || book.pages[target.page].role is .Blank, i, "a link leads nowhere")
-        let back = match link.goal {
+        let back = match goal {
             .Note { note } => book.target(.Call { note })
             .Call { note } => book.target(.Note { note })
             _ => continue

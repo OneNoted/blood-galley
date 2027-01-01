@@ -75,12 +75,13 @@ pub struct Link {
     pub line: Option<u64> = .None
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 pub enum Goal {
     Heading { anchor: u64 }
     Note { note: u64 }
     Call { note: u64 }
     Subject { subject: u64, place: u64 }
+    Url { url: str }
 }
 
 pub struct FieldBox {
@@ -165,6 +166,7 @@ pub fn Book.target(book: Book, goal: Goal) -> Anchor {
             let found = book.subjects[subject].places[place]
             Anchor { title: book.subjects[subject].name.clone(), page: found.page, top: found.top }
         }
+        .Url { url } => Anchor { title: url.clone(), page: 0, top: 0 }
     }
 }
 

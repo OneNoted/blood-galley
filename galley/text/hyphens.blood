@@ -53,6 +53,22 @@ pub fn without_zero_width(text: str) -> str {
     out
 }
 
+priv const ADDRESS_ENDS: str = ".,;:!?)]}\"'”’»…"
+
+pub fn web_address(word: str) -> Option<(str, u64)> {
+    if !word.starts_with("https://") && !word.starts_with("http://") { return .None }
+    let end: u64 = 0
+    let at: u64 = 0
+    for char in word.chars() {
+        let letter = std.text.from_scalar(char)
+        let next = at + letter.len()
+        if char != ZERO_WIDTH_SPACE && !ADDRESS_ENDS.contains(letter) { end = next }
+        at = next
+    }
+    if end == 0 { return .None }
+    .Some((without_zero_width(word[..end]), end))
+}
+
 priv fn natural_parts(word: str) -> Vec<Part> {
     let parts: Vec<Part> = []
     let url = word.starts_with("https://") || word.starts_with("http://")

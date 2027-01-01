@@ -52,6 +52,21 @@ test "endnotes follow the text on their own page and continue whole" {
     assert set("@notes end\nA[^n]\n@note n End.")?.pages.len() == 2
 }
 
+test "a web address in a note links on every line" {
+    let address = "https://www.example.org/library/catalogue/2026/interwar-houses/photographs"
+    let book = set("@paper a5\n@notes foot\nCall[^a]\n@note a $address.")?
+    let count: u64 = 0
+    let tops: Vec<u64> = []
+    for link in book.pages[0].links {
+        if link.goal is .Url { url } {
+            assert url == address
+            count += 1
+            if !tops.contains(link.top) { tops.push(link.top) }
+        }
+    }
+    assert count > 1 && tops.len() > 1
+}
+
 test "links run both ways between a call and its endnote" {
     let book = set("@style book\n@contents\n@label first\n## Start\nHere[^a] on [[first]].\n@note a Background.")?
     assert page_texts(book, 2)[1] == "Here[1] on 3." && book.pages[3].role is .Blank

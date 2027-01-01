@@ -43,6 +43,10 @@ Without that line, or with `@notes end Marginalia`, the notes are collected on t
 
 Notes are numbered in the order of their calls, so moving a paragraph renumbers them. Each note has exactly one call. The number links to the note, and the number at the note links back. [The Lantern Room](../examples/lantern.gal) uses six of them to tell half of its story.
 
+## Web addresses
+
+A word that starts with `https://` or `http://` becomes a link to that address in the reading edition, without the punctuation that follows it. An address may continue over two lines, and both parts are links. The pages and imposed sheets keep the address as text without a link.
+
 ## Contents
 
 `@contents` in the header lists every chapter and section with its page. A title after it replaces the word Contents. The same headings become the bookmarks of the PDF, with or without a contents page.
