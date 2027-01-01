@@ -16,7 +16,9 @@ priv fn draw_page(book: Book, i: u64, heading: Option<str>, flat: bool) -> galle
         canvas.rect(left + box.x, box.top, box.width, box.height)
     }
     for run in page.runs { draw_run(mut canvas, book, i, run) }
-    if flat { for field in page.fields { draw_answer(mut canvas, field, left, book.paper.height) } }
+    if flat {
+        for field in page.fields { draw_answer(mut canvas, book.faces, field, left, book.paper.height) }
+    }
     if !(page.role is .Cover) { draw_foot(mut canvas, book, i) }
     canvas
 }

@@ -33,7 +33,7 @@ priv fn screen_edition(book: Book, review: Option<Report>) -> Vec<u8> {
     let tree = w.reserve()
     let pages: Vec<galley.pdf.Ref> = []
     for _ in book.pages { pages.push(w.reserve()) }
-    let form = add_form(mut w, book, pages)
+    let form = add_form(mut w, book, pages, fonts.body)
     let drawn = draw_pages(book, false)
     let media = "[0 0 ${book.paper.width} ${book.paper.height}]"
     for i in 0..pages.len() {
@@ -65,7 +65,7 @@ priv fn page_tree(pages: [galley.pdf.Ref]) -> str {
 priv fn paper_edition(book: Book, sides: [galley.pdf.Canvas], media: Media) -> Vec<u8> {
     let w = galley.pdf.Writer.new()
     let fonts = add_fonts(mut w, book.faces)
-    let entry = if has_text_answers(book) { " /Entry ${w.add(ENTRY_FONT)}" } else { "" }
+    let entry = if has_text_answers(book) && book.faces is .Standard { " /Entry ${w.add(ENTRY_FONT)}" } else { "" }
     let tree = w.reserve()
     let pages: Vec<galley.pdf.Ref> = []
     let m = media.inset

@@ -75,7 +75,7 @@ pub fn Book.field_listing(book: Book) -> Vec<FieldListing> {
             let label = field.label.clone()
             let rect = field_rect(book, i, field)
             listing.push(match field.answer {
-                .Text(text) => .Text { name, default: text.clone(), label, line: field.line, page: i + 1, rect }
+                .Text { text, .. } => .Text { name, default: text.clone(), label, line: field.line, page: i + 1, rect }
                 .Check(ticked) => .Checkbox { name, default: ticked, label, line: field.line, page: i + 1, rect }
             })
         }

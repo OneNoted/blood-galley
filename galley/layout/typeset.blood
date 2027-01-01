@@ -15,6 +15,7 @@ priv struct Composer {
 priv struct Heading { title: str, chapter: bool }
 
 pub fn Manuscript.typeset(m: Manuscript, move faces: galley.text.Faces) -> Book fails { Error } {
+    check_answers(m, faces)?
     for sample in m.repertoire() {
         if !faces.covers(sample.char) {
             let face = if faces is .Standard { "the built-in fonts have" } else { "the font has" }
@@ -41,6 +42,21 @@ priv fn check_digits(faces: galley.text.Faces) fails { Error } {
         let code: u32 = digit
         if !faces.covers(code) { fail .Font(.MissingDigit { char: code }) }
         if faces.width(TEXT, std.text.from_scalar(code)) > TEXT.size * 1000 { fail .Font(.WideDigits) }
+    }
+}
+
+priv fn check_answers(m: Manuscript, faces: galley.text.Faces) fails { Error } {
+    for block in m.blocks {
+        let .Field { name, answer } = block.kind else { continue }
+        let .Text { text, line } = answer else { continue }
+        for char in text.chars() {
+            if !faces.covers(char) {
+                fail .Line { line, message: "a form field cannot hold ${galley.truetype.character_name(char)}" }
+            }
+        }
+        if faces.width(ANSWER, text) > (m.settings.paper.measure - 6) * 1000 {
+            fail .Line { line, message: "the value for $name is wider than its field" }
+        }
     }
 }
 

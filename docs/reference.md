@@ -56,7 +56,7 @@ Place settings before the first block. Each setting occurs at most once unless m
 | `@split 2 2` | Set minimum lines before and after a paragraph split. Each count accepts 1 through 8. |
 | `@hyphen house-boat` | Repeatable. Declare discretionary breaks for a case-sensitive prose word. |
 | `@tie Fig.` | Repeatable. Keep this exact word with the next word. |
-| `@value ID TEXT` | Repeatable for different form fields. Supply a Western European answer or `yes` or `no` for a checkbox. |
+| `@value ID TEXT` | Repeatable for different form fields. Supply a Western European answer, or characters the embedded font has with `--font`, or `yes` or `no` for a checkbox. |
 | `@marks crop`, `@creep 100` | Add trim and fold marks to imposed sheets or shift inner panels by micrometres per nested sheet. Creep accepts 1 through 500. |
 
 ## Blocks
