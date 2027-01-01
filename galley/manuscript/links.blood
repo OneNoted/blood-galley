@@ -4,12 +4,12 @@ priv fn read_note(mut p: Parser, text: str) fails { Error } {
     let pair = text.split_once(" ") ?? fail refuse(p, "expected @note NAME TEXT")
     let name = pair.before
     if !is_identifier(name) { fail refuse(p, "invalid note name ${galley.text.excerpt(name)}") }
-    if pair.after.contains("[^") || pair.after.contains("[[") {
+    if contains_unescaped(pair.after, "[^") || contains_unescaped(pair.after, "[[") {
         fail refuse(p, "a note cannot hold note calls or page references")
     }
     if p.notes.contains(name) { fail refuse(p, "duplicate note $name") }
     p.notes.insert(name.clone(), p.manuscript.notes.len())
-    p.manuscript.notes.push(Note { name: name.clone(), text: pair.after.clone(), line: p.line })
+    p.manuscript.notes.push(Note { name: name.clone(), text: unescape(pair.after), line: p.line })
 }
 
 priv fn bind_index(mut p: Parser) fails { Error } {
@@ -26,11 +26,12 @@ priv fn bind_words(mut p: Parser) fails { Error } {
     for block in mut blocks {
         if !block.kind.is_prose() { continue }
         for word in mut block.words {
-            if word.text.contains("[^") { bind_call(p, mut word, mut called, mut used)? }
-            else if word.text.contains("[[") || word.text.contains("]]") {
+            if contains_unescaped(word.text, "[^") { bind_call(p, mut word, mut called, mut used)? }
+            else if contains_unescaped(word.text, "[[")
+                || (contains_unescaped(word.text, "]]") && !has_escaped(word.text, '[')) {
                 bind_page(p, mut word)?
                 if p.manuscript.first_page_reference.is_none() { p.manuscript.first_page_reference = .Some(word.line) }
-            }
+            } else { word.text = unescape(word.text) }
         }
     }
     for i in 0..p.manuscript.notes.len() {
@@ -42,31 +43,44 @@ priv fn bind_words(mut p: Parser) fails { Error } {
 }
 
 priv fn bind_call(p: Parser, mut word: Word, mut called: Vec<Note>, mut used: Set<u64>) fails { Error } {
-    let head = word.text.split_once("[^") ?? return
-    let tail = head.after.split_once("]") ?? fail .Line { line: word.line, message: "missing ] in ${galley.text.excerpt(word.text)}" }
-    if word.text.contains("[[") || tail.after.contains("[^") {
+    let open = find_unescaped(word.text, "[^") ?? return
+    let head: str = word.text[..open]
+    let tail = word.text[open + 2..]
+    let end = tail.find("]") ?? fail .Line { line: word.line, message: "missing ] in ${galley.text.excerpt(word.text)}" }
+    let name: str = tail[..end]
+    let after: str = tail[end + 1..]
+    if contains_unescaped(word.text, "[[") || contains_unescaped(after, "[^") {
         fail .Line { line: word.line, message: "put each note call and page reference in a word of its own, not ${galley.text.excerpt(word.text)}" }
     }
-    if !is_identifier(tail.before) {
+    if !is_identifier(name) {
         fail .Line { line: word.line, message: "malformed note call ${galley.text.excerpt(word.text)}" }
     }
-    let .Some(id) = p.notes.lookup(tail.before) else { fail .Line { line: word.line, message: "unknown note ${tail.before}" } }
-    if !used.insert(id) { fail .Line { line: word.line, message: "note ${tail.before} is already called" } }
-    word.mark = .Note { note: called.len(), at: head.before.len() }
-    word.text = "${head.before}${tail.after}"
+    let .Some(id) = p.notes.lookup(name) else { fail .Line { line: word.line, message: "unknown note $name" } }
+    if !used.insert(id) { fail .Line { line: word.line, message: "note $name is already called" } }
+    let before = unescape(head)
+    let rest = unescape(after)
+    word.mark = .Note { note: called.len(), at: before.len() }
+    word.text = "${before}${rest}"
     called.push(p.manuscript.notes[id].clone())
 }
 
 priv fn bind_page(p: Parser, mut word: Word) fails { Error } {
     let malformed: Error = .Line { line: word.line, message: "malformed page reference ${galley.text.excerpt(word.text)}" }
-    let head = word.text.split_once("[[") ?? fail malformed
-    let tail = head.after.split_once("]]") ?? fail malformed
-    if !is_identifier(tail.before) || head.before.contains("]]") || tail.after.contains("[[") || tail.after.contains("]]") {
+    let open = find_unescaped(word.text, "[[") ?? fail malformed
+    let head: str = word.text[..open]
+    let tail = word.text[open + 2..]
+    let end = tail.find("]]") ?? fail malformed
+    let name: str = tail[..end]
+    let after: str = tail[end + 2..]
+    if !is_identifier(name) || contains_unescaped(head, "]]")
+        || contains_unescaped(after, "[[") || contains_unescaped(after, "]]") {
         fail malformed
     }
-    let .Some(heading) = p.labels.lookup(tail.before) else {
-        fail .Line { line: word.line, message: "unknown page label ${tail.before}" }
+    let .Some(heading) = p.labels.lookup(name) else {
+        fail .Line { line: word.line, message: "unknown page label $name" }
     }
-    word.mark = .Page { heading, at: head.before.len() }
-    word.text = "${head.before}${tail.after}"
+    let before = unescape(head)
+    let rest = unescape(after)
+    word.mark = .Page { heading, at: before.len() }
+    word.text = "${before}${rest}"
 }

@@ -68,6 +68,29 @@ test "soft hyphens are left out" {
     assert m.blocks[2].kind is .Table { rows } && rows[0].cells[0] == "Ab"
 }
 
+test "a backslash prints a sign with a meaning as text" {
+    let m = Manuscript.parse("Two exits are needed in rooms with an area\n\\> 100 m², and in halls for 40\n\\+ 5 persons.\n\\# Not a title\n\\- Not a bullet\n\\@keep not a control\n\\| not a row\n\\--- not a break")?
+    assert kinds(m) == "p"
+    assert m.blocks[0].text() == "Two exits are needed in rooms with an area > 100 m², and in halls for 40 + 5 persons. # Not a title - Not a bullet @keep not a control | not a row --- not a break"
+    assert Manuscript.parse("\\# Not a title\n\\@cover Not a cover")?.settings.title is .None
+}
+
+test "escapes work in tables and brackets and leave other backslashes alone" {
+    let table = Manuscript.parse("| Sign | Text |\n| Bar | a \\| b |")?
+    assert table.blocks[0].kind is .Table { rows } && rows[1].cells == ["Bar", "a | b"]
+    let page = Manuscript.parse("Write \\[[name]] for a page number.\nThe sign \\[^note] is text.")?
+    assert page.blocks[0].text() == "Write [[name]] for a page number. The sign [^note] is text."
+    assert page.first_page_reference is .None
+    let refs = Manuscript.parse("@label name\n## Name\nPrint \\[[name]] on page [[name]].")?
+    assert refs.blocks[1].text() == "Print [[name]] on page ."
+    assert refs.blocks[1].words[4].mark is .Page { heading: 0, at: 0 }
+    let note = Manuscript.parse("Call[^n].\n@note n Use \\| and \\[[x]].")?
+    assert note.notes[0].text == "Use | and [[x]]."
+    let raw = Manuscript.parse("C:\\Users\\Ada and a\\b")?
+    assert raw.blocks[0].text() == "C:\\Users\\Ada and a\\b"
+    assert Manuscript.parse("@cover A \\# B\nText")?.settings.title is .Some("A # B")
+}
+
 test "a no-break space keeps two words together" {
     let m = Manuscript.parse("10\u{a0}km north")?
     assert m.blocks[0].words.len() == 2

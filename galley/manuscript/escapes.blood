@@ -1,0 +1,70 @@
+namespace galley
+
+priv fn is_escapable(byte: u8) -> bool {
+    byte == '#' || byte == '>' || byte == '-' || byte == '+' || byte == '@' || byte == '|' || byte == '['
+}
+
+priv fn escape_at(text: str, at: u64) -> bool {
+    at + 1 < text.len() && text.byte(at) == '\\' && is_escapable(text.byte(at + 1))
+}
+
+priv fn unescape(text: str) -> str {
+    let out = ""
+    let last: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        if escape_at(text, at) {
+            out.push(text[last..at])
+            out.push(text[at + 1..at + 2])
+            at += 2
+            last = at
+        } else { at += 1 }
+    }
+    out.push(text[last..])
+    out
+}
+
+priv fn find_unescaped(text: str, needle: str) -> Option<u64> {
+    let at: u64 = 0
+    while at < text.len() {
+        if escape_at(text, at) {
+            at += 2
+            continue
+        }
+        if std.text.matches_at(text, at, needle) { return .Some(at) }
+        at += 1
+    }
+    .None
+}
+
+priv fn contains_unescaped(text: str, needle: str) -> bool { find_unescaped(text, needle) is .Some(_) }
+
+priv fn has_escaped(text: str, sign: u8) -> bool {
+    let at: u64 = 0
+    while at < text.len() {
+        if escape_at(text, at) {
+            if text.byte(at + 1) == sign { return true }
+            at += 2
+        } else { at += 1 }
+    }
+    false
+}
+
+priv fn split_unescaped(text: str, sep: u8) -> Vec<str> {
+    let parts: Vec<str> = []
+    let start: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        if escape_at(text, at) {
+            at += 2
+            continue
+        }
+        if text.byte(at) == sep {
+            parts.push(text[start..at].clone())
+            start = at + 1
+        }
+        at += 1
+    }
+    parts.push(text[start..].clone())
+    parts
+}

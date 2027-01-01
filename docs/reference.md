@@ -70,6 +70,10 @@ Place settings before the first block. Each setting occurs at most once unless m
 | `- Item` or `+ Item` | Bulleted or sequentially numbered list item. |
 | `---` | Start the next content on a fresh page. Consecutive breaks coalesce. |
 
+## Escapes
+
+Put a backslash before `#`, `>`, `-`, `+`, `@`, `|` or `[` to print that sign as text. For example, `\|` puts a vertical bar in a table cell and `\[[name]]` prints double brackets without making a page reference. A backslash before any other character is printed as it is.
+
 ## Local controls
 
 Put one or more controls immediately before their target block, ahead of any `@label`. Each control applies once. Dimensions are integer points, 72 per inch.
