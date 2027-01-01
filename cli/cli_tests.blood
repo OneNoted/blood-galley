@@ -93,9 +93,16 @@ test "fonts are inspected, subset and embedded" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.Fs.write("face.ttf", galley.truetype.sample_font(0, 1))?
         std.sys.Fs.write("locked.ttf", galley.truetype.sample_font(2, 1))?
+        std.sys.Fs.write("good.ttf", galley.truetype.sample_digits(2000))?
+        std.sys.Fs.write("wide.ttf", galley.truetype.sample_digits(1000))?
         std.sys.write_text("text", "Ω A\n")?
-        assert command("font face.ttf") == 0 && command("font locked.ttf") == 1 && command("font text") == 1
-        assert command("subset face.ttf text small.ttf") == 0 && command("font small.ttf") == 0
+        assert command("font good.ttf") == 0 && command("font face.ttf") == 1
+        assert command("font wide.ttf") == 1 && command("font locked.ttf") == 1 && command("font text") == 1
+        let messages = std.sys.Stdio.Capture.stdout_text()?
+        assert messages.contains("good.ttf: 4 glyphs, 2000 units per em, can be embedded\n")
+        assert messages.contains("face.ttf: 4 glyphs, 2000 units per em, can be embedded, but has no digits for page numbers\n")
+        assert messages.contains("wide.ttf: 4 glyphs, 1000 units per em, can be embedded, but the digits are too wide for page numbers\n")
+        assert command("subset face.ttf text small.ttf") == 0 && command("font small.ttf") == 1
         std.sys.write_text("source.gal", "Text")?
         assert command("build source.gal book.pdf") == 0
         let book = std.sys.Fs.read("book.pdf")?
@@ -110,7 +117,7 @@ test "fonts are inspected, subset and embedded" {
         let errors = std.sys.Stdio.Capture.stderr_text()?
         assert errors.contains("locked.ttf: the font forbids embedding")
         assert errors.contains("a.gal:1: the built-in fonts have no 'Ω' (U+03A9)")
-        assert errors.contains("the font has no '0'")
+        assert errors.contains("a.gal: the font has no '0' (U+0030) for page numbers")
     }
 }
 

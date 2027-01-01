@@ -19,7 +19,7 @@ The font has to be
 - a TrueType file (`.ttf`) with outlines of its own, not a collection, a variable font or OpenType with CFF outlines,
 - allowed to be embedded and cut down, according to the flags inside it. Galley refuses it otherwise. Whether its terms allow what you do with it is for you to check.
 
-`galley font` tells you if a file will do.
+`galley font` tells you if a file will do. It also checks that the font has digits for page numbers and that they are not too wide.
 
 ```sh
 $ galley font LiberationSerif-Regular.ttf

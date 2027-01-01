@@ -12,6 +12,7 @@ pub enum Error {
     NoCharacterMap
     BadOutline { glyph: u64 }
     MissingCharacter { char: u32 }
+    MissingDigit { char: u32 }
     NoCharacters
     WideDigits
 }
@@ -27,6 +28,7 @@ impl std.Show for Error {
             .NoCharacterMap => "the font has no Unicode character map in format 4 or 12"
             .BadOutline { glyph } => "the outline of glyph $glyph is damaged"
             .MissingCharacter { char } => "the font has no ${character_name(char)}"
+            .MissingDigit { char } => "the font has no ${character_name(char)} for page numbers"
             .NoCharacters => "there are no characters to keep"
             .WideDigits => "the digits of the font are too wide for page numbers"
         })
@@ -119,6 +121,16 @@ priv fn metric_record(face: Face, glyph: u64) -> (u64, u64) {
     let advance = u16_at(face.data, face.hmtx.at + 4 * (face.advances - 1))
     let bearing = face.hmtx.at + 4 * face.advances + 2 * (glyph - face.advances)
     (advance, u16_at(face.data, bearing))
+}
+
+pub fn Face.page_digit_problem(face: Face) -> Option<Error> {
+    for digit in "0123456789".chars() {
+        let code: u32 = digit
+        let .Some(glyph) = face.glyph(code) else { return .Some(.MissingDigit { char: code }) }
+        let (advance, _) = metric_record(face, glyph)
+        if (advance * 1000 + face.units / 2) / face.units > 1000 { return .Some(.WideDigits) }
+    }
+    .None
 }
 
 priv fn scaled(face: Face, value: u64) -> i64 {
