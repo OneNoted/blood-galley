@@ -183,6 +183,19 @@ test "controls apply once to a block that can take them" {
     assert refusal("@keep\n@align right\n| A | B |\n| 1 | 2 |") == "line 1: @align does not apply to the block that follows"
 }
 
+test "@number sets the number of the next numbered item" {
+    let m = Manuscript.parse("+ One\n+ Two\nInterlude\n@number 3\n+ Three\n+ Four\n- Aside\n@number 1\n+ Restart\n+ Next\n@number 7\n@keep\n+ Held")?
+    let numbers = [match block.kind { .Number { number } => number, _ => 0 } for block in m.blocks]
+    assert numbers == [1, 2, 0, 3, 4, 0, 1, 2, 7]
+    assert m.blocks[8].flow.keep is .Together { .. }
+    for bad in [
+        "@number", "@number 0\n+ A", "@number 3 4\n+ A", "@number x\n+ A", "@number 3\nText", "@number 3\n- A",
+        "@number 3\n@number 4\n+ A", "@number 1000000\n+ A",
+    ] { assert refusal(bad).starts_with("line ") }
+    assert refusal("@number 3\nText") == "line 1: @number applies to numbered items only"
+    assert refusal("@number 3\n@number 4\n+ A") == "line 2: @number repeats a control of the same block"
+}
+
 test "fields have unique names and take their values from the header" {
     let bad = [
         "@field", "@field id", "@check bad.id Label", "@field x Label\n@check x Again", "@check x Label[^n]", "@paper a5\n@rule 22", "@rule 0",

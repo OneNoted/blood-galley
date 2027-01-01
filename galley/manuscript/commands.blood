@@ -21,7 +21,7 @@ priv enum Setting {
 }
 
 @derive(Copy, Eq, std.Name, std.FromName)
-priv enum Control { Keep, Balance, Lines, Align, Inset, Indent, Hang }
+priv enum Control { Keep, Balance, Lines, Align, Inset, Indent, Hang, Number }
 
 @derive(Copy, Eq, std.Name, std.FromName)
 priv enum Opener {

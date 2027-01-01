@@ -5,7 +5,7 @@ priv const SOFT_HYPHEN: str = "\u{ad}"
 
 priv struct Label { name: str, line: u64 }
 
-priv struct Controls { line: u64, given: Vec<Control> = [], flow: Flow = Flow {} }
+priv struct Controls { line: u64, given: Vec<Control> = [], flow: Flow = Flow {}, number: Option<u64> = .None }
 
 priv struct Value { line: u64, text: str }
 
@@ -123,6 +123,7 @@ priv fn plain_words(p: Parser, text: str) -> Vec<Word> fails { Error } {
 }
 
 priv fn next_number(p: Parser) -> u64 {
+    if p.controls is .Some(controls) && controls.number is .Some(given) { return given }
     let blocks = p.manuscript.blocks
     if blocks.is_empty() || !p.rows.is_empty() || !p.bars.is_empty() { return 1 }
     if blocks[blocks.len() - 1].kind is .Number { number } { number + 1 } else { 1 }

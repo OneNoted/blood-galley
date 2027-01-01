@@ -35,6 +35,10 @@ priv fn read_control(mut p: Parser, control: Control, rest: str) fails { Error }
         }
         .Indent => controls.flow.indent = .First { points: points_of(p, control, rest, 1)? }
         .Hang => controls.flow.indent = .Hanging { points: points_of(p, control, rest, 1)? }
+        .Number => {
+            let .Some(number) = whole(rest, 1, MAX_NUMBER) else { fail refuse(p, "@number takes 1 to $MAX_NUMBER") }
+            controls.number = .Some(number)
+        }
     }
     let flow = controls.flow
     if flow.left + flow.right + indent_points(flow) + LEAST_MEASURE > p.manuscript.settings.paper.measure {
@@ -66,7 +70,9 @@ priv fn take_flow(mut p: Parser, kind: Kind) -> Flow fails { Error } {
         }
         return flow
     }
-    let problem = if !kind.is_prose() && !kind.is_heading() {
+    let problem = if given.contains(.Number) && !(kind is .Number(_)) {
+        "@number applies to numbered items only"
+    } else if !kind.is_prose() && !kind.is_heading() {
         "@${given[0].name()} does not apply to the block that follows"
     } else if kind.is_heading() && given.contains(.Keep) {
         "headings already stay with the text below, remove @keep"
