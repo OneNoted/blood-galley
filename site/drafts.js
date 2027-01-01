@@ -15,16 +15,37 @@ function write(storage, key, value) {
   } catch {}
 }
 
+function remove(storage, key) {
+  try {
+    storage.removeItem(key)
+  } catch {}
+}
+
 export function readOwn(storage) {
-  return read(storage, OWN)
+  const value = read(storage, OWN)
+  return value ? value : null
 }
 
 export function readExample(storage, name) {
-  return read(storage, EXAMPLE + name)
+  const value = read(storage, EXAMPLE + name)
+  return value ? value : null
 }
 
-export function saveEdit(storage, source, value) {
-  if (source === 'draft' || readOwn(storage) === null) {
+export function clearExample(storage, name) {
+  remove(storage, EXAMPLE + name)
+}
+
+export function saveEdit(storage, source, value, original = null) {
+  if (source === 'draft') {
+    if (value) write(storage, OWN, value)
+    else remove(storage, OWN)
+    return 'draft'
+  }
+  if (!value || value === original) {
+    clearExample(storage, source)
+    return source
+  }
+  if (readOwn(storage) === null) {
     write(storage, OWN, value)
     return 'draft'
   }
