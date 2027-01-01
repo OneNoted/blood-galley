@@ -114,7 +114,7 @@ priv fn open_block(mut p: Parser, opener: Opener, text: str) fails { Error } {
 
 priv fn plain_words(p: Parser, text: str) -> Vec<Word> fails { Error } {
     if contains_unescaped(text, "[^") || contains_unescaped(text, "[[")
-        || (contains_unescaped(text, "]]") && !has_escaped(text, '[')) {
+        || has_stray_end(text) {
         fail refuse(p, "note calls and page references belong in paragraphs, quotes and list items")
     }
     let words: Vec<Word> = []

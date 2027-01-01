@@ -50,6 +50,8 @@ priv fn has_escaped(text: str, sign: u8) -> bool {
     false
 }
 
+priv fn has_stray_end(text: str) -> bool { contains_unescaped(text, "]]") && !has_escaped(text, '[') }
+
 priv fn split_unescaped(text: str, sep: u8) -> Vec<str> {
     let parts: Vec<str> = []
     let start: u64 = 0

@@ -28,7 +28,7 @@ priv fn bind_words(mut p: Parser) fails { Error } {
         for word in mut block.words {
             if contains_unescaped(word.text, "[^") { bind_call(p, mut word, mut called, mut used)? }
             else if contains_unescaped(word.text, "[[")
-                || (contains_unescaped(word.text, "]]") && !has_escaped(word.text, '[')) {
+                || has_stray_end(word.text) {
                 bind_page(p, mut word)?
                 if p.manuscript.first_page_reference.is_none() { p.manuscript.first_page_reference = .Some(word.line) }
             } else { word.text = unescape(word.text) }
@@ -72,8 +72,7 @@ priv fn bind_page(p: Parser, mut word: Word) fails { Error } {
     let end = tail.find("]]") ?? fail malformed
     let name: str = tail[..end]
     let after: str = tail[end + 2..]
-    if !is_identifier(name) || contains_unescaped(head, "]]")
-        || contains_unescaped(after, "[[") || contains_unescaped(after, "]]") {
+    if !is_identifier(name) || has_stray_end(head) || contains_unescaped(after, "[[") || has_stray_end(after) {
         fail malformed
     }
     let .Some(heading) = p.labels.lookup(name) else {
