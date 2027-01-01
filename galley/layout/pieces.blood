@@ -82,10 +82,12 @@ priv fn column_widths(faces: galley.text.Faces, rows: [TableRow], measure: u64) 
     widths
 }
 
+priv const NUMBER_SIGNS: str = "+-\u{2212}±.,%€$£ \u{a0}\u{202f}"
+
 priv fn is_numeric(text: str) -> bool {
     let digits = false
     for char in text.chars() {
-        if char >= '0' && char <= '9' { digits = true } else if !"+-.,%€$£ ".contains(std.text.from_scalar(char)) { return false }
+        if char >= '0' && char <= '9' { digits = true } else if !NUMBER_SIGNS.contains(std.text.from_scalar(char)) { return false }
     }
     digits
 }
