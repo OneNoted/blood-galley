@@ -89,6 +89,8 @@ test "a kept table moves whole to the next page or refuses to fit" {
     assert book.pages.len() == 2 && book.pages[0].runs.len() == 22
     assert page_texts(book, 1) == ["Room", "Area", "Hall", "12", "Door", "3", "Kitchen", "9", "Store", "4", "Loft", "6"]
     assert page_texts(set("Short\n@keep\n$table")?, 0)[1] == "Room"
+    let headed = set("@paper a5\n${digits(20)}\n## Survey\n@keep\n$table")?
+    assert headed.pages.len() == 2 && page_texts(headed, 1)[..2] == ["Survey", "Room"]
     let tall = "@paper a5\n@keep\n| A | B |\n${std.text.repeat("| 1 | 2 |\n", 17)}"
     assert refusal(tall) == "line 2: the table kept together is taller than a page"
 }

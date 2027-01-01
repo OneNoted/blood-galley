@@ -174,7 +174,7 @@ priv fn height_led(c: Composer, m: Manuscript, pieces: [Piece], from: u64, exist
         }
         let lines = match pieces[i] {
             .PageBreak => return total
-            .Grid(grid) => return total + grid.rows[0].height + grid.rows[1].height
+            .Grid(grid) => return total + if block.flow.keep is .Together { .. } { grid_height(grid) } else { grid.rows[0].height + grid.rows[1].height }
             .Chart(chart) => return total + chart_height(chart)
             .Prompt { height, .. } => return total + height
             .Rules { count } => return total + count * RULE_HEIGHT

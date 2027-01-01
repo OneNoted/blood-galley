@@ -5,10 +5,12 @@ priv const STRIPE: galley.pdf.Ink = galley.pdf.Ink { red: 95, green: 97, blue: 9
 priv const RULE: galley.pdf.Ink = galley.pdf.Ink { red: 61, green: 70, blue: 69 }
 priv const WHITE: galley.pdf.Ink = galley.pdf.Ink { red: 100, green: 100, blue: 100 }
 
+priv fn grid_height(grid: Grid) -> u64 { grid.rows.fold(0u64, { total, row => total + row.height }) }
+
 priv fn place_grid(mut c: Composer, faces: galley.text.Faces, grid: Grid, gap: u64, block: Block) fails { Error } {
     let paper = c.book.paper
     let header = grid.rows[0].height
-    let whole = grid.rows.fold(0u64, { total, row => total + row.height })
+    let whole = grid_height(grid)
     if block.flow.keep is .Together { line } && whole > paper.body() {
         fail .Line { line, message: "the table kept together is taller than a page" }
     }
