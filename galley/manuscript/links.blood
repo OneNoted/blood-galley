@@ -25,10 +25,13 @@ priv fn bind_words(mut p: Parser) fails { Error } {
     let used: Set<u64> = Set.new()
     for block in mut blocks {
         if !block.kind.is_prose() { continue }
+        let literal = false
         for word in mut block.words {
+            let ends = contains_unescaped(word.text, "]]")
+            let within = literal
+            literal = (literal || has_escaped(word.text, '[')) && !ends
             if contains_unescaped(word.text, "[^") { bind_call(p, mut word, mut called, mut used)? }
-            else if contains_unescaped(word.text, "[[")
-                || has_stray_end(word.text) {
+            else if contains_unescaped(word.text, "[[") || has_stray_end(word.text) && !within {
                 bind_page(p, mut word)?
                 if p.manuscript.first_page_reference.is_none() { p.manuscript.first_page_reference = .Some(word.line) }
             } else { word.text = unescape(word.text) }
