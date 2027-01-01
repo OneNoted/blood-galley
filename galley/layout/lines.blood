@@ -1,5 +1,8 @@
 namespace galley
 
+@derive(Copy)
+priv struct LineLink { goal: Goal, line: u64, x: u64, width: u64 }
+
 priv struct Line {
     words: Vec<PlacedWord>
     first: u64
@@ -8,6 +11,7 @@ priv struct Line {
     justified: bool
     hyphen: bool
     notes: Vec<u64>
+    links: Vec<LineLink>
 }
 
 @derive(Copy)
@@ -43,6 +47,18 @@ priv fn shown_text(word: Word, folios: [u64]) -> str {
     }
 }
 
+priv fn add_mark(
+    mut links: Vec<LineLink>, mut notes: Vec<u64>, faces: galley.text.Faces, style: galley.text.Style,
+    shown: str, at: u64, marker: str, goal: Goal, line: u64, lo: u64, hi: u64, x: u64,
+) {
+    let end = at + marker.len()
+    if at < lo || end > hi { return }
+    let left = x + faces.width(style, shown[lo..at])
+    let right = x + faces.width(style, shown[lo..end])
+    links.push(LineLink { goal, line, x: left / 1000, width: galley.text.round_up(right) - left / 1000 })
+    if goal is .Note { note } { notes.push(note) }
+}
+
 priv fn set_lines(
     m: Manuscript, faces: galley.text.Faces, folios: [u64], block: Block, dictionary: galley.text.Dictionary,
 ) -> Vec<Line> fails { Error } {
@@ -60,8 +76,9 @@ priv fn set_lines(
     } catch { misfit => fail .Line { line: block.line, message: "$misfit" } }
     let lines: Vec<Line> = []
     for i in 0..rows.len() {
-        let texts = paragraph.words_of(rows[i])
-        let start = paragraph.fragments[rows[i].start].word
+        let row = rows[i]
+        let texts = paragraph.words_of(row)
+        let start = paragraph.fragments[row.start].word
         let frame = if i == 0 { first } else { rest }
         let justified = setting is .Justified && i + 1 < rows.len()
         let placed = faces.place(style, texts, if justified { .Some(frame.measure) } else { .None })
@@ -72,21 +89,39 @@ priv fn set_lines(
             .Right => room
             _ => 0
         }
+        let x = frame.x * 1000 + shift
+        let links: Vec<LineLink> = []
+        let notes: Vec<u64> = []
+        let group = row.start
+        while group < row.end {
+            let owner = paragraph.fragments[group].word
+            let end = group + 1
+            while end < row.end && paragraph.fragments[end].word == owner { end += 1 }
+            let first_fragment = paragraph.fragments[group]
+            let last_fragment = paragraph.fragments[end - 1]
+            let lo = first_fragment.offset
+            let hi = last_fragment.offset + last_fragment.text.len()
+            let word = block.words[owner]
+            let at = x + placed[owner - start].x
+            match word.mark {
+                .None => {}
+                .Page { heading, at: mark_at } => add_mark(
+                    mut links, mut notes, faces, style, shown[owner], mark_at, "${folios[heading]}",
+                    .Heading { anchor: heading }, word.line, lo, hi, at,
+                )
+                .Note { note, at: mark_at } => add_mark(
+                    mut links, mut notes, faces, style, shown[owner], mark_at, "[${note + 1}]",
+                    .Note { note }, word.line, lo, hi, at,
+                )
+            }
+            group = end
+        }
         lines.push(Line {
             words: [PlacedWord {
                 text: texts[j].clone(), line: .Some(block.words[start + j].line), x: placed[j].x, width: placed[j].width,
             } for j in 0..texts.len()],
-            first: start, x: frame.x * 1000 + shift, measure: frame.measure, justified, hyphen: paragraph.is_cut(rows[i]),
-            notes: notes_in(block.words.view_of()[start..start + texts.len()]),
+            first: start, x, measure: frame.measure, justified, hyphen: paragraph.is_cut(row), notes, links,
         })
     }
     lines
-}
-
-priv fn notes_in(words: [Word]) -> Vec<u64> {
-    let notes: Vec<u64> = []
-    for word in words {
-        if word.mark is .Note { note, .. } { notes.push(note) }
-    }
-    notes
 }
