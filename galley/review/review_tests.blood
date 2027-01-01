@@ -31,6 +31,8 @@ test "a refusal keeps its line as data" {
     let json = std.json.encode(Report.refusal(error))
     assert json.contains("\"errors\":1")
     assert json.contains("{\"severity\":\"error\",\"code\":\"manuscript\",\"page\":null,\"line\":2,\"message\":\"unknown page label lost\"}")
+    let file = std.json.encode(Report.unreadable("missing.gal: No such file or directory"))
+    assert file == "{\"pages\":0,\"blanks\":0,\"runs\":0,\"fields\":0,\"notes\":0,\"links\":0,\"errors\":1,\"warnings\":0,\"issues\":[{\"severity\":\"error\",\"code\":\"file\",\"page\":null,\"line\":null,\"message\":\"missing.gal: No such file or directory\"}]}"
 }
 
 test "the page plan lists leaves, headings and labels" {

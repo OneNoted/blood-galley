@@ -128,3 +128,17 @@ test "text that is not UTF-8 is named with its line" {
         assert std.sys.Stdio.Capture.stderr_text()? == "latin.gal:2: the text is not valid UTF-8\n"
     }
 }
+
+test "check --json reports unreadable files as one error" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("a.gal", "Hello")?
+        assert command("check missing.gal --json") == 1
+        assert command("check a.gal --font missing.ttf --json") == 1
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out.contains("\"errors\":1")
+        assert out.contains("\"severity\":\"error\",\"code\":\"file\",\"page\":null,\"line\":null")
+        assert out.contains("missing.gal: No such file or directory")
+        assert out.contains("missing.ttf: No such file or directory")
+        assert std.sys.Stdio.Capture.stderr_text()? == ""
+    }
+}

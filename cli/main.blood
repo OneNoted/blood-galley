@@ -205,6 +205,7 @@ priv fn check(
 ) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
     let review = try { open_book(manuscript, font)?.review() } catch {
         Failure.Manuscript { error, .. } if json => galley.Report.refusal(error)
+        Failure.File { path, kind } if json => galley.Report.unreadable("$path: $kind")
         _ => ?
     }
     if json { print(std.json.encode(review))? } else { print(described(manuscript, review))? }
