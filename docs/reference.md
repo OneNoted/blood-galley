@@ -79,7 +79,7 @@ Put one or more controls immediately before their target block, ahead of any `@l
 | `@align center` | Left, center or right for headings and paragraphs. Use `@align justify` on unbalanced paragraphs. |
 | `@inset 20 24` | Inset both sides of a paragraph. |
 | `@indent 12` or `@hang 12` | Inset the first line or continuation lines. Leave at least 36 points of text measure after all insets. |
-| `@keep` | Hold a paragraph, pull quote or list item on one page. |
+| `@keep` | Hold a paragraph, pull quote, list item or table on one page. |
 | `@keep next` | Also hold the start of the following prose, worksheet, chart or table. |
 | `@balance` | Distribute text across the fewest lines, including the last line. Applies to headings and prose. |
 | `@lines 3` | Require an exact count for a heading or prose block. Accepts 1 through 64. Use [fit](fitting-text.md#headlines-and-handbills) to compare alternatives. |

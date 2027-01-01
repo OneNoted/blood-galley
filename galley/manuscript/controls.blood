@@ -58,6 +58,14 @@ priv fn take_flow(mut p: Parser, kind: Kind) -> Flow fails { Error } {
     let .Some(controls) = std.mem.replace(mut p.controls, .None) else { return Flow {} }
     let given = controls.given
     let flow = controls.flow.clone()
+    if kind is .Table && flow.keep is .Together { .. } {
+        for control in given {
+            if !(control is .Keep) {
+                fail .Line { line: controls.line, message: "@${control.name()} does not apply to the block that follows" }
+            }
+        }
+        return flow
+    }
     let problem = if !kind.is_prose() && !kind.is_heading() {
         "@${given[0].name()} does not apply to the block that follows"
     } else if kind.is_heading() && given.contains(.Keep) {

@@ -154,8 +154,10 @@ test "controls apply once to a block that can take them" {
     assert refusal("@hang 3\n@bar 2 West") == "line 1: @hang does not apply to the block that follows"
     assert refusal("@indent 2\n@hang 2\nText") == "line 2: @hang repeats a control of the same block"
     for source in [
-        "@keep\n> Quote", "@keep\n- Item", "@align center\n## Section", "@balance\n@lines 1\n# Title",
+        "@keep\n> Quote", "@keep\n- Item", "@keep\n| A | B |\n| 1 | 2 |", "@align center\n## Section", "@balance\n@lines 1\n# Title",
     ] { assert refusal(source) == "accepted" }
+    assert refusal("@keep next\n| A | B |\n| 1 | 2 |") == "line 1: @keep does not apply to the block that follows"
+    assert refusal("@keep\n@align right\n| A | B |\n| 1 | 2 |") == "line 1: @align does not apply to the block that follows"
 }
 
 test "fields have unique names and take their values from the header" {

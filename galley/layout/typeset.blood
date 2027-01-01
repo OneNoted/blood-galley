@@ -88,7 +88,7 @@ priv fn place_piece(mut c: Composer, m: Manuscript, faces: galley.text.Faces, pi
     match pieces[i] {
         .PageBreak => c.y = c.book.paper.top
         .Lines { lines } => place_lines(mut c, m, faces, pieces, i, lines)?
-        .Grid(grid) => place_grid(mut c, faces, grid, gap)?
+        .Grid(grid) => place_grid(mut c, faces, grid, gap, block)?
         .Chart(chart) => place_chart(mut c, faces, chart, gap)
         .Prompt { rows, height } => {
             let page = make_room(mut c, gap, height)
