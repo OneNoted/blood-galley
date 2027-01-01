@@ -134,7 +134,7 @@ The commands assume that `galley` is on your PATH, see [Install](../README.md#in
 | `font FACE.ttf` | Whether a font file can be embedded. |
 | `subset FACE.ttf TEXTFILE OUTPUT.ttf` | A subset covering the characters in a text file. |
 
-Status 0 means success. Status 1 means a problem in the manuscript, a font or a file, and with `--strict` also a warning. Status 2 means a malformed command. Galley replaces an earlier PDF of the same name and refuses to overwrite any other kind of file.
+Status 0 means success. Status 1 means a problem in the manuscript, a font or a file, and with `--strict` also a warning. Status 2 means a malformed command. When writing a PDF, Galley can replace an earlier PDF of the same name. Otherwise it writes only to a new or empty file.
 
 ## Printing
 
